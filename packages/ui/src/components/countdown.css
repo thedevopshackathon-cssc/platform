@@ -1,0 +1,106 @@
+.countdown {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  text-align: center;
+}
+
+.countdown__label {
+  color: var(--color-text-secondary);
+  font-size: 0.95rem;
+}
+
+.countdown__date {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.countdown__units {
+  display: flex;
+  gap: clamp(0.6rem, 2vw, 1.4rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* Space is reserved before the numbers appear, so nothing shifts. */
+  visibility: hidden;
+}
+
+.countdown__units[data-ready='true'] {
+  visibility: visible;
+}
+
+.countdown__unit {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: center;
+}
+
+/* A split-flap tile: two halves with a hinge line through the middle and a notch on each side. */
+.countdown__number {
+  position: relative;
+  display: block;
+  min-width: clamp(6rem, 21vw, 12.5rem);
+  padding: 0.12em 0.2em 0.1em;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: linear-gradient(
+    180deg,
+    var(--color-raised) 0 calc(50% - 1.5px),
+    var(--color-bg) calc(50% - 1.5px) calc(50% + 1.5px),
+    color-mix(in srgb, var(--color-raised) 78%, var(--color-bg)) calc(50% + 1.5px) 100%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text) 8%, transparent);
+  font-family: var(--font-mono);
+  font-stretch: 100%;
+  font-weight: 800;
+  font-size: clamp(3.4rem, 10.5vw, 8rem);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+  overflow: hidden;
+}
+
+.countdown__number::before,
+.countdown__number::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 0.5rem;
+  height: 1.1rem;
+  transform: translateY(-50%);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+}
+
+.countdown__number::before {
+  left: -1px;
+  border-left: 0;
+  border-radius: 0 0.6rem 0.6rem 0;
+}
+
+.countdown__number::after {
+  right: -1px;
+  border-right: 0;
+  border-radius: 0.6rem 0 0 0.6rem;
+}
+
+.countdown__unit-label {
+  font-family: var(--font-mono);
+  font-stretch: 100%;
+  font-weight: 600;
+  font-size: clamp(0.75rem, 1.3vw, 0.95rem);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.countdown__ended {
+  font-family: var(--font-display);
+  font-stretch: 115%;
+  font-weight: 800;
+  font-size: 1.6rem;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}

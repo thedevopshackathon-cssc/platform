@@ -1,0 +1,11 @@
+/* One full-screen canvas BEHIND the page content. The script paints the hidden
+   drawings only where the cursor's light falls on empty background, and cuts them
+   away around any text, card, button or image. It never takes clicks. */
+.reveal-mesh {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-mesh);
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

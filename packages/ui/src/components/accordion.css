@@ -1,0 +1,54 @@
+.accordion {
+  display: grid;
+  max-width: 52rem;
+}
+
+.accordion__item {
+  border-top: 1px solid var(--color-border);
+}
+
+.accordion__item:last-child {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.accordion__question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.4rem 0;
+  font-family: var(--font-display);
+  font-stretch: 108%;
+  font-weight: 700;
+  font-size: 1.2rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.accordion__question::-webkit-details-marker {
+  display: none;
+}
+
+/* Plus that turns into a minus when open. */
+.accordion__question::after {
+  content: '';
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  background:
+    linear-gradient(var(--color-accent) 0 0) center / 100% 2px no-repeat,
+    linear-gradient(var(--color-accent) 0 0) center / 2px 100% no-repeat;
+  transition: transform 0.25s ease;
+}
+
+.accordion__item[open] .accordion__question::after {
+  transform: rotate(90deg);
+  background:
+    linear-gradient(var(--color-accent) 0 0) center / 100% 2px no-repeat;
+}
+
+.accordion__answer {
+  max-width: 60ch;
+  padding-bottom: 1.5rem;
+  color: var(--color-text-secondary);
+}

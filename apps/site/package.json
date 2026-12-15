@@ -1,0 +1,30 @@
+{
+  "name": "@hackathon/site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p .",
+    "verify": "node scripts/verify-dist.mjs"
+  },
+  "dependencies": {
+    "@hackathon/config": "workspace:*",
+    "@hackathon/theme": "workspace:*",
+    "@hackathon/ui": "workspace:*",
+    "@phosphor-icons/react": "^2.1.10",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.14.1",
+    "vite": "^8.4.4",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}

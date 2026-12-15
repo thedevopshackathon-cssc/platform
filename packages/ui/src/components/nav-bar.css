@@ -1,0 +1,126 @@
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-nav);
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  border-bottom: 1px solid var(--color-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.nav .nav__bar {
+  width: 100%;
+  max-width: 112rem;
+  padding-inline: clamp(1rem, 2.2vw, 2.25rem);
+}
+
+.nav__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 4.25rem;
+}
+
+.nav__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-decoration: none;
+}
+
+.nav__logo {
+  height: 2.4rem;
+  width: auto;
+}
+
+.nav__links {
+  display: none;
+  gap: 2rem;
+}
+
+.nav__link {
+  position: relative;
+  padding-block: 0.4rem;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.nav__link::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 2px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav__link:hover {
+  color: var(--color-text);
+}
+
+.nav__link:hover::after {
+  transform: scaleX(1);
+}
+
+.nav__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nav__menu {
+  position: relative;
+}
+
+.nav__menu-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  list-style: none;
+}
+
+.nav__menu-button::-webkit-details-marker {
+  display: none;
+}
+
+.nav__panel {
+  position: absolute;
+  top: calc(100% + 0.75rem);
+  right: 0;
+  display: grid;
+  min-width: 14rem;
+  padding: 0.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.nav__panel-link {
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-control);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.nav__panel-link:hover {
+  background: var(--color-raised);
+}
+
+@media (min-width: 62rem) {
+  .nav__links {
+    display: flex;
+  }
+
+  .nav__menu {
+    display: none;
+  }
+}

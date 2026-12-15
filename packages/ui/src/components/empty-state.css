@@ -1,0 +1,28 @@
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding-block: clamp(2rem, 6vw, 4rem);
+  text-align: center;
+}
+
+.empty-state__image {
+  width: min(100%, 36rem);
+  height: auto;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-border);
+}
+
+.empty-state__title {
+  margin-top: 1rem;
+  font-family: var(--font-display);
+  font-stretch: 115%;
+  font-weight: 800;
+  font-size: clamp(1.6rem, 3.6vw, 2.4rem);
+  text-transform: uppercase;
+}
+
+.empty-state__body {
+  max-width: 40ch;
+  color: var(--color-text-secondary);
+}

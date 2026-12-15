@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="Waiting illustration">
+  <rect width="800" height="450" fill="#F4F5F7"/>
+  <rect x="140" y="110" width="520" height="230" rx="20" fill="none" stroke="#C9CFD8" stroke-width="4"/>
+  <circle cx="400" cy="225" r="46" fill="none" stroke="#1D4ED8" stroke-width="6"/>
+  <path d="M400 190 V225 L425 240" stroke="#1D4ED8" stroke-width="6" stroke-linecap="round" fill="none"/>
+</svg>

@@ -1,0 +1,97 @@
+.tracks__grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.tracks__cell {
+  display: grid;
+}
+
+.tracks__card {
+  display: grid;
+  align-content: space-between;
+  gap: 2.5rem;
+  min-height: 15rem;
+}
+
+.tracks__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tracks__count {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+}
+
+.tracks__count-number {
+  font-family: var(--font-display);
+  font-stretch: 118%;
+  font-weight: 800;
+  font-size: clamp(3rem, 7vw, 5.5rem);
+  line-height: 0.9;
+}
+
+.tracks__count-label {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tracks__name {
+  font-family: var(--font-display);
+  font-stretch: 118%;
+  font-weight: 800;
+  font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.tracks__blurb {
+  max-width: 38ch;
+  margin-block: 0.7rem 1.2rem;
+  color: var(--color-text-secondary);
+}
+
+.tracks__points {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Lead tile: the accent fills it. */
+.tracks__cell--0 .tracks__card {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.tracks__cell--0 .tracks__blurb {
+  color: var(--color-accent-text);
+}
+
+/* Third tile: a quiet dot grid for texture. */
+.tracks__cell--2 .tracks__card {
+  background:
+    radial-gradient(circle, var(--color-border) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    var(--color-raised);
+}
+
+@media (min-width: 52rem) {
+  .tracks__grid {
+    grid-template-columns: 1.25fr 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+
+  .tracks__cell--0 {
+    grid-row: span 2;
+  }
+
+  .tracks__cell--0 .tracks__card {
+    min-height: 30rem;
+  }
+}

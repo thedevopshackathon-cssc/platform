@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 150" role="img" aria-label="Your event logo">
+  <circle cx="75" cy="75" r="55" fill="none" stroke="#14181F" stroke-width="14"/>
+  <path d="M45 75 H105 M80 50 L105 75 L80 100" stroke="#14181F" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="170" y="100" font-family="system-ui, Segoe UI, sans-serif" font-weight="800" font-size="88" fill="#14181F">Your Event Name</text>
+</svg>

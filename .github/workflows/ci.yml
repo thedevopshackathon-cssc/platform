@@ -1,0 +1,77 @@
+name: CI
+
+# One workflow, path filtered, with ONE required check ("all checks passed").
+# Branch protection requires only that job, so skipped jobs never block a merge
+# and new jobs can be added without touching repository settings.
+# Real work lives in `make check` (pnpm check) so CI and laptops run the same thing.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'apps/**'
+              - 'packages/**'
+              - 'themes/**'
+              - 'config/**'
+              - 'scripts/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'tsconfig.base.json'
+              - 'eslint.config.js'
+              - 'eslint-rules.js'
+              - 'vitest.config.ts'
+              - 'Makefile'
+              - '.github/workflows/ci.yml'
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: make install
+      - run: make check
+
+  # Add Go, runner and nightly jobs here in later phases, and list them in `needs` below.
+
+  all-checks-passed:
+    if: always()
+    needs: [changes, web]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any job failed or was cancelled
+        run: |
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ] || [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "A required job did not pass."
+            exit 1
+          fi
+          echo "All checks passed (skipped jobs are fine)."

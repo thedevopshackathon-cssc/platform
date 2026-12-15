@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-theme="__THEME_NAME__" data-mode="__THEME_MODE__" data-splash="__SPLASH__">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--head-meta-->
+    <script>
+      // Runs before first paint. "js" lets CSS hide things that JavaScript will reveal.
+      // The splash screen shows once per browser session and never with reduced motion.
+      (function () {
+        var root = document.documentElement;
+        root.classList.add('js');
+        try {
+          var seen = sessionStorage.getItem('splash-seen');
+          var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (root.getAttribute('data-splash') === 'on' && !seen && !reduced) {
+            root.classList.add('splash-on');
+          }
+        } catch (error) {}
+      })();
+    </script>
+    <style id="theme-css"><!--theme-css--></style>
+  </head>
+  <body>
+    <div id="root"><!--app-html--></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

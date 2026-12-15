@@ -1,0 +1,65 @@
+.partners__tiers {
+  display: grid;
+  gap: 1.75rem 1.25rem;
+}
+
+.partners__tier {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.partners__tier-label {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.partners__slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.partners__slot {
+  display: grid;
+  place-items: center;
+  min-height: 4.5rem;
+  padding: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.partners__slot img {
+  max-height: 3.2rem;
+  width: auto;
+}
+
+.partners__name {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-weight: 800;
+  font-size: 1.3rem;
+}
+
+.partners__slot--open {
+  border-style: dashed;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+.partners__cta {
+  margin-top: 2.5rem;
+}
+
+@media (min-width: 52rem) {
+  .partners__tiers {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -1,0 +1,121 @@
+# Everything an organising committee changes WITHOUT touching code.
+# Placeholder values are marked TODO. See docs/BRIEF.md sections 3 and 6.
+
+event:
+  name: The DevOps Hackathon
+  shortName: DevOps Hackathon
+  edition: 1
+  year: 2027
+  committee:
+    name: CSSC
+    email: contact@devopshackathon.example # TODO: real contact address
+
+# Folder name under themes/. Change this one line to re-skin the whole event.
+theme: gotham
+
+locale:
+  timezone: Asia/Colombo
+  timezoneLabel: IST
+
+# TODO: real addresses once hosting is decided (docs/BRIEF.md section 17).
+urls:
+  site: https://thedevopshackathon-cssc.github.io/platform/
+  portal: https://portal.devopshackathon.example
+  leaderboard: https://leaderboard.devopshackathon.example
+  admin: https://admin.devopshackathon.example
+  api: https://api.devopshackathon.example
+
+# Empty string means "not published yet". The matching link is hidden.
+links:
+  rules: ""
+  community: ""
+  repository: https://github.com/thedevopshackathon-cssc/platform
+
+# TODO: all dates are placeholders until the committee fixes them.
+dates:
+  registrationOpens: "2027-02-01T09:00:00+05:30"
+  registrationCloses: "2027-02-20T23:59:00+05:30"
+  round1Start: "2027-03-06T09:00:00+05:30"
+  round1End: "2027-03-06T12:30:00+05:30"
+  resultsAnnounced: "2027-03-10T19:00:00+05:30"
+  round2Start: "2027-03-20T09:30:00+05:30"
+  round2End: "2027-03-20T15:30:00+05:30"
+  awards: "2027-03-20T17:00:00+05:30"
+
+rounds:
+  round1:
+    capacityParticipants: 150
+    durationHours: 3.5
+    releaseIntervalMinutes: 15
+    challengeCount: 14
+  round2:
+    finalistTeams: 12
+    capacityParticipants: 50
+    unlockThresholdPercent: 80
+
+teams:
+  maxSize: 4
+
+scoring:
+  firstSolverBonusPercent: 20
+  bonusDecayMinutes: 30
+  hintCostPercent: 8
+  leaderboardFreezeMinutes: 30
+
+tracks:
+  - id: linux
+    name: Linux
+    blurb: Fix everyday computers where a service will not start or a file cannot be opened.
+    points: 25 points per challenge
+    challengesRound1: 8
+  - id: docker
+    name: Docker
+    blurb: Fix apps packaged in containers that refuse to run or to talk to each other.
+    points: 50 to 75 points per challenge
+    challengesRound1: 4
+  - id: kubernetes
+    name: Kubernetes
+    blurb: Fix many containers working together. The hardest challenges and the most points.
+    points: 100 points per challenge
+    challengesRound1: 2
+
+# TODO: confirm prizes with sponsors.
+prizes:
+  - place: 1
+    title: Champions
+    reward: Prize to be announced
+  - place: 2
+    title: Runners up
+    reward: Prize to be announced
+  - place: 3
+    title: Third place
+    reward: Prize to be announced
+
+# TODO: confirm partners. A tier with no partners shows an open slot.
+partners:
+  - tier: platinum
+    label: Platinum
+    partners: []
+  - tier: gold
+    label: Gold
+    partners: []
+  - tier: silver
+    label: Silver
+    partners: []
+  - tier: community
+    label: Community
+    partners: []
+
+faq:
+  - question: Who can join?
+    answer: Students can form a team. The committee confirms the exact eligibility rules before registration opens.
+  - question: How big is a team?
+    answer: A team has up to {{event.teams.maxSize}} members. The team leader registers once and the whole team shares one login.
+  - question: Do we need to install anything?
+    answer: No. Every challenge runs in your browser, in both rounds.
+  - question: Can we use AI?
+    answer: Yes, to understand ideas. Pasting questions or screen output to get answers will not work, because every team gets a different computer, and organisers review unusually fast runs.
+  - question: What if I lose my connection?
+    answer: Your progress is stored on the server. Reload the page and continue from the step where you stopped.
+  - question: What happens after Round 1?
+    answer: The top {{event.rounds.round2.finalistTeams}} teams move on to the finals, with real computers to fix.

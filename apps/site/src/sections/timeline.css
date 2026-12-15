@@ -1,0 +1,108 @@
+.timeline__list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline__card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.timeline__date {
+  display: grid;
+  line-height: 0.95;
+  font-family: var(--font-display);
+  font-stretch: 118%;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.timeline__day {
+  font-size: clamp(3rem, 6vw, 4.6rem);
+}
+
+.timeline__month {
+  font-size: clamp(2rem, 4vw, 3rem);
+  color: var(--color-accent);
+}
+
+.timeline__year {
+  margin-top: 0.4rem;
+  font-family: var(--font-mono);
+  font-stretch: 100%;
+  font-weight: 500;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary);
+}
+
+.timeline__title {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.timeline__blurb {
+  margin-top: 0.4rem;
+  color: var(--color-text-secondary);
+  font-size: 0.98rem;
+}
+
+.timeline__time {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+@media (min-width: 62rem) {
+  .timeline__list {
+    display: flex;
+    gap: 0.5rem;
+    height: 25rem;
+  }
+
+  .timeline__card {
+    flex: 1 1 0;
+    min-width: 0;
+    grid-template-rows: auto 1fr auto;
+    transition: flex-grow 0.55s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease;
+  }
+
+  .timeline__card:hover,
+  .timeline__card:focus-visible,
+  .timeline__card:focus-within {
+    flex-grow: 3.2;
+    border-color: var(--color-accent);
+  }
+
+  /* Fixed width so the description does not re-wrap while the card grows. */
+  .timeline__blurb {
+    width: 16rem;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .timeline__card:hover .timeline__blurb,
+  .timeline__card:focus-visible .timeline__blurb,
+  .timeline__card:focus-within .timeline__blurb {
+    opacity: 1;
+    transition-delay: 0.2s;
+  }
+}
+
+@media (min-width: 62rem) and (prefers-reduced-motion: reduce) {
+  .timeline__card,
+  .timeline__blurb {
+    transition: none;
+  }
+}

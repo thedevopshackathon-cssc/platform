@@ -1,0 +1,6 @@
+/* Page-level layout shared by the sections. Section-specific styles live next to
+   each section component. */
+
+.section {
+  padding-block: clamp(4rem, 9vw, 7rem);
+}

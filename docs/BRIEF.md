@@ -1,0 +1,830 @@
+# The DevOps Hackathon: Platform Build Brief
+
+Event name: **The DevOps Hackathon** (confirmed). First edition theme: **Operation Gotham**.
+The platform has no separate brand; it is simply the DevOps Hackathon platform. Future editions keep the
+name and swap the theme pack (for example Operation Gotham 2026, then a different theme next year).
+Status: Phase 1 built (see section 19). Last updated: 16 December 2026.
+Owner: Vimukthi Herath. Builders: mostly one person, up to four.
+
+This file replaces the earlier PDF brief. It is written to be handed to Claude Desktop (or any
+coding agent) so work can proceed phase by phase. Read sections 0 to 3 first, then jump to the
+phase you are building. **Phase 1 (the public landing page) is fully specified in section 14.**
+
+---
+
+## Repository and organisation setup (do this before Phase 1)
+
+- The GitHub **organisation** is `thedevopshackathon-cssc` (created; not a personal account, so ownership
+  survives handover between committees). The original plan named it `devops-hackathon`; the real name wins.
+- Main repository: `platform` (the monorepo described in section 5). Challenge content with answers and
+  solution tests lives in a separate **private** repository `challenges-private`. Never put solutions in
+  a public repository.
+- Organisation owners: at least two people, always. Everyone else is a member in a team with write access.
+- Branch protection on `main`: pull request required, the single "all checks passed" job required.
+- Actions settings: set a spending limit of 0, cancel superseded runs with concurrency groups, path filters.
+- Add a `CODEOWNERS` file and a `docs/handover.md` that lists every account, secret and domain the
+  event depends on.
+
+---
+
+## 0. How to work with this document
+
+### 0.1 Working agreement (for the coding agent)
+
+- The human is the owner of every decision. Before a non-trivial choice (new dependency, a change
+  to the data model, a change to a contract in section 9), explain the concept in plain words,
+  give the recommended option, and wait for a yes.
+- Build in small steps. After each step say what changed and how to run or check it. Do not build
+  several phases at once.
+- Explain concepts first with a short analogy, then show the code. Prefer practical framing over
+  theory.
+- Never hard-code event content (dates, prizes, names, colours, copy). It all comes from
+  `config/event.yaml` and the active theme pack (sections 6 and 7).
+- Anything marked **[OPEN]** is undecided. Use the stated default, record it in the decision log
+  (section 17), and keep it easy to change.
+- Where the human has supplied separate design inspirations, those override the default design
+  tokens in this document. The structure and behaviour here still apply.
+
+### 0.2 Code style (apply to every language)
+
+- One function parameter per line when a function has more than one parameter.
+- A comment on the line above each logical step.
+- Braces on their own lines (where the language uses braces).
+- A blank line between steps.
+- Descriptive variable names (for example `teamId`, `stepIndex`, `idx`, `value`), never one-letter
+  names except loop indexes.
+- Full files when showing code to the human, not partial diffs, unless asked.
+
+### 0.3 Facts that must not be guessed
+
+- Numbers marked "estimate" (memory per container, cluster start time) must be measured, not
+  assumed. See Phase 2 spikes.
+- Capacity numbers are configuration, not constants (section 3).
+
+---
+
+## 1. What we are building
+
+A browser platform for hackathons where teams fix broken Linux, Docker and Kubernetes
+environments. Think KodeKloud-style labs, but for a competition: many teams at once, timed
+release of challenges, automatic checking, and a live public leaderboard.
+
+Two rounds behind one interface:
+
+- **Round 1 (online, simulated).** Each team gets a *simulated* terminal that runs on our server.
+  It is a pretend computer (virtual files, processes, services), so it costs almost nothing per
+  team. Inspired by DeploySkool.
+- **Round 2 (finals, real).** Finalists get *real* isolated containers and real Kubernetes
+  clusters on separate runner servers. Inspired by KodeKloud.
+
+Analogy: Round 1 is a flight simulator, so everyone can compete cheaply and fairly at the same
+moment. Round 2 is the real aircraft: fewer people, more expensive, nothing pretend.
+
+It is a **troubleshooting** hackathon: every challenge starts with something broken and the team
+must find and fix the cause.
+
+The platform is meant to be reused by future committees. The first theme is Operation Gotham, but
+the theme must be easy to replace (section 7).
+
+---
+
+## 2. Reference products (what we learn from, not copy)
+
+### 2.1 KodeKloud (real environments)
+
+- Each lab runs a real isolated environment on provider servers, and a check script decides
+  success. The valuable parts are server-side.
+- We take: one challenge, one environment, one check; guided questions beside a terminal
+  (Task / Hint / Solution tabs, "Question N of 10" with a progress bar, a skip action, a timer).
+- We write all content ourselves. We do not copy their labs, scripts or code.
+
+### 2.2 DeploySkool (simulated terminal)
+
+- Simulation in the browser, progress in localStorage, step-by-step lessons with Show me and Hint.
+- Weaknesses to avoid: unsupported command options are silently ignored (looks like a bug), and
+  there are no accounts, teams or leaderboard. Checking in the browser can be forged.
+- We take: speed, near-zero cost per user, staged steps.
+
+### 2.3 Bashaway (SLIIT FOSS), the closest competition reference
+
+Bashaway is a long-running Sri Lankan scripting and automation competition (the 2026 edition is
+the fifth). Observed from its public pages and repositories:
+
+- **Three separate web surfaces:** a public site, a contestant portal, and a public leaderboard,
+  each on its own address.
+- **Public site:** top navigation with Competition, Timeline, Rules, Prizes, Partners and a
+  prominent **Go to Portal** button. A hero with the logo, a short description in a monospace
+  font, and a button. Light background, black pill buttons, one red accent.
+- **Portal:** login with email and password (with forgot password and sign-up), nav with Home,
+  Profile, Leaderboard, Join (a community chat link) and Rules and Regulations (external link).
+  Home lists challenges with search by name, a difficulty filter, and sorting by name, points or
+  upload time, plus a friendly empty state before release. Profile shows the team name and its
+  members, with a change-password button.
+- **Team login model:** the team leader registers, fills in the members' details, and the team
+  uses one login.
+- **Repositories (separate repos, one per app):** a countdown display with admin controls, the
+  official website, a scorekeeper that uses GitHub Actions to test and score submissions, a core
+  backend server that every app connects to (Express), a React UI component library with
+  Storybook, an admin portal, the event (contestant) portal, and the leaderboard.
+- Their submission model is "download a zip, edit it, upload it", scored by GitHub Actions. Ours
+  is different: no downloads, everything happens in the browser terminal.
+
+### 2.4 What we copy from Bashaway's structure
+
+- Separate public site, contestant portal, leaderboard and admin (section 5).
+- Team-level login, leader registers the team.
+- Challenge list with search, difficulty filter and sorting.
+- A countdown display for projectors, controlled from admin.
+- A UI component library shared by all front ends.
+
+---
+
+## 3. Event facts and assumptions
+
+All of these live in `config/event.yaml` so a future committee can change them.
+
+- **Capacity targets [OPEN, confirm]:** Round 1 designed for up to about 150 participants
+  (roughly 35 to 40 teams); finals about 50 participants (10 to 12 teams). The human wrote "50"
+  for round 1 once and "150" earlier. If round 1 really is about 50 people, everything gets
+  easier; design for the larger number.
+- **Team size:** up to 4 members.
+- **Round 1 duration:** 3 to 4 hours. One challenge released every 15 minutes (configurable).
+  About 14 challenges for a 3.5 hour round.
+- **Challenge mix for round 1 (default):** 8 Linux, 4 Docker, 2 Kubernetes.
+- **Base points per challenge:** Linux 25. Docker 50 or 75. Kubernetes 100. Optional entry-level
+  DevOps tracks (CI/CD pipelines, networking and web servers, Git) 50 to 75.
+- **Steps per challenge:** 10 to 15, guided, like the KodeKloud question flow.
+- **First-solver bonus (proposed default):** 20% of the challenge points, fading linearly to zero
+  over 30 minutes after the challenge is released. Ties go to whoever reached the score first.
+- **Hint cost (proposed default):** 8% of the challenge points, minimum 1 point.
+- **Skip:** allowed on answer steps only; it forfeits that step's points. Do-steps cannot be
+  skipped.
+- **Finals:** the top N teams from round 1 (default 12). In round 2 the next section unlocks
+  when about 80% of the current section is solved.
+- **Login:** team-level account (section 8).
+- **AI:** allowed, but the design makes copy-paste answers ineffective (section 12).
+- **Theme:** Operation Gotham, Batman inspired, replaceable.
+- **Date:** not fixed.
+
+---
+
+## 4. Roles
+
+- **Public visitor.** No login. Sees the public site and the public leaderboard.
+- **Team.** One shared team account (leader registers). Sees the portal.
+- **Organiser/admin.** Separate accounts. Sees the admin app only.
+
+---
+
+## 5. Architecture and the repository question
+
+### 5.1 Surfaces and deployables
+
+- `site`: public landing page. Static files. **No login, no API calls required to render.**
+- `portal`: the contestant app (challenge list, terminal, profile).
+- `leaderboard`: public, read-only, cacheable, projector friendly.
+- `admin`: organiser dashboard, own authentication.
+- `api`: one Go service that owns auth, teams, release timing, challenges, scoring, admin actions.
+- `simulator`: round 1 engine, a Go package used inside `api` behind the terminal backend
+  interface.
+- `runner`: round 2 agent on separate machines (built in Phase 10).
+
+```mermaid
+flowchart TB
+  V["Public visitors"] --> SITE["site (static, no login)"]
+  TEAM["Teams"] --> PORTAL["portal"]
+  CROWD["Anyone or a projector"] --> LB["leaderboard (read only)"]
+  ORG["Organisers"] --> ADMIN["admin"]
+  PORTAL --> API["api (Go)"]
+  LB --> API
+  ADMIN --> API
+  API --> DB[("PostgreSQL")]
+  API --> SIM["simulator (round 1, in-process)"]
+  API --> RUN["runner agents (round 2, private network)"]
+  RUN --> CONT["Docker + Sysbox containers, k3d and kind"]
+```
+
+### 5.2 Opinion: Bashaway's many-repo approach versus ours
+
+Bashaway splits each app into its own repository and uses one core backend. That suits them: it
+is a long-lived event with many volunteer contributors over many years, so separate repos let
+different people own different apps.
+
+For this project I recommend **one repository (a monorepo) with several separately deployed
+apps**, not many micro-service repositories.
+
+Why:
+
+- You are mostly one person. Many repos multiply setup, version bumps and pull requests with no
+  benefit.
+- The apps share things that must change together: the API contract, the challenge schema, the
+  theme tokens and the UI components. In one repo, one change updates all of them atomically.
+- Future committees can fork one repository and get everything, instead of finding and
+  assembling eight.
+- Separate deployment is what actually matters, and a monorepo still gives it.
+
+What to split into separate deployables (yes):
+
+- The **public site** must stay up even if the API is down or overloaded. Make it static.
+- The **leaderboard** is read-only and public, so it can be cached heavily and survive load.
+- The **admin** app has stricter access and a different auth.
+- The **runner** is a different machine with a different security posture.
+
+What not to split (no):
+
+- Auth, teams, scoring and challenges stay inside one API. Splitting them creates network
+  failures and consistency problems with no gain at this size. Keep clear internal packages so
+  splitting later is possible.
+
+Keep the seams clean (interfaces between `api` and `simulator`, and between `api` and `runner`)
+so a split is cheap if the project outgrows one repo.
+
+### 5.3 Repository layout
+
+```
+repo/
+  apps/
+    site/              public landing page (static)
+    portal/            contestant app
+    leaderboard/       public live leaderboard
+    admin/             organiser dashboard
+  services/
+    api/               Go: auth, teams, release, scoring, challenges, admin
+      internal/
+        sim/           round 1 simulator
+        scoring/       transactional score ledger
+    runner/            Go: round 2 agent
+  packages/
+    ui/                shared React components
+    theme/             loads theme packs, exposes CSS variables
+    api-client/        generated from the OpenAPI file
+  themes/
+    gotham/            edition 1 theme pack
+    _template/         blank theme pack for future committees
+  content/
+    challenges/        YAML challenge files and the JSON Schema
+  config/
+    event.yaml         dates, rounds, capacity, scoring, URLs
+    (packages/config   zod schema and loader for event.yaml, added in Phase 1)
+  api/
+    openapi.yaml       the API contract
+  infra/               docker compose, Caddy, backup scripts, runbooks
+  docs/                this brief, decision log, runbook, handover notes
+```
+
+### 5.4 Technology (decided)
+
+- **Backend:** Go. Chosen for concurrency, robustness and speed (a goroutine per session; one
+  worker per team in the simulator; `go test -race`).
+- **Front ends:** React + TypeScript + Vite. Terminal widget: xterm.js. Styling: CSS variables
+  from the theme pack (Tailwind may consume them).
+- **Database:** PostgreSQL. Scores use transactions and unique constraints.
+- **Contracts:** OpenAPI for the API; JSON Schema for challenge files.
+- **Live updates:** Server-Sent Events for the leaderboard and release announcements.
+- **Edge and deploy:** Caddy (automatic HTTPS), Docker Compose, GitHub Actions.
+- **Fonts:** Archivo (display), Geist (body) and JetBrains Mono (terminal and code), self-hosted inside the
+  theme pack as woff2 files (changed from Inter in Phase 1; fonts are theme data, so a pack may use any).
+- **Round 2 runtime:** Docker on Ubuntu 24.04 with Sysbox; k3d and kind for Kubernetes.
+- **Hosting [OPEN]:** Hetzner or Google Cloud (free trial credit has reported low CPU limits for
+  new accounts). Decide after the Phase 2 runner spike.
+
+---
+
+## 6. Event configuration (`config/event.yaml`)
+
+Everything an organising committee should change without touching code:
+
+- Event name, edition number, tagline, organising committee, contact links.
+- Dates and times: registration open and close, round 1 start and end, round 2 start and end.
+- Round settings: capacity, finalist count, release interval, challenge mix.
+- Scoring: base points per section, bonus percentage and decay, hint percentage.
+- Prizes and partners lists, with logo paths.
+- Public URLs of each surface (site, portal, leaderboard, admin, api).
+- Links: rules document, community chat, social links.
+- Active theme name.
+
+Rule: the public site, portal and admin read this file (served through the API or built into the
+static site). No front end contains hard-coded event text.
+
+---
+
+## 7. Theming for future committees
+
+Goal: the first edition is Gotham, and a future committee can switch to another theme by adding a
+folder and changing one setting.
+
+### 7.1 Theme pack
+
+A theme pack is a folder under `themes/<name>/` containing:
+
+- `theme.yaml`
+  - `name`, `tagline`, `description`
+  - **Design tokens:** background, surface, border, text, muted text, accent, accent text,
+    success, warning, error, three difficulty colours, terminal colours, fonts, corner radius.
+  - **Vocabulary** (see 7.2).
+  - **Copy:** hero text, section titles, rules summary text, empty-state messages.
+- `assets/`: logo, emblem, hero image, favicon, social card. Original artwork only.
+- `README.md`: how to edit this pack.
+
+`themes/_template/` is a blank pack with every key present and commented.
+
+### 7.2 Separating story from technical content
+
+To change the story without rewriting challenges, every challenge is written in two layers:
+
+- **Technical core:** the machine state, faults, steps and gates. This never changes with theme.
+- **Narrative skin:** names and flavour text written as placeholders, filled from the theme's
+  vocabulary, for example `{{vocab.police}}`, `{{vocab.asylum_service}}`, `{{vocab.city}}`.
+
+The Gotham vocabulary maps those keys to Gotham names. A future committee writes a different
+vocabulary and every challenge re-skins automatically. Limit: this only works where challenge
+authors used placeholders, so make it a review rule.
+
+### 7.3 Default Gotham tokens
+
+(Override with the human's supplied design inspirations.)
+
+- Page background `#0B0F17`, surface `#121826`, raised `#1A2236`, border `#26304A`.
+- Text `#E6EAF2`, secondary `#9AA6BF`, muted `#5F6B85` (disabled or decorative only; it is below
+  readable contrast).
+- Accent: warm signal yellow `#FACC15` with dark text `#0B0F17` on buttons.
+- Status: pass `#22C55E`, warning `#F59E0B`, error `#EF4444`.
+- Difficulty: easy `#2DD4BF`, medium `#FBBF24`, hard `#F472B6`. Always show the word, not colour
+  alone.
+- Terminal: background `#0A0E14`, text `#C9D1D9`, prompt `#7EE787`, errors `#FF7B72`, paths
+  `#79C0FF`.
+- Rank colours: gold `#FACC15`, silver `#CBD5E1`, bronze `#D97706`.
+- Text must meet 4.5:1 contrast against its background (3:1 for 24 px and larger).
+
+### 7.3.1 Intellectual property note
+
+Batman, Gotham and related names, logos and artwork belong to Warner Bros. and DC. For a student
+event, Gotham-flavoured text and a dark yellow-and-black look are common, but:
+
+- Do **not** use the bat emblem, character likenesses or film art. Use an original emblem.
+- Prefer generic city-flavoured names in visible branding. Check with your faculty or sponsors if
+  the event will be publicised widely or has commercial sponsors.
+
+---
+
+## 8. Authentication and accounts
+
+Chosen to match the reference hackathon and to stay simple: **one account per team**.
+
+- **Registration:** the team leader registers with an email and password, enters the team name,
+  and fills in the details of up to 4 members. Member details are stored for the committee only.
+- **Approval:** an organiser approves or rejects each team before it can log in (prevents junk
+  and duplicates). **[OPEN]** If approval is too slow, auto-approve with an organiser review
+  list.
+- **Login:** email and password. Several people on the team may be logged in at once.
+- **Passwords:** hashed with argon2id. Login is rate limited. Sessions use httpOnly, secure,
+  same-site cookies. CSRF protection on state-changing requests.
+- **Reset:** organisers can issue a password reset (a one-time link or a temporary password),
+  because mail delivery can be unreliable on the day. The "forgot password" page explains this.
+- **Admin accounts:** separate table, separate login page, stronger rules (longer password,
+  optional IP allowlist, every action logged).
+- **Personal data:** collect only what is needed (name, email, university, year; phone
+  optional). Show member details only to the owning team and to admins, never on public pages.
+  Delete or anonymise after the event. Sri Lanka's Personal Data Protection Act may apply, so
+  confirm requirements with your university.
+
+---
+
+## 9. Contracts (written in Phase 2, listed here for orientation)
+
+1. **Challenge file format** (YAML, validated by JSON Schema): section 10.
+2. **Terminal backend interface:** `start(teamId, challengeId)`, `input(sessionId, bytes)`,
+   `verify(sessionId, stepIndex, answerOrNothing)`, `destroy(sessionId)`. Round 1 implements it
+   with the simulator; round 2 with the runner.
+3. **API contract:** `api/openapi.yaml`. Front-end clients are generated from it.
+4. **Scoring rules:** section 11.
+5. **Data model:** section 15.
+
+---
+
+## 10. Challenge model
+
+A challenge is a short guided story of **10 to 15 steps**, mixing two kinds of step:
+
+- **Answer step:** a multiple-choice or typed answer that can only be found by looking at the
+  team's own machine ("which process holds this port?"). The correct answer is usually generated
+  from the machine state, so authors do not type it.
+- **Do step:** the team changes the machine and Verify checks the resulting state. A do step may
+  reveal a new fault when it passes.
+
+Each step has a weight. Weights add up to the challenge's points.
+
+Rules:
+
+- Checks look at results or evidence, never at "typed the expected command".
+- Lazy fixes that AI often suggests (kill the process, `chmod 777`, run as root) are rejected by
+  the gate.
+- Per-team **seeded values** (ports, process names, file contents) make every team's machine
+  different, so a shared answer is useless.
+- Hints cost points. Verify is rate limited.
+- Every challenge has an automated test: the check fails at the start, passes after the
+  reference fix, and rejects known shortcuts.
+- Authoring cost is the biggest risk (about 180 steps for a round). Reduce it with a library of
+  reusable gate types and answer templates (service state, port owner, file contains, path owner,
+  process alive, stays active for N seconds, and so on).
+
+Example (shortened):
+
+```yaml
+id: gcpd-evidence-api-down
+section: linux
+difficulty: medium
+points: 25
+seed_vars:
+  api_port:      { pick: [8081, 8082, 8090, 9001] }
+  squatter_name: { pick: ["{{vocab.sync_service}}", "{{vocab.metrics_service}}"] }
+steps:
+  - { n: 1, kind: answer, weight: 1, prompt: "The {{vocab.evidence_api}} is down. What state does systemd report?",
+      options: [failed, inactive, activating, active], answer_from: service_state(evidence-api) }
+  - { n: 4, kind: answer, weight: 2, prompt: "Which process already listens on that port?",
+      answer_from: port_owner(api_port) }
+  - { n: 7, kind: do, weight: 4, prompt: "Keep that process running. Get the API up on another port.",
+      gate: { all: [ service_active: evidence-api, process_alive: "{{squatter_name}}" ] },
+      on_pass: { inject_fault: "evidence-api dies after 10s: permission denied on its log file" } }
+```
+
+The Linux challenge source is the human's existing set of 20 Linux labs. Select the best 8 for
+round 1 and rewrite each as steps. Known issues found earlier: a check that matched its own
+wrapper process (use anchored patterns or a pidfile); a process-rename trick that does not work
+in the shell used by cron; a file-handle check that shows the interpreter instead of the program;
+a DNS challenge bypassable through `/etc/hosts`; firewall tooling that may fail inside
+containers; shuffle multiple-choice options; add a solution script per lab.
+
+---
+
+## 11. Scoring
+
+- Points per challenge as in section 3, split across steps by weight.
+- Hint cost and skip forfeits are deducted from that challenge only.
+- First-solver bonus decays after release and is awarded once per challenge, decided by the
+  **server clock** inside the scoring transaction.
+- Scores are an **append-only ledger**. The leaderboard is derived from it. Corrections are new
+  ledger rows (with a reason), never edits.
+- Ranking: total points, then the earliest time the team reached that total.
+- A leaderboard **freeze** option hides changes during the last N minutes and reveals at the end.
+- All numbers come from `config/event.yaml`.
+
+---
+
+## 12. AI policy and anti-cheating
+
+AI is allowed. We cannot stop contestants pasting terminal output or screenshots into an AI, so
+we make that slow and tedious rather than pretend to block it.
+
+- Every question concerns the team's own seeded machine. Pasting the question alone gets nothing.
+- Steps chain: later steps depend on earlier answers and on changes the team made.
+- Outputs are noisy: the relevant line is one of many.
+- Gates reject lazy fixes, so blindly pasted AI fixes cost points and reveal nothing.
+- About 14 challenges of about 13 steps each is roughly 180 steps in 3 to 4 hours, which makes
+  copy-pasting everything exhausting.
+- Log every attempt with timestamps. Flag suspiciously fast, perfectly correct teams for human
+  review.
+- Published rule: AI may be used to understand concepts; teams must not paste outputs to obtain
+  direct answers. Enforcement is by organiser review and discretion, not by software.
+
+---
+
+## 13. User flows
+
+### 13.1 Visitor to team
+
+```mermaid
+flowchart TD
+  A["Visitor opens public site"] --> B["Reads Competition, Timeline, Rules, Prizes, Partners"]
+  B --> C{"Has a team account?"}
+  C -- "No" --> D["Leader registers team: email, password, member details"]
+  D --> E["Organiser approves team"]
+  E --> F["Team logs in at portal"]
+  C -- "Yes" --> F
+  F --> G["Challenge list: only released challenges can be opened"]
+  G --> H["Open challenge: terminal and steps"]
+  H --> I["Answer or do each step, then Verify"]
+  I --> J{"All steps done?"}
+  J -- "No" --> I
+  J -- "Yes" --> K["Points added and leaderboard updates"]
+  K --> G
+```
+
+### 13.2 Challenge lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> Locked
+  Locked --> Open: release time reached
+  Open --> InProgress: team opens challenge
+  InProgress --> InProgress: step passed or skipped
+  InProgress --> Solved: last step passed
+  Open --> Closed: round ends
+  InProgress --> Closed: round ends
+  Solved --> [*]
+  Closed --> [*]
+```
+
+### 13.3 What happens on Verify
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as API
+  participant S as Simulator
+  participant D as Database
+  B->>A: submit answer or press Verify for step N
+  A->>S: check the gate against the team machine
+  S-->>A: pass or fail with a message
+  A->>D: begin transaction
+  A->>D: insert score entry if this step is not already awarded
+  A->>D: commit
+  A-->>B: result and new progress
+  A-->>B: leaderboard update event to all viewers
+```
+
+Verify must be idempotent: a double click or retry can never award points twice.
+
+### 13.4 Organiser flow
+
+1. Before the event: configure `event.yaml`, load the challenge pack, approve teams, run the
+   dress rehearsal.
+2. Event day: open the countdown display on the projector; release is automatic by schedule;
+   admin can pause, release now, reset a team's machine, reset a password, disqualify, freeze or
+   unfreeze the leaderboard, and post an announcement.
+3. After round 1: review flagged teams, then **promote** the top N teams to round 2 (a flag on
+   the team; same account).
+4. After the event: export results, anonymise member data, archive logs, write the retrospective.
+
+### 13.5 Event-day timeline (relative)
+
+- One week before: dress rehearsal with 15 to 20 volunteers on a shortened event.
+- Two days before: code freeze. Only fixes for serious bugs.
+- One day before: final backup and restore drill; confirm uptime alerts.
+- Round 1: challenges release every 15 minutes; admin monitors errors and load.
+- After round 1: results, review, promotion.
+- Round 2: real terminals; the next section unlocks at about 80% solved.
+
+---
+
+## 14. Phase plan
+
+Each phase ends with something demonstrable. Do not start a phase until the previous one is
+demonstrated and the human says go.
+
+### Phase 1: Public landing page (no login) and repo scaffold  **<- start here**
+
+Goal: a public, static, fast page that any visitor can open without logging in, plus the monorepo
+and theme system it sits on.
+
+Deliverables:
+
+1. Monorepo created with the layout in 5.3 (empty folders are fine for later apps).
+2. `config/event.yaml` with placeholder values, and a loader.
+3. `themes/gotham/` and `themes/_template/` with the token and copy keys in section 7.
+4. `packages/theme` that turns a theme pack into CSS variables.
+5. `packages/ui` with the first shared components (button, nav bar, section heading, card).
+6. `apps/site`: the landing page below.
+7. CI that builds and lints on every push; a deploy step that publishes the static files.
+
+Landing page content and layout (inspired by the public Bashaway page, restyled with the theme):
+
+- **Header:** event logo on the left; navigation links Competition, Timeline, Rules, Prizes,
+  Partners; a prominent **Go to Portal** button on the right. Sticky on scroll. On small screens
+  collapse to a menu button.
+- **Hero:** event name, a one-paragraph description in the monospace font, and a **Go to Portal**
+  button. A subtle themed background (original artwork only). Optional countdown to the next
+  milestone (registration close or round 1 start), taken from `event.yaml`. The page must still
+  read correctly with JavaScript off.
+- **Competition:** what the event is, the two rounds explained in plain words (online simulated
+  round, then real-terminal finals), the three tracks (Linux, Docker, Kubernetes) and any extra
+  tracks, team size, and how a challenge works (steps, hints, leaderboard).
+- **Timeline:** dates from `event.yaml` as a vertical timeline: registration, round 1, results,
+  round 2, awards.
+- **Rules:** a short summary (team size, AI policy in plain words, fair play, how ties are
+  broken) with a link to the full rules document.
+- **Prizes:** from `event.yaml`; placeholders until confirmed.
+- **Partners and organisers:** logo grid from `event.yaml`; placeholders until confirmed.
+- **FAQ:** a short accordion (who can join, team size, do we need to install anything, can we use
+  AI, what happens if we lose connection).
+- **Footer:** organiser, contact links, community chat link, copyright, and a small
+  "inspired by" credit if appropriate.
+- **Leaderboard teaser (optional):** a link to the public leaderboard, shown only once the event
+  has started.
+
+Non-functional requirements:
+
+- Static output; no API calls needed to render. Fast on a slow phone connection.
+- Responsive from 360 px wide to large desktop screens.
+- Accessible: semantic landmarks, one `h1`, visible focus, keyboard navigation, text contrast per
+  section 7.3, reduced-motion respected.
+- Metadata: title, description, favicon, social share image.
+- No third-party tracking. Fonts self-hosted.
+
+Acceptance checklist:
+
+- [ ] Opens without login on desktop and phone.
+- [ ] Every visible string and date comes from `event.yaml` or the theme pack.
+- [ ] Changing the active theme name changes colours, fonts and copy without editing components.
+- [ ] Go to Portal points to the portal URL from config.
+- [ ] Passes an accessibility scan with no serious issues; keyboard-only navigation works.
+- [ ] CI is green and the page is deployed to a real address.
+
+### Phase 2: Contracts and risk spikes
+
+- Write the challenge schema, terminal backend interface, OpenAPI file and data model.
+- Throwaway spikes: (a) one challenge in the simulator with about 15 commands; (b) a real server
+  with Docker and Sysbox, measuring memory per container and k3d start time and memory;
+  (c) 150 simultaneous connections against a bare server.
+- Output: written numbers and a go or change decision for each spike.
+
+### Phase 3: Walking skeleton
+
+- Team registration (leader), approval, login, one hard-coded challenge, a terminal with fake
+  output, Verify, score recorded, leaderboard updates. Deployed with CI/CD.
+
+### Phase 4: Competition core
+
+- Timed release, the transactional score ledger, hint and skip rules, live leaderboard events,
+  first-solver bonus with decay, the audit log.
+- Admin app: approve teams, release now, pause, reset a team, reset a password, disqualify,
+  freeze, announcements, and the countdown display page.
+
+### Phase 5: Simulator engine
+
+Build in layers, testing each: virtual filesystem and command parsing, processes and services,
+the gate library, per-team seeded values, replay from seed plus command log, rate limits. Where a
+command option is unsupported, print a realistic error. Never ignore silently.
+
+### Phase 6: Content
+
+- Convert the selected Linux labs to steps; write the Docker and basic Kubernetes challenges for
+  round 1. Automated solution test for every challenge. Record what an AI suggests for each and
+  confirm the simulator handles it.
+
+### Phase 7: Portal and leaderboard polish
+
+- Challenge list with search, difficulty filter and sorting; challenge page with Task and Hint
+  tabs, step progress, terminal and Verify; profile page; public leaderboard.
+
+### Phase 8: Hardening
+
+- A load test with 150 bots pressing Verify at once; a chaos test (kill the server mid-event,
+  confirm replay restores every team); backup and restore drill; uptime alerts; security review;
+  dress rehearsal with volunteers; code freeze; runbook.
+
+### Phase 9: Run round 1, then review logs and fix issues.
+
+### Phase 10: Round 2 runner
+
+- Runner agent, container lifecycle, terminal bridge (consider reusing an existing browser
+  terminal tool), Verify through the check script, Sysbox isolation with escape attempts tested,
+  Kubernetes warm pool, a second runner and the failover switch (move teams by changing a runner
+  assignment in the database), the finalist challenges, its own dress rehearsal.
+
+### Phase 11: Run the finals.
+
+### Phase 12: Handover
+
+- Write the retrospective, the "how to run the next edition" guide, and the theme authoring
+  guide, so the next committee can reuse everything.
+
+Cut order if time runs short: Docker and Kubernetes challenges in round 1, then hint costs, then
+the decaying bonus. Never cut the load test, the dress rehearsal or the backups.
+
+---
+
+## 15. Data model (conceptual)
+
+- **Team:** id, name, leader email, password hash, status (pending, approved, rejected,
+  disqualified), round2 eligible flag, assigned runner id, created time.
+- **Member:** id, team id, name, email, university, year, optional phone. Admin and owning team
+  only.
+- **Admin user:** id, email, password hash, role.
+- **Challenge:** id, section, difficulty, points, release offset, steps (from the YAML pack), pack
+  version.
+- **Release:** which challenges are open and when (computed from config, shown at query time; do
+  not depend on timers).
+- **StepProgress:** team id, challenge id, step number, state (open, passed, skipped), time.
+- **HintUse:** team id, challenge id, step number, cost, time.
+- **ScoreEntry (ledger, append only):** id, team id, challenge id, step number or bonus, points,
+  reason, server timestamp. Unique constraint so a step or bonus is awarded once per team.
+- **Session:** terminal session id, team id, challenge id, backend (simulator or runner),
+  seed, started time, state.
+- **CommandLog:** session id, sequence number, input, time (for replay and review).
+- **Announcement, AuditLog, EventConfigSnapshot.**
+
+Key constraints: one score award per (team, challenge, step); one first-solver bonus per
+challenge; ledger rows are never updated or deleted.
+
+---
+
+## 16. Non-functional requirements
+
+- **Capacity:** design for 150 participants active at the same moment in round 1 (configurable).
+- **Concurrency:** one serial worker per team in the simulator; idempotent Verify; database
+  transactions for scoring; bounded output buffers and back-pressure for terminal streams;
+  reconnect and resume.
+- **Reliability:** automatic restart, database backups every few minutes to a different machine,
+  uptime alerts, replay of team state after a restart, a failover plan for runners.
+- **Security:** hashed passwords, rate limits, CSRF protection, strict input validation,
+  separate admin surface, audit log, no secrets in the repository, least privilege.
+- **Runner security (round 2):** non-root containers, dropped capabilities, resource limits, no
+  outbound internet, the cloud metadata address blocked, a private network with a shared secret
+  between api and runner, Sysbox instead of privileged containers.
+- **Observability:** structured logs, request metrics, per-team error counts, an admin health page.
+- **Accessibility and performance:** see Phase 1 requirements.
+
+---
+
+## 17. Decision log and open questions
+
+Decided:
+
+- Two terminal backends behind one interface (simulated round 1, real round 2).
+- One monorepo with separately deployed apps; not many micro-service repositories.
+- Separate public site, portal, leaderboard and admin.
+- Team-level login; leader registers; organiser approval.
+- Go backend; React front ends; PostgreSQL; OpenAPI and JSON Schema contracts.
+- Step-based challenges (10 to 15 steps), answer and do steps.
+- Points: Linux 25, Docker 50 to 75, Kubernetes 100.
+- Theme packs and a story-versus-technical split for challenges.
+- Gotham theme with a signal-yellow accent on a dark base; original emblem only.
+- **[DECIDED, Phase 1]** Look: Gotham dark with the yellow accent. Bashaway supplies structure only (sticky nav,
+  Go to Portal, ticker band, horizontal timeline, tiered partners). KodeKloud supplies the lab UI (Task and Hint,
+  Question N of M, terminal tab, loading ring with a quote).
+- **[DECIDED, Phase 1]** The public site is pre-rendered to static HTML at build time (React `renderToString`,
+  then hydrate), because a plain client-rendered Vite page is blank with JavaScript off, which the brief forbids.
+- **[DECIDED, Phase 1]** No Tailwind: plain CSS reading theme CSS variables. TypeScript is pinned to 6.x because
+  typescript-eslint does not support 7 yet. Tooling: pnpm workspaces, Vite 8, Vitest, ESLint 10 with a local rule
+  for the one-parameter-per-line style.
+- **[DECIDED, Phase 1]** Site hosting: GitHub Pages (free, static). Real backend hosting is still [OPEN].
+
+Open (use the default until the human decides):
+
+- **[OPEN]** Round 1 size: 50 or about 150 participants. Default: design for 150.
+- **[OPEN]** Finalist count. Default: top 12 teams.
+- **[OPEN]** Event dates and the release interval. Default: 15 minutes.
+- **[OPEN]** Hosting provider and budget cap. Default: decide after the runner spike.
+- **[DECIDED]** Event name is The DevOps Hackathon. Edition one theme is Operation Gotham.
+- **[OPEN]** Team approval versus automatic approval. Default: organiser approval.
+- **[OPEN]** Optional extra tracks (CI/CD, networking and web servers, Git) and which to include.
+- **[OPEN]** Hint cost percentage and bonus percentage. Defaults in section 3.
+- **[OPEN]** Whether the leaderboard is frozen near the end. Default: freeze the last 30 minutes.
+
+---
+
+## 18. Glossary
+
+- **Gate:** the rule that decides whether a step passed.
+- **Seed:** the number that generates a team's randomised machine values.
+- **Replay:** rebuilding a team's simulated machine from its seed and command log.
+- **Runner:** a separate server that runs real containers for round 2.
+- **Theme pack:** a folder of tokens, copy, vocabulary and assets that skins the whole event.
+- **Ledger:** the append-only list of score entries.
+
+---
+
+## 19. Build log (update at the end of every phase)
+
+### Phase 1: public landing page and scaffold (done, 16 December 2026)
+
+What exists:
+
+- Monorepo in `platform/` with pnpm workspaces: `apps/site`, `packages/ui`, `packages/theme`, `packages/config`,
+  `themes/gotham`, `themes/_template`, `config/event.yaml`. Empty placeholders for portal, leaderboard, admin,
+  api, runner, challenges and infra.
+- `config/event.yaml`: validated by a zod schema; a typo fails the build with the key named.
+- Theme packs: tokens, fonts, effect switches, vocabulary (`{{vocab.city}}`) and all public copy. `_template` is a
+  complete neutral light pack. `HACKATHON_THEME=<name>` builds the site with any pack (used by `pnpm check:themes`).
+- Public site sections: header, searchlight hero with particle edition name and countdown, ticker band, competition
+  with a working step demo, tracks bento, timeline, rules with AI policy, prizes podium, partners, FAQ, footer,
+  and a once-per-session loading splash. All effects (cursor spotlight, particle scatter, magnetic button, border
+  glow, scroll reveal, splash) are switchable in the theme pack and obey reduced motion.
+- CI: one path-filtered workflow with a single "all checks passed" job, cancel-superseded runs, pnpm cache.
+  Deploy workflow publishes the site to GitHub Pages. Both call local commands (`make check`).
+- `make check` runs lint, typecheck, tests (theme contrast 4.5:1, placeholder resolution, config validity), build,
+  a dist verifier (landmarks, one h1, no unresolved text, no third-party assets, size budgets), and a build of every
+  theme pack.
+
+Revision after owner review (16 December 2026): hero made minimal (placeholder logo, one plain line, countdown in
+months/days/hours/minutes/seconds above one centred Go to Portal button). The log-text spotlight and the step demo were
+removed. Cursor reveal is now a page-wide hidden mesh of original Gotham-city motifs (signal lamp, skyline, terminal,
+server, gear) with a small radius (`effects.revealRadius`, tile in `assets.mesh`). Landing copy rewritten in plain
+language. Batman figures or art were declined: they are Warner Bros and DC property and section 7.3.1 forbids them.
+A reusable `EmptyState` (assets.waiting, copy.states) covers not-released and frozen screens for the portal and leaderboard.
+
+Second revision (16 December 2026): owner logo added (themes/gotham/assets/logo.webp, yellow mark, white name; accent
+set to the logo yellow #FCC900). Cursor reveal is a canvas behind the page that cuts the art away around any text,
+card, button or image, so it only shows on empty background. Hero enlarged to fill the first screen minus the ticker
+strip, which stays visible. Hero copy: organised by CSSC, first university-level DevOps hackathon, 2027 is the start.
+Countdown shows days, hours and minutes. Particle line assembles from a swarm, shimmers, and swirls from the cursor.
+
+Changes to this brief: organisation name, fonts, section 17 decisions above, `packages/config` added.
+
+Still open or to do by the owner: create the `owners` team for CODEOWNERS; turn on Pages (Source: GitHub Actions);
+set the Actions spending limit to 0; branch protection requiring "all checks passed"; real portal URL, contact
+email, dates, prizes and partners in `config/event.yaml`; the rules document link.
+
+Next (Phase 2): contracts and risk spikes (challenge schema, terminal backend interface, OpenAPI, data model; the
+simulator, runner and 150-connection spikes).

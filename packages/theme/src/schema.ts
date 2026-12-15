@@ -1,0 +1,177 @@
+import { z } from 'zod';
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a 6 digit hex colour like #0B0F17');
+const text = z.string().min(1);
+const textList = z.array(text).min(1);
+
+// Every colour a front end may use. UI code reads these as CSS variables
+// (for example `accent` becomes `--color-accent`), never as literal hex values.
+const colorTokens = z.object({
+  bg: hexColor,
+  surface: hexColor,
+  raised: hexColor,
+  border: hexColor,
+  text: hexColor,
+  textSecondary: hexColor,
+  textMuted: hexColor,
+  accent: hexColor,
+  accentText: hexColor,
+  success: hexColor,
+  warning: hexColor,
+  error: hexColor,
+  difficultyEasy: hexColor,
+  difficultyMedium: hexColor,
+  difficultyHard: hexColor,
+  terminalBg: hexColor,
+  terminalText: hexColor,
+  terminalPrompt: hexColor,
+  terminalError: hexColor,
+  terminalPath: hexColor,
+  rankGold: hexColor,
+  rankSilver: hexColor,
+  rankBronze: hexColor,
+});
+
+const fontFace = z.object({
+  family: text,
+  // Path relative to themes/<name>/assets/
+  file: text,
+  weight: text,
+  stretch: text.optional(),
+});
+
+const milestone = z.object({
+  title: text,
+  blurb: text,
+  countdownLabel: text,
+});
+
+export const themeSchema = z.object({
+  name: text,
+  label: text,
+  tagline: text,
+  description: text,
+  mode: z.enum(['dark', 'light']),
+
+  tokens: z.object({
+    color: colorTokens,
+    font: z.object({
+      display: text,
+      body: text,
+      mono: text,
+    }),
+    radius: z.object({
+      control: text,
+      card: text,
+      pill: text,
+    }),
+  }),
+
+  // Self-hosted font files that ship inside the theme pack.
+  fonts: z.array(fontFace),
+
+  // Switches for the interactive effects. Every effect also respects the
+  // visitor's "reduce motion" setting, whatever is chosen here.
+  effects: z.object({
+    splash: z.boolean(),
+    // Hidden pattern revealed under the cursor across the whole page.
+    reveal: z.boolean(),
+    revealRadius: z.number().int().min(60).max(400),
+    particles: z.boolean(),
+    particleText: text,
+    magneticButtons: z.boolean(),
+    glowCards: z.boolean(),
+    scrollReveal: z.boolean(),
+  }),
+
+  // Story words. Challenge authors and copy write {{vocab.city}} and so on.
+  vocab: z.record(z.string(), text),
+
+  assets: z.object({
+    // Full logo (mark plus name) as one image, and its width divided by its height.
+    logo: text,
+    logoAspect: z.number().positive(),
+    // The mark alone, for small spaces such as the loading screen.
+    emblem: text,
+    favicon: text,
+    social: text,
+    waiting: text,
+    // Tile (SVG) of the hidden pattern. Only its shapes matter; the accent colour fills them.
+    mesh: text,
+  }),
+
+  copy: z.object({
+    brandLine: text,
+    hero: z.object({
+      edition: text,
+      lead: text,
+    }),
+    ticker: textList,
+    tickerLabel: text,
+    nav: z.object({
+      competition: text,
+      timeline: text,
+      rules: text,
+      prizes: text,
+      partners: text,
+      portal: text,
+      menu: text,
+      skip: text,
+    }),
+    sections: z.object({
+      competition: z.object({ title: text, intro: text }),
+      tracks: z.object({ title: text, intro: text }),
+      timeline: z.object({ title: text, intro: text }),
+      rules: z.object({ title: text, intro: text }),
+      prizes: z.object({ title: text, intro: text }),
+      partners: z.object({ title: text, intro: text, openSlot: text, cta: text }),
+      faq: z.object({ title: text }),
+    }),
+    rounds: z.array(z.object({ label: text, title: text, body: text })).length(2),
+    milestones: z.object({
+      registrationOpens: milestone,
+      registrationCloses: milestone,
+      round1Start: milestone,
+      resultsAnnounced: milestone,
+      round2Start: milestone,
+      awards: milestone,
+    }),
+    rules: z.object({
+      points: textList,
+      aiTitle: text,
+      aiAllowedTitle: text,
+      aiAllowed: textList,
+      aiBlockedTitle: text,
+      aiBlocked: textList,
+      fullRules: text,
+    }),
+    countdown: z.object({
+      days: text,
+      hours: text,
+      minutes: text,
+      ended: text,
+    }),
+    footer: z.object({
+      about: text,
+      rulesLabel: text,
+      communityLabel: text,
+      leaderboardLabel: text,
+      repositoryLabel: text,
+      contactLabel: text,
+      credit: text,
+    }),
+    states: z.object({
+      waitingAlt: text,
+      notReleased: z.object({ title: text, body: text }),
+      frozen: z.object({ title: text, body: text }),
+    }),
+    splash: z.object({
+      status: text,
+      loading: text,
+      quote: text,
+    }),
+  }),
+});
+
+export type ThemePack = z.infer<typeof themeSchema>;
+export type ColorTokenName = keyof ThemePack['tokens']['color'];

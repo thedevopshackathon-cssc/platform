@@ -1,0 +1,73 @@
+.prizes__podium {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prizes__step {
+  display: grid;
+}
+
+.prizes__card {
+  display: grid;
+  align-content: end;
+  gap: 0.5rem;
+  padding: 1.6rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top-width: 4px;
+  border-radius: var(--radius-card);
+}
+
+.prizes__place {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: clamp(4rem, 9vw, 7rem);
+  line-height: 0.85;
+}
+
+.prizes__title {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-weight: 800;
+  font-size: 1.4rem;
+  text-transform: uppercase;
+}
+
+.prizes__reward {
+  color: var(--color-text-secondary);
+}
+
+@media (min-width: 52rem) {
+  .prizes__podium {
+    grid-template-columns: 1fr 1.15fr 1fr;
+    align-items: end;
+  }
+
+  .prizes__step--1 {
+    order: 2;
+  }
+
+  .prizes__step--2 {
+    order: 1;
+  }
+
+  .prizes__step--3 {
+    order: 3;
+  }
+
+  .prizes__step--1 .prizes__card {
+    min-height: 23rem;
+  }
+
+  .prizes__step--2 .prizes__card {
+    min-height: 18rem;
+  }
+
+  .prizes__step--3 .prizes__card {
+    min-height: 15rem;
+  }
+}
