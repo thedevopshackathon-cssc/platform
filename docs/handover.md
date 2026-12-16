@@ -10,7 +10,7 @@ Everything the event depends on. Keep this list current so a new committee can t
 - [ ] Repositories: `platform` (public), `challenges-private` (private, holds answers and solution tests).
 - [ ] Branch protection on `main`: pull request required, only the "all checks passed" job required.
 - [x] Actions spending limit set to 0 (organisation Settings > Billing; done 16 December 2026).
-- [ ] GitHub Pages enabled (Settings > Pages > Source: GitHub Actions).
+- [x] GitHub Pages enabled (Source: GitHub Actions). Live at https://thedevopshackathon-cssc.github.io/platform/
 
 ## Domains and hosting
 

@@ -933,6 +933,8 @@ Decided:
 - **[DECIDED, Phase 1]** No Tailwind: plain CSS reading theme CSS variables. TypeScript is pinned to 6.x because
   typescript-eslint does not support 7 yet. Tooling: pnpm workspaces, Vite 8, Vitest, ESLint 10 with a local rule
   for the one-parameter-per-line style.
+- **[DECIDED, 16 December 2026]** The page renders at 80% size (theme setting tokens.rootFontSize), matching browser zoom at 80%.
+  GitHub CI runs lint, typecheck and build only, no tests.
 - **[DECIDED, owner override]** Two Batman-like and Joker-like drawings (themes/Art) are used as hero edge
   portraits, cursor-revealed only. The owner accepts the IP risk; they are easy to remove (see 7.3.1).
 - **[DECIDED, Phase 1]** Site hosting: GitHub Pages (free, static). Real backend hosting is still [OPEN].
@@ -968,6 +970,42 @@ Open (use the default until the human decides):
 ---
 
 ## 19. Build log (update at the end of every phase)
+
+### End of day, 16 December 2026: Phase 1 status
+
+State: the public site is built, live on GitHub Pages at https://thedevopshackathon-cssc.github.io/platform/ and
+pushed to main (latest commit f52d11c). Local `pnpm check` passes (lint, typecheck, 13 tests, build, built-page
+verification, every theme pack). GitHub CI runs only `pnpm run ci` (lint, typecheck, build): the owner wants no
+tests in CI for now.
+
+Done today, beyond the scaffold below:
+- Owner logo (yellow mark, white name) and the CSSC logo in the header as "The DevOps Hackathon x CSSC", and in the footer.
+- Hero: logo, particle "Operation Gotham" line, static Team Registration button (opens urls.portalRegister), split-flap
+  countdown (days, hours, minutes) near the ticker strip. Hero portraits (themes/Art drawings, converted by
+  apps/site/scripts/make-portraits.mjs) at the edges, half of each face, shown only under the cursor; owner accepted
+  the IP risk (section 7.3.1).
+- Page-wide hidden mesh of original motifs revealed under the cursor, drawn behind the page and cut away around text.
+- Competition trail (The DevOps Labs, Online round, Final round), six equal track boxes in their own colours,
+  timeline, rules as long cards lit by the cursor, prizes, partners, About CSSC with the photo strip (photos in
+  CSSC_PHOTOS, named 1.jpg to 5.jpg, resized at build), FAQ, footer. Yellow separator line after each section except the last.
+- Type: Bricolage Grotesque (headings), Archivo (wide), Schibsted Grotesk (body), Martian Mono. Whole page scaled
+  to 80% with the theme setting tokens.rootFontSize.
+- Amendments 1 to 3 folded into the brief and config/event.yaml (admin-controlled release, 24 challenges in waves of 4,
+  12/4/3/2/2/1 track mix in Round 1, same tracks in the finals). No site text promises timed release.
+- Particle fly-in made time-based so it finishes on schedule on slow computers; per-frame cost of the cursor effects
+  cut (cached measurements, throttled frames).
+- QA: axe scan clean (one real contrast issue fixed), reduced-motion behaviour verified, keyboard check clean, build
+  with the Pages base path (/platform/) verified.
+
+Not done or not verified: Lighthouse; Firefox and Safari; a real phone; branch protection; the `owners` team (CODEOWNERS
+line is commented out until more people join, see docs/handover.md); real contact email, portal and leaderboard
+addresses, dates, prizes, partners, rules and community links; points for CI/CD, networking and incident triage;
+finals duration; an SVG or transparent PNG of the logo; a designed social share image; tracks and About links in the
+top menu. Owner-only GitHub steps still open: branch protection requiring the CI job. Done: Pages enabled, Actions
+spending limit $0.
+
+Next: Phase 2 (contracts and risk spikes). Start from the challenge file schema, the terminal backend interface,
+the OpenAPI file and the data model, with the admin-controlled release model from Amendment 2.
 
 ### Phase 1: public landing page and scaffold (done, 16 December 2026)
 
@@ -1018,9 +1056,7 @@ Countdown shows days, hours and minutes. Particle line assembles from a swarm, s
 
 Changes to this brief: organisation name, fonts, section 17 decisions above, `packages/config` added.
 
-Still open or to do by the owner: create the `owners` team for CODEOWNERS; turn on Pages (Source: GitHub Actions);
-set the Actions spending limit to 0; branch protection requiring "all checks passed"; real portal URL, contact
-email, dates, prizes and partners in `config/event.yaml`; the rules document link.
+Still open or to do by the owner: see the end-of-day status above (this list is kept for history).
 
 Next (Phase 2): contracts and risk spikes (challenge schema, terminal backend interface, OpenAPI, data model; the
 simulator, runner and 150-connection spikes).
