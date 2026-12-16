@@ -26,9 +26,20 @@ export function useCursorMask(
     let currentY = -9999;
     let frame = 0;
     let visible = true;
+    let writtenX = -99999;
+    let writtenY = -99999;
 
     const apply = (): void =>
     {
+      // Skip the work when the light has barely moved since the last write.
+      if (Math.abs(currentX - writtenX) < 0.4 && Math.abs(currentY - writtenY) < 0.4)
+      {
+        return;
+      }
+
+      writtenX = currentX;
+      writtenY = currentY;
+
       for (const element of container.querySelectorAll<HTMLElement>('[data-portrait]'))
       {
         const bounds = element.getBoundingClientRect();

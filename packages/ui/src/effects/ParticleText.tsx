@@ -9,7 +9,11 @@ type ParticleTextProps = {
   hostSelector?: string;
 };
 
-const maxParticles = 4200;
+const maxParticles = 2600;
+// The fly-in always takes about this long, however slow the computer is.
+const introDuration = 1100;
+// When nothing is happening the words only shimmer, so they redraw at about 24 frames a second.
+const idleFrameGap = 42;
 const pointerRadius = 150;
 const springStrength = 0.045;
 const damping = 0.87;
@@ -63,12 +67,16 @@ export function ParticleText({ text, enabled, hostSelector }: ParticleTextProps)
     let phases = new Float32Array(0);
     let delays = new Float32Array(0);
     let sparks = new Uint8Array(0);
+    let landed = new Uint8Array(0);
     let dpr = 1;
     let frame = 0;
     let cancelled = false;
     let visible = true;
     let resizeTimer = 0;
     let startTime = 0;
+    let lastFrameTime = 0;
+    let lastDrawTime = 0;
+    let busyUntil = 0;
 
     const draw = (time: number): void =>
     {
@@ -77,43 +85,69 @@ export function ParticleText({ text, enabled, hostSelector }: ParticleTextProps)
 
       const shimmer = reduced ? 0 : 0.7;
       const clock = time / 900;
+      const bodyPath = new Path2D();
+      const sparkPath = new Path2D();
 
-      // Two passes: the accent-coloured body of the words, then bright sparks on top.
-      for (let pass = 0; pass < 2; pass += 1)
+      // One pass over the particles: the accent-coloured body of the words, and bright sparks.
+      for (let idx = 0; idx < positionsX.length; idx += 1)
       {
-        context.fillStyle = pass === 0
-          ? `rgb(${accentColor[0]}, ${accentColor[1]}, ${accentColor[2]})`
-          : 'rgb(255, 244, 200)';
-        context.beginPath();
+        const wobbleX = Math.sin(clock + phases[idx]!) * shimmer;
+        const wobbleY = Math.cos(clock * 1.3 + phases[idx]!) * shimmer;
+        const size = sizes[idx]!;
 
-        for (let idx = 0; idx < positionsX.length; idx += 1)
-        {
-          if ((sparks[idx] === 1) !== (pass === 1))
-          {
-            continue;
-          }
-
-          const wobbleX = Math.sin(clock + phases[idx]!) * shimmer;
-          const wobbleY = Math.cos(clock * 1.3 + phases[idx]!) * shimmer;
-          const size = sizes[idx]!;
-
-          context.rect(positionsX[idx]! + wobbleX, positionsY[idx]! + wobbleY, size, size);
-        }
-
-        context.fill();
+        (sparks[idx] === 1 ? sparkPath : bodyPath).rect(positionsX[idx]! + wobbleX, positionsY[idx]! + wobbleY, size, size);
       }
+
+      context.fillStyle = `rgb(${accentColor[0]}, ${accentColor[1]}, ${accentColor[2]})`;
+      context.fill(bodyPath);
+      context.fillStyle = 'rgb(255, 244, 200)';
+      context.fill(sparkPath);
     };
 
-    // Step the physics: assemble, push away from the pointer with a swirl, spring home.
-    const step = (time: number): void =>
+    // Step the physics. Everything is scaled by the real time since the last frame, so a slow
+    // computer gets the same motion in fewer, bigger steps instead of slow motion.
+    const step = (
+      time: number,
+      frames: number,
+      introFrames: number,
+    ): void =>
     {
       const elapsed = time - startTime;
+      // The fly-in uses the real elapsed time, with no cap, so it always finishes on schedule.
+      const introEase = 1 - Math.exp(-introFrames * 0.13);
+      const dampingStep = damping ** frames;
 
       for (let idx = 0; idx < positionsX.length; idx += 1)
       {
+        const sinceStart = elapsed - delays[idx]!;
+
         // Particles wait for their turn in the opening sweep.
-        if (elapsed < delays[idx]!)
+        if (sinceStart < 0)
         {
+          continue;
+        }
+
+        // Fly-in: glide straight to the home spot. It always finishes on time.
+        if (sinceStart < introDuration)
+        {
+          landed[idx] = 0;
+          positionsX[idx] = positionsX[idx]! + (homesX[idx]! - positionsX[idx]!) * introEase;
+          positionsY[idx] = positionsY[idx]! + (homesY[idx]! - positionsY[idx]!) * introEase;
+          velocitiesX[idx] = 0;
+          velocitiesY[idx] = 0;
+
+          continue;
+        }
+
+        // The moment the fly-in is over, put the particle exactly at home, whatever the frame rate was.
+        if (landed[idx] === 0)
+        {
+          landed[idx] = 1;
+          positionsX[idx] = homesX[idx]!;
+          positionsY[idx] = homesY[idx]!;
+          velocitiesX[idx] = 0;
+          velocitiesY[idx] = 0;
+
           continue;
         }
 
@@ -131,35 +165,52 @@ export function ParticleText({ text, enabled, hostSelector }: ParticleTextProps)
           if (distance < pointerRadius && distance > 0.001)
           {
             const strength = (1 - distance / pointerRadius) ** 2;
-            const push = strength * 5.5;
-            const swirl = strength * 2.2;
+            const push = strength * 5.5 * frames;
+            const swirl = strength * 2.2 * frames;
 
             velocityX += (deltaX / distance) * push - (deltaY / distance) * swirl;
             velocityY += (deltaY / distance) * push + (deltaX / distance) * swirl;
           }
         }
 
-        velocityX += (homesX[idx]! - positionX) * springStrength;
-        velocityY += (homesY[idx]! - positionY) * springStrength;
-        velocityX *= damping;
-        velocityY *= damping;
+        velocityX += (homesX[idx]! - positionX) * springStrength * frames;
+        velocityY += (homesY[idx]! - positionY) * springStrength * frames;
+        velocityX *= dampingStep;
+        velocityY *= dampingStep;
 
         velocitiesX[idx] = velocityX;
         velocitiesY[idx] = velocityY;
-        positionsX[idx] = positionX + velocityX;
-        positionsY[idx] = positionY + velocityY;
+        positionsX[idx] = positionX + velocityX * frames;
+        positionsY[idx] = positionY + velocityY * frames;
       }
     };
 
     const tick = (time: number): void =>
     {
-      if (visible)
+      frame = requestAnimationFrame(tick);
+
+      if (!visible || document.hidden)
       {
-        step(time);
-        draw(time);
+        lastFrameTime = time;
+
+        return;
       }
 
-      frame = requestAnimationFrame(tick);
+      // Fast frames while something moves (the fly-in, the cursor, a burst); relaxed when idle.
+      const busy = time - startTime < introDuration + 1400 || pointer.active || time < busyUntil;
+
+      if (!busy && time - lastDrawTime < idleFrameGap)
+      {
+        return;
+      }
+
+      const rawFrames = Math.max(0.5, (time - lastFrameTime) / 16.67);
+      const frames = Math.min(4, rawFrames);
+
+      lastFrameTime = time;
+      lastDrawTime = time;
+      step(time, frames, Math.min(90, rawFrames));
+      draw(time);
     };
 
     // Render the text to a hidden canvas and make a particle for every filled sample.
@@ -254,6 +305,7 @@ export function ParticleText({ text, enabled, hostSelector }: ParticleTextProps)
       phases = new Float32Array(count);
       delays = new Float32Array(count);
       sparks = new Uint8Array(count);
+      landed = new Uint8Array(count);
 
       for (let idx = 0; idx < count; idx += 1)
       {
@@ -282,6 +334,7 @@ export function ParticleText({ text, enabled, hostSelector }: ParticleTextProps)
       }
 
       startTime = performance.now();
+      lastFrameTime = startTime;
       draw(startTime);
       setReady(true);
     };
@@ -293,11 +346,13 @@ export function ParticleText({ text, enabled, hostSelector }: ParticleTextProps)
       pointer.x = event.clientX - bounds.left;
       pointer.y = event.clientY - bounds.top;
       pointer.active = true;
+      busyUntil = performance.now() + 1500;
     };
 
     const onPointerLeave = (): void =>
     {
       pointer.active = false;
+      busyUntil = performance.now() + 1500;
     };
 
     // A tap or click throws the particles outward in a burst.
@@ -317,6 +372,8 @@ export function ParticleText({ text, enabled, hostSelector }: ParticleTextProps)
         velocitiesX[idx] = velocitiesX[idx]! + (deltaX / distance) * force;
         velocitiesY[idx] = velocitiesY[idx]! + (deltaY / distance) * force;
       }
+
+      busyUntil = performance.now() + 2000;
     };
 
     const onResize = (): void =>

@@ -56,29 +56,63 @@ export function RevealMesh({ src, radius }: RevealMeshProps)
     let currentY = -9999;
     let lastPointerTime = -Infinity;
     let frame = 0;
-    let textElements: Element[] = [];
-    let boxElements: Element[] = [];
-    let elementsReadAt = 0;
+    // Everything readable on the page, as rectangles in PAGE coordinates. Measuring the page is the
+    // expensive part, so it is done at most about once a second; between measurements the saved
+    // rectangles are shifted by the current scroll position.
+    let keepOut: { left: number; top: number; right: number; bottom: number }[] = [];
+    let measuredAt = -Infinity;
+    let lastDrawTime = 0;
     let cancelled = false;
 
     const resize = (): void =>
     {
+      measuredAt = -Infinity;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(window.innerWidth * dpr);
       canvas.height = Math.round(window.innerHeight * dpr);
     };
 
-    // The list of elements changes rarely, so look it up at most twice a second.
-    const refreshElements = (time: number): void =>
+    const measure = (time: number): void =>
     {
-      if (time - elementsReadAt < 500)
+      if (time - measuredAt < 1200)
       {
         return;
       }
 
-      elementsReadAt = time;
-      textElements = [...document.querySelectorAll(textSelector)];
-      boxElements = [...document.querySelectorAll(boxSelector)];
+      measuredAt = time;
+      keepOut = [];
+
+      const scrollX = window.scrollX;
+      const scrollY = window.scrollY;
+      const add = (rect: DOMRect): void =>
+      {
+        if (rect.width > 0 && rect.height > 0)
+        {
+          keepOut.push({
+            left: rect.left + scrollX - keepOutPadding,
+            top: rect.top + scrollY - keepOutPadding,
+            right: rect.right + scrollX + keepOutPadding,
+            bottom: rect.bottom + scrollY + keepOutPadding,
+          });
+        }
+      };
+
+      for (const element of document.querySelectorAll(boxSelector))
+      {
+        add(element.getBoundingClientRect());
+      }
+
+      const range = document.createRange();
+
+      for (const element of document.querySelectorAll(textSelector))
+      {
+        range.selectNodeContents(element);
+
+        for (const lineRect of range.getClientRects())
+        {
+          add(lineRect);
+        }
+      }
     };
 
     const draw = (time: number): void =>
@@ -91,7 +125,7 @@ export function RevealMesh({ src, radius }: RevealMeshProps)
         return;
       }
 
-      refreshElements(time);
+      measure(time);
 
       const left = currentX - radius;
       const top = currentY - radius;
@@ -121,47 +155,19 @@ export function RevealMesh({ src, radius }: RevealMeshProps)
       context.globalCompositeOperation = 'destination-out';
       context.fillStyle = '#000';
 
-      const cutOut = (rect: DOMRect): void =>
+      const shiftX = window.scrollX;
+      const shiftY = window.scrollY;
+
+      for (const rect of keepOut)
       {
-        if (rect.width > 0 && rect.height > 0)
+        const rectLeft = rect.left - shiftX;
+        const rectTop = rect.top - shiftY;
+        const rectRight = rect.right - shiftX;
+        const rectBottom = rect.bottom - shiftY;
+
+        if (rectRight > left && rectLeft < left + size && rectBottom > top && rectTop < top + size)
         {
-          context.fillRect(
-            rect.left - keepOutPadding,
-            rect.top - keepOutPadding,
-            rect.width + keepOutPadding * 2,
-            rect.height + keepOutPadding * 2,
-          );
-        }
-      };
-
-      const touchesLight = (rect: DOMRect): boolean =>
-        rect.right + keepOutPadding > left
-        && rect.left - keepOutPadding < left + size
-        && rect.bottom + keepOutPadding > top
-        && rect.top - keepOutPadding < top + size;
-
-      for (const element of boxElements)
-      {
-        const rect = element.getBoundingClientRect();
-
-        if (touchesLight(rect))
-        {
-          cutOut(rect);
-        }
-      }
-
-      const range = document.createRange();
-
-      for (const element of textElements)
-      {
-        if (touchesLight(element.getBoundingClientRect()))
-        {
-          range.selectNodeContents(element);
-
-          for (const lineRect of range.getClientRects())
-          {
-            cutOut(lineRect);
-          }
+          context.fillRect(rectLeft, rectTop, rectRight - rectLeft, rectBottom - rectTop);
         }
       }
 
@@ -207,6 +213,16 @@ export function RevealMesh({ src, radius }: RevealMeshProps)
 
     const tick = (time: number): void =>
     {
+      frame = requestAnimationFrame(tick);
+
+      // About 30 frames a second is plenty for a soft light, and nothing runs in a background tab.
+      if (document.hidden || time - lastDrawTime < 30)
+      {
+        return;
+      }
+
+      lastDrawTime = time;
+
       const hasPointer = targetX > -9000;
 
       // With no mouse (or none for a while) the light wanders slowly on its own.
@@ -222,7 +238,6 @@ export function RevealMesh({ src, radius }: RevealMeshProps)
       }
 
       draw(time);
-      frame = requestAnimationFrame(tick);
     };
 
     const start = (): void =>
