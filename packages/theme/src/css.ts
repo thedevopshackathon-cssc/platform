@@ -36,7 +36,7 @@ export function themeToCss(
     .join('\n');
 
   // Step 2: one CSS variable per token.
-  const variables: string[] = [`color-scheme: ${theme.mode};`];
+  const variables: string[] = [`color-scheme: ${theme.mode};`, `font-size: ${theme.tokens.rootFontSize};`];
 
   for (const [name, value] of Object.entries(theme.tokens.color))
   {

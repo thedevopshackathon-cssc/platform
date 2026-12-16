@@ -70,6 +70,8 @@ export const themeSchema = z.object({
       body: text,
       mono: text,
     }),
+    // Size of 1rem, as a percentage of the browser default. 80% makes the whole page 20% smaller.
+    rootFontSize: text,
     radius: z.object({
       control: text,
       card: text,

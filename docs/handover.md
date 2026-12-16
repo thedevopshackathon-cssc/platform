@@ -5,10 +5,11 @@ Everything the event depends on. Keep this list current so a new committee can t
 ## Accounts and ownership
 
 - [ ] GitHub organisation `thedevopshackathon-cssc`: at least two owners (name them here).
-- [ ] Team `owners` exists (CODEOWNERS points at it).
+- [ ] LATER, when more people join: create the team `owners` and turn on the CODEOWNERS line (it is commented out
+  in `.github/CODEOWNERS` until then).
 - [ ] Repositories: `platform` (public), `challenges-private` (private, holds answers and solution tests).
 - [ ] Branch protection on `main`: pull request required, only the "all checks passed" job required.
-- [ ] Actions spending limit set to 0 (organisation Settings > Billing).
+- [x] Actions spending limit set to 0 (organisation Settings > Billing; done 16 December 2026).
 - [ ] GitHub Pages enabled (Settings > Pages > Source: GitHub Actions).
 
 ## Domains and hosting

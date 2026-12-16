@@ -1,4 +1,5 @@
-# Every change needs a review from the owners team. GitHub only honours this line
-# once the team exists: create the team "owners" in the thedevopshackathon-cssc
-# organisation (Settings > Teams) and add at least two people (see docs/handover.md).
-* @thedevopshackathon-cssc/owners
+# LATER: turn this on when more people join the organisation.
+# 1. Create the team "owners" in thedevopshackathon-cssc (Settings > Teams) with at least two members.
+# 2. Give the team write access to this repository.
+# 3. Remove the "#" below. GitHub ignores owners that do not exist, so the line stays off until then.
+# * @thedevopshackathon-cssc/owners

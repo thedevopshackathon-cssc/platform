@@ -44,6 +44,8 @@ tokens:
     wide: '"Gotham Wide", "Arial Narrow", system-ui, sans-serif'
     body: '"Gotham Body", system-ui, -apple-system, "Segoe UI", sans-serif'
     mono: '"Gotham Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
+  # 80% shrinks every size on the page by a fifth (the same as browser zoom at 80%).
+  rootFontSize: 80%
   radius:
     control: 12px
     card: 20px
@@ -70,9 +72,9 @@ fonts:
 effects:
   splash: true
   reveal: true
-  revealRadius: 90
+  revealRadius: 72
   portraits: true
-  portraitRadius: 270
+  portraitRadius: 216
   particles: true
   particleText: OPERATION GOTHAM
   magneticButtons: false
