@@ -18,9 +18,9 @@
   gap: 1.5rem;
   padding: 1.4rem 0;
   font-family: var(--font-display);
-  font-stretch: 108%;
+  font-stretch: 78%;
   font-weight: 700;
-  font-size: 1.2rem;
+  font-size: 1.5rem;
   cursor: pointer;
   list-style: none;
 }

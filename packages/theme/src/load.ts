@@ -42,6 +42,8 @@ export function loadTheme(
     theme.assets.social,
     theme.assets.waiting,
     theme.assets.mesh,
+    ...(theme.assets.portraitLeft ? [theme.assets.portraitLeft] : []),
+    ...(theme.assets.portraitRight ? [theme.assets.portraitRight] : []),
     ...theme.fonts.map((font) => `fonts/${font.file}`),
   ];
 

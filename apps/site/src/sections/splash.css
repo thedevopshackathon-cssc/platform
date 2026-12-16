@@ -76,10 +76,9 @@
 
 .splash__loading {
   font-family: var(--font-display);
-  font-stretch: 118%;
+  font-stretch: 78%;
   font-weight: 800;
   font-size: 1.8rem;
-  text-transform: uppercase;
   color: var(--color-accent);
 }
 
@@ -87,7 +86,7 @@
   max-width: 22ch;
   margin: 0;
   font-family: var(--font-display);
-  font-stretch: 105%;
+  font-stretch: 78%;
   font-weight: 600;
   font-size: clamp(1.3rem, 3.4vw, 2rem);
   line-height: 1.25;

@@ -2,14 +2,14 @@
 // broken or incomplete theme fails here instead of on event day. The active theme
 // (the one named in config/event.yaml) is built last, so dist/ ends up ready to publish.
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadEventConfig } from '../packages/config/src/index.ts';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const activeTheme = loadEventConfig(join(repoRoot, 'config', 'event.yaml')).theme;
 const themeNames = readdirSync(join(repoRoot, 'themes'), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
+  .filter((entry) => entry.isDirectory() && existsSync(join(repoRoot, 'themes', entry.name, 'theme.yaml')))
   .map((entry) => entry.name);
 const ordered = [...themeNames.filter((name) => name !== activeTheme), activeTheme];
 

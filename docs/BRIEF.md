@@ -3,12 +3,143 @@
 Event name: **The DevOps Hackathon** (confirmed). First edition theme: **Operation Gotham**.
 The platform has no separate brand; it is simply the DevOps Hackathon platform. Future editions keep the
 name and swap the theme pack (for example Operation Gotham 2026, then a different theme next year).
-Status: Phase 1 built (see section 19). Last updated: 16 December 2026.
+Status: Phase 1 built (see section 19). Amendment 1 applied. Last updated: 16 December 2026.
 Owner: Vimukthi Herath. Builders: mostly one person, up to four.
 
 This file replaces the earlier PDF brief. It is written to be handed to Claude Desktop (or any
 coding agent) so work can proceed phase by phase. Read sections 0 to 3 first, then jump to the
 phase you are building. **Phase 1 (the public landing page) is fully specified in section 14.**
+
+---
+
+## Amendment 1 (16 December 2026): challenge mix and release model
+
+This amendment overrides anything earlier in this file that conflicts with it. It has been folded
+into sections 3, 6, 10, 11, 12, 13, 14 and 17 (old text deleted). The full text is kept here as the
+reference.
+
+### Event name
+The event is "The DevOps Hackathon". Operation Gotham is the theme of the first edition only.
+
+### Round 1 (online, simulated)
+- Length: 3.5 hours.
+- 24 challenges, grouped into 6 waves of 4. The grouping is only a convenience: admins release them
+  (Amendment 2). About 20 minutes between waves is a planned hint, not a timer.
+- All released challenges stay open. Teams can skip around and go back.
+- Mix by track: 12 Linux, 4 Docker, 3 Kubernetes, 2 CI/CD, 2 networking and web servers, 1 incident
+  triage (Amendment 3).
+- Every wave mixes tracks. Difficulty rises across waves: easy Linux in waves 1 and 2, Docker and
+  CI/CD in the middle, Kubernetes and the hardest Linux in waves 4 to 6.
+- Each challenge keeps 10 to 15 guided steps. Early easy Linux challenges may be shorter (6 to 8).
+- Content ownership: the 12 Linux challenges come from the user's 20 supplied labs (pick the best
+  12, convert to steps). The other 12 challenges are written by Claude and reviewed by the user.
+- Simulator scope for Round 1: see Amendment 3 (Linux, Docker, Kubernetes, CI/CD and a narrow
+  networking and web command set; incident triage has no terminal).
+- Release settings live in config/event.yaml as `waveSize: 4` and an optional
+  `plannedIntervalMinutes: 20` hint, plus the track mix, so a future committee can change them.
+
+### Release load handling
+When an admin releases a wave, all teams open 4 new challenges within seconds. Build each team's challenge state
+lazily, the first time the team opens that challenge, never all at release time. The load test
+(Phase 8) must simulate about 150 bot teams hitting every wave.
+
+### Round 2 (finals, real containers)
+- 15 challenges: 5 Linux, 3 Docker, 2 Kubernetes, 2 CI/CD, 2 networking and web servers,
+  1 incident triage.
+- No Terraform anywhere.
+- Incident triage is a challenge type with no terminal: seeded alerts, log excerpts and metrics
+  snapshots, with steps like "is user impact real?", "rollback or scale?" and "which deploy
+  caused it?". Seeding per team keeps answers unique.
+- Optional idea, not decided: a short written post-mortem as a judged bonus.
+- [OPEN] Finals duration. 15 real-container challenges for teams of 4 probably needs 4 to 5
+  hours. If the finals are shorter, reduce the challenge count.
+
+### Points
+- Linux 25, Docker 50 or 75, Kubernetes 100 per challenge (unchanged).
+- [OPEN] CI/CD points (suggest 50), networking and web servers (suggest 50 or 75), and incident
+  triage (suggest 75).
+- Tracks are labels in the challenge schema so committees can reweight them.
+
+### Effects on the phase plan
+- Phase 5 (simulator): see Amendment 3 for scope and build order. Any unsupported command must
+  print a realistic error, never fail silently.
+- Phase 6 (content): about 24 challenges, roughly 240 to 340 steps. 12 Linux from the user's labs,
+  the other 12 authored.
+- Phase 8 (hardening): add the per-wave 150-bot load test.
+- Phase 10 (runner): the finals use the same six tracks as Round 1, harder, with real containers.
+
+### Decision log additions
+- [DECIDED] Waves of 4 (a grouping only), 24 challenges, 12/4/3/2/2/1 mix (Amendment 3). Release timing is admin-controlled
+  (Amendment 2).
+- [DECIDED] Finals mix 5/3/2/2/2/1, no Terraform.
+- [DECIDED] Round 1 and the finals cover the same tracks, so no finalist meets a track they have not faced.
+- [OPEN] Finals duration. CI/CD, networking and incident point values. Whether to include the
+  post-mortem bonus.
+
+---
+
+## Amendment 2 (16 December 2026): admin-controlled release
+
+This amendment overrides Amendment 1 and anything earlier that mentions timed or automatic release. It
+has been folded into sections 3, 6, 10, 11, 13, 14, 15 and 17 (old text deleted).
+
+### Release model (admin-controlled, never time-hardcoded)
+- Challenges are grouped into 6 waves of 4 in content (the grouping is only a convenience).
+  Nothing is released automatically. No timer or cron ever opens a challenge.
+- Admins release when they decide, from the admin app: a "Release wave N" button, and also
+  a per-challenge release (single challenge, or any selection), for flexibility.
+- A release is one server-side action that stores released_at using the SERVER clock, who
+  released it, and which challenges. It is idempotent: double clicks or two admins clicking
+  at once release only once. It is audited in an append-only log.
+- A confirmation step shows exactly what will be released and to how many teams.
+- Release is one-way. An admin can hold back a wave before releasing it, but cannot unrelease
+  after the first team has opened it, because scoring has started.
+- Round start, end and (optionally) pause are also admin actions with server timestamps. The
+  round clock is derived from them, never from a fixed config time.
+- Everything time-based hangs off the stored released_at of each challenge: the first-solver
+  bonus window, timing logs and anti-cheat speed checks. A challenge released at 10:07 gets its
+  bonus window from 10:07, whatever the schedule said.
+- Contestants see new challenges appear live (SSE), with no refresh needed. Pages that load later
+  or reconnect read the current released set from the server.
+- Optional, informational only: admins may set a "next release planned at" note that shows
+  contestants a countdown. It never triggers anything. If it passes with no release, the
+  countdown simply shows "soon".
+- config/event.yaml holds only the wave grouping and the track mix, plus an optional
+  planned_interval_minutes used as a hint in the admin UI. It has no automatic release time.
+- Release spike: admins can release a full wave at any moment, so per-team challenge state is
+  built lazily on first open (already specified). The load test must cover a release while
+  many teams are mid-challenge.
+
+Decision log additions:
+- [DECIDED] Releases are admin-triggered only, with server-clock timestamps and an audit log.
+
+---
+
+## Amendment 3 (16 December 2026): same tracks in both rounds
+
+This amendment overrides Amendments 1 and 2 where they conflict. It is folded into sections 3, 10, 14 and 17
+(old text deleted).
+
+- 24 challenges, released in 6 waves of 4. (unchanged timing; release stays admin-controlled)
+- Mix by track: 12 Linux, 4 Docker, 3 Kubernetes, 2 CI/CD, 2 networking and web servers,
+  1 incident triage. The finals use the same tracks, harder, so no finalist meets a track
+  they have not already faced.
+- Content ownership: the 12 Linux challenges come from the user's 20 supplied labs (pick the
+  best 12, convert to steps). The other 12 challenges are written by Claude and reviewed by
+  the user.
+- Simulator scope for Round 1: Linux, Docker, Kubernetes, CI/CD, and a narrow networking and web
+  command set (dig, curl -v, ss, nc, openssl s_client, nginx -t). Incident triage is a
+  no-terminal challenge type driven by seeded alerts, logs and metrics.
+- Simulator build order: Linux, Docker, Kubernetes, CI/CD, then networking. Cut rule: if the
+  networking simulation is not solid by Phase 8, replace those 2 challenges with extra Linux
+  and Docker and keep networking for the finals only.
+
+Effects on the phase plan:
+- Phase 5 (simulator): add the networking commands as the last milestone.
+- Phase 6 (content): about 24 challenges, 240 to 340 steps, 12 of the 24 authored by Claude.
+
+Decision log additions:
+- [DECIDED] Round 1 mix 12/4/3/2/2/1 so Round 1 and the finals cover the same tracks.
 
 ---
 
@@ -148,12 +279,20 @@ All of these live in `config/event.yaml` so a future committee can change them.
   for round 1 once and "150" earlier. If round 1 really is about 50 people, everything gets
   easier; design for the larger number.
 - **Team size:** up to 4 members.
-- **Round 1 duration:** 3 to 4 hours. One challenge released every 15 minutes (configurable).
-  About 14 challenges for a 3.5 hour round.
-- **Challenge mix for round 1 (default):** 8 Linux, 4 Docker, 2 Kubernetes.
-- **Base points per challenge:** Linux 25. Docker 50 or 75. Kubernetes 100. Optional entry-level
-  DevOps tracks (CI/CD pipelines, networking and web servers, Git) 50 to 75.
-- **Steps per challenge:** 10 to 15, guided, like the KodeKloud question flow.
+- **Round 1 duration:** 3.5 hours. 24 challenges grouped into 6 waves of 4. Admins release a wave (or single
+  challenges) by hand; nothing opens on a timer. Every released challenge stays open, so teams can skip around
+  and go back. Wave size is configurable; the planned gap between waves (about 20 minutes) is only an admin hint.
+- **Challenge mix for Round 1:** 12 Linux, 4 Docker, 3 Kubernetes, 2 CI/CD, 2 networking and web servers,
+  1 incident triage. Every wave mixes tracks, and difficulty rises across waves (easy Linux first,
+  Kubernetes and the hardest Linux last).
+- **Challenge mix for Round 2 (finals):** the same six tracks as Round 1, harder, so no finalist meets a track
+  they have not faced. 15 challenges: 5 Linux, 3 Docker, 2 Kubernetes, 2 CI/CD,
+  2 networking and web servers, 1 incident triage. No Terraform. Finals duration is [OPEN] (probably
+  4 to 5 hours).
+- **Base points per challenge:** Linux 25. Docker 50 or 75. Kubernetes 100. CI/CD, networking and
+  web servers, and incident triage are [OPEN] (suggested 50, 50 or 75, and 75).
+- **Steps per challenge:** 10 to 15, guided, like the KodeKloud question flow. Early easy Linux
+  challenges may have 6 to 8.
 - **First-solver bonus (proposed default):** 20% of the challenge points, fading linearly to zero
   over 30 minutes after the challenge is released. Ties go to whoever reached the score first.
 - **Hint cost (proposed default):** 8% of the challenge points, minimum 1 point.
@@ -282,8 +421,9 @@ repo/
 - **Contracts:** OpenAPI for the API; JSON Schema for challenge files.
 - **Live updates:** Server-Sent Events for the leaderboard and release announcements.
 - **Edge and deploy:** Caddy (automatic HTTPS), Docker Compose, GitHub Actions.
-- **Fonts:** Archivo (display), Geist (body) and JetBrains Mono (terminal and code), self-hosted inside the
-  theme pack as woff2 files (changed from Inter in Phase 1; fonts are theme data, so a pack may use any).
+- **Fonts:** Bricolage Grotesque (headings), Archivo (wide: particle line and ticker), Schibsted Grotesk (body)
+  and Martian Mono (description, numbers, code and terminal), self-hosted inside the theme pack as woff2 files.
+  Fonts are theme data, so a pack may use any.
 - **Round 2 runtime:** Docker on Ubuntu 24.04 with Sysbox; k3d and kind for Kubernetes.
 - **Hosting [OPEN]:** Hetzner or Google Cloud (free trial credit has reported low CPU limits for
   new accounts). Decide after the Phase 2 runner spike.
@@ -296,7 +436,8 @@ Everything an organising committee should change without touching code:
 
 - Event name, edition number, tagline, organising committee, contact links.
 - Dates and times: registration open and close, round 1 start and end, round 2 start and end.
-- Round settings: capacity, finalist count, release interval, challenge mix.
+- Round settings: capacity, finalist count, wave grouping (size), an optional planned-interval hint, challenge count and track mix for each round.
+  No automatic release time.
 - Scoring: base points per section, bonus percentage and decay, hint percentage.
 - Prizes and partners lists, with logo paths.
 - Public URLs of each surface (site, portal, leaderboard, admin, api).
@@ -358,6 +499,11 @@ authors used placeholders, so make it a review rule.
 
 ### 7.3.1 Intellectual property note
 
+**Owner override (16 December 2026):** the owner chose to use two pencil drawings that read as Batman and
+the Joker (with an infinity mark on the forehead) as hero edge portraits, shown only under the cursor, accepting
+the risk of a takedown request. Treat them as removable: set `effects.portraits: false` in the theme, or delete
+`assets.portraitLeft` and `assets.portraitRight`. The rules below still apply to everything else.
+
 Batman, Gotham and related names, logos and artwork belong to Warner Bros. and DC. For a student
 event, Gotham-flavoured text and a dark yellow-and-black look are common, but:
 
@@ -404,7 +550,7 @@ Chosen to match the reference hackathon and to stay simple: **one account per te
 
 ## 10. Challenge model
 
-A challenge is a short guided story of **10 to 15 steps**, mixing two kinds of step:
+A challenge is a short guided story of **10 to 15 steps** (6 to 8 for the easiest early Linux ones), mixing two kinds of step:
 
 - **Answer step:** a multiple-choice or typed answer that can only be found by looking at the
   team's own machine ("which process holds this port?"). The correct answer is usually generated
@@ -424,7 +570,7 @@ Rules:
 - Hints cost points. Verify is rate limited.
 - Every challenge has an automated test: the check fails at the start, passes after the
   reference fix, and rejects known shortcuts.
-- Authoring cost is the biggest risk (about 180 steps for a round). Reduce it with a library of
+- Authoring cost is the biggest risk (about 240 to 340 steps for Round 1). Reduce it with a library of
   reusable gate types and answer templates (service state, port owner, file contains, path owner,
   process alive, stays active for N seconds, and so on).
 
@@ -448,21 +594,36 @@ steps:
       on_pass: { inject_fault: "evidence-api dies after 10s: permission denied on its log file" } }
 ```
 
-The Linux challenge source is the human's existing set of 20 Linux labs. Select the best 8 for
-round 1 and rewrite each as steps. Known issues found earlier: a check that matched its own
+The 12 Round 1 Linux challenges come from the human's existing set of 20 Linux labs: pick the best 12
+and rewrite each as steps. The other 12 Round 1 challenges are written by Claude and reviewed by the human. Known issues found earlier: a check that matched its own
 wrapper process (use anchored patterns or a pidfile); a process-rename trick that does not work
 in the shell used by cron; a file-handle check that shows the interpreter instead of the program;
 a DNS challenge bypassable through `/etc/hosts`; firewall tooling that may fail inside
 containers; shuffle multiple-choice options; add a solution script per lab.
 
+**Release and load.** Admins can release a wave at any moment, so all teams may open 4 new challenges
+within seconds, possibly while many are mid-challenge. Build each
+team's challenge state lazily, the first time the team opens that challenge, never all at release time.
+
+**Incident triage** (Round 1 and the finals) is a challenge type with no terminal: seeded alerts, log excerpts and
+metrics snapshots, with steps like "is user impact real?", "rollback or scale?" and "which deploy
+caused it?". Per-team seeding keeps answers unique. An optional short written post-mortem as a judged
+bonus is an undecided idea.
+
+Tracks (linux, docker, kubernetes, cicd, networking, incident) are labels in the challenge schema so
+committees can reweight them. The Round 1 simulator covers Linux, Docker, Kubernetes, CI/CD and a narrow
+networking and web command set (dig, curl -v, ss, nc, openssl s_client, nginx -t). Incident triage has no
+terminal. Cut rule: if the networking simulation is not solid by Phase 8, replace those 2 challenges with
+extra Linux and Docker and keep networking for the finals only.
+
 ---
 
 ## 11. Scoring
 
-- Points per challenge as in section 3, split across steps by weight.
+- Points per challenge as in section 3, split across steps by weight. Track weights are configuration.
 - Hint cost and skip forfeits are deducted from that challenge only.
 - First-solver bonus decays after release and is awarded once per challenge, decided by the
-  **server clock** inside the scoring transaction.
+  **server clock** inside the scoring transaction. The bonus window starts at the challenge's stored released_at.
 - Scores are an **append-only ledger**. The leaderboard is derived from it. Corrections are new
   ledger rows (with a reason), never edits.
 - Ranking: total points, then the earliest time the team reached that total.
@@ -480,7 +641,7 @@ we make that slow and tedious rather than pretend to block it.
 - Steps chain: later steps depend on earlier answers and on changes the team made.
 - Outputs are noisy: the relevant line is one of many.
 - Gates reject lazy fixes, so blindly pasted AI fixes cost points and reveal nothing.
-- About 14 challenges of about 13 steps each is roughly 180 steps in 3 to 4 hours, which makes
+- About 24 challenges of 10 to 15 steps (fewer for the easiest) is roughly 240 to 340 steps in 3.5 hours, which makes
   copy-pasting everything exhausting.
 - Log every attempt with timestamps. Flag suspiciously fast, perfectly correct teams for human
   review.
@@ -515,7 +676,7 @@ flowchart TD
 ```mermaid
 stateDiagram-v2
   [*] --> Locked
-  Locked --> Open: release time reached
+  Locked --> Open: an admin releases it
   Open --> InProgress: team opens challenge
   InProgress --> InProgress: step passed or skipped
   InProgress --> Solved: last step passed
@@ -549,7 +710,7 @@ Verify must be idempotent: a double click or retry can never award points twice.
 
 1. Before the event: configure `event.yaml`, load the challenge pack, approve teams, run the
    dress rehearsal.
-2. Event day: open the countdown display on the projector; release is automatic by schedule;
+2. Event day: open the countdown display on the projector; nothing is released automatically: an admin releases each wave or single challenges from the admin app;
    admin can pause, release now, reset a team's machine, reset a password, disqualify, freeze or
    unfreeze the leaderboard, and post an announcement.
 3. After round 1: review flagged teams, then **promote** the top N teams to round 2 (a flag on
@@ -561,7 +722,8 @@ Verify must be idempotent: a double click or retry can never award points twice.
 - One week before: dress rehearsal with 15 to 20 volunteers on a shortened event.
 - Two days before: code freeze. Only fixes for serious bugs.
 - One day before: final backup and restore drill; confirm uptime alerts.
-- Round 1: challenges release every 15 minutes; admin monitors errors and load.
+- Round 1: admins release waves of 4 (or single challenges) when they decide, typically about 20 minutes apart;
+  admin monitors errors and load.
 - After round 1: results, review, promotion.
 - Round 2: real terminals; the next section unlocks at about 80% solved.
 
@@ -645,7 +807,10 @@ Acceptance checklist:
 
 ### Phase 4: Competition core
 
-- Timed release, the transactional score ledger, hint and skip rules, live leaderboard events,
+- Admin-controlled release (no timers): "Release wave N", release single or selected challenges, a confirmation
+  step, one-way and idempotent releases that store the server-clock released_at and who released, an append-only
+  audit log, live SSE updates to contestants, round start, end and pause as admin actions, and an optional
+  informational "next release planned" note; all released challenges stay open, the transactional score ledger, hint and skip rules, live leaderboard events,
   first-solver bonus with decay, the audit log.
 - Admin app: approve teams, release now, pause, reset a team, reset a password, disqualify,
   freeze, announcements, and the countdown display page.
@@ -654,12 +819,15 @@ Acceptance checklist:
 
 Build in layers, testing each: virtual filesystem and command parsing, processes and services,
 the gate library, per-team seeded values, replay from seed plus command log, rate limits. Where a
-command option is unsupported, print a realistic error. Never ignore silently.
+command option is unsupported, print a realistic error. Never ignore silently. Build order: Linux, Docker,
+Kubernetes, CI/CD, then the narrow networking command set (dig, curl -v, ss, nc, openssl s_client, nginx -t)
+as the last milestone.
 
 ### Phase 6: Content
 
-- Convert the selected Linux labs to steps; write the Docker and basic Kubernetes challenges for
-  round 1. Automated solution test for every challenge. Record what an AI suggests for each and
+- About 24 challenges (roughly 240 to 340 steps) for Round 1: convert the best 12 of the human's Linux labs
+  to steps, and write the other 12 (4 Docker, 3 Kubernetes, 2 CI/CD, 2 networking and web servers, 1 incident
+  triage), reviewed by the human. Automated solution test for every challenge. Record what an AI suggests for each and
   confirm the simulator handles it.
 
 ### Phase 7: Portal and leaderboard polish
@@ -669,7 +837,8 @@ command option is unsupported, print a realistic error. Never ignore silently.
 
 ### Phase 8: Hardening
 
-- A load test with 150 bots pressing Verify at once; a chaos test (kill the server mid-event,
+- A load test with 150 bots pressing Verify at once, plus a per-wave test where about 150 bot teams open
+  every wave's 4 new challenges within seconds, including a release while many teams are mid-challenge; a chaos test (kill the server mid-event,
   confirm replay restores every team); backup and restore drill; uptime alerts; security review;
   dress rehearsal with volunteers; code freeze; runbook.
 
@@ -680,7 +849,8 @@ command option is unsupported, print a realistic error. Never ignore silently.
 - Runner agent, container lifecycle, terminal bridge (consider reusing an existing browser
   terminal tool), Verify through the check script, Sysbox isolation with escape attempts tested,
   Kubernetes warm pool, a second runner and the failover switch (move teams by changing a runner
-  assignment in the database), the finalist challenges, its own dress rehearsal.
+  assignment in the database), the finalist challenges (15 challenges; networking and web server
+  tooling such as dig, curl, openssl and nginx; and the no-terminal incident triage type), its own dress rehearsal.
 
 ### Phase 11: Run the finals.
 
@@ -703,8 +873,8 @@ the decaying bonus. Never cut the load test, the dress rehearsal or the backups.
 - **Admin user:** id, email, password hash, role.
 - **Challenge:** id, section, difficulty, points, release offset, steps (from the YAML pack), pack
   version.
-- **Release:** which challenges are open and when (computed from config, shown at query time; do
-  not depend on timers).
+- **Release:** one row per release action: which challenges, released_at (server clock), who released, and an
+  idempotency key. A challenge is open when it has a release. Never computed from config or timers.
 - **StepProgress:** team id, challenge id, step number, state (open, passed, skipped), time.
 - **HintUse:** team id, challenge id, step number, cost, time.
 - **ScoreEntry (ledger, append only):** id, team id, challenge id, step number or bonus, points,
@@ -747,6 +917,11 @@ Decided:
 - Team-level login; leader registers; organiser approval.
 - Go backend; React front ends; PostgreSQL; OpenAPI and JSON Schema contracts.
 - Step-based challenges (10 to 15 steps), answer and do steps.
+- **[DECIDED, Amendment 2]** Releases are admin-triggered only, with server-clock timestamps, one-way and
+  idempotent, and an audit log. No timer or cron opens a challenge.
+- **[DECIDED, Amendment 1]** Round 1: waves of 4 (a grouping only), 24 challenges, 12/4/3/2/2/1 mix
+  (Linux, Docker, Kubernetes, CI/CD, networking and web servers, incident triage). Finals: 15 challenges,
+  5/3/2/2/2/1 mix, no Terraform. Both rounds cover the same six tracks (Amendment 3).
 - Points: Linux 25, Docker 50 to 75, Kubernetes 100.
 - Theme packs and a story-versus-technical split for challenges.
 - Gotham theme with a signal-yellow accent on a dark base; original emblem only.
@@ -758,17 +933,22 @@ Decided:
 - **[DECIDED, Phase 1]** No Tailwind: plain CSS reading theme CSS variables. TypeScript is pinned to 6.x because
   typescript-eslint does not support 7 yet. Tooling: pnpm workspaces, Vite 8, Vitest, ESLint 10 with a local rule
   for the one-parameter-per-line style.
+- **[DECIDED, owner override]** Two Batman-like and Joker-like drawings (themes/Art) are used as hero edge
+  portraits, cursor-revealed only. The owner accepts the IP risk; they are easy to remove (see 7.3.1).
 - **[DECIDED, Phase 1]** Site hosting: GitHub Pages (free, static). Real backend hosting is still [OPEN].
 
 Open (use the default until the human decides):
 
 - **[OPEN]** Round 1 size: 50 or about 150 participants. Default: design for 150.
 - **[OPEN]** Finalist count. Default: top 12 teams.
-- **[OPEN]** Event dates and the release interval. Default: 15 minutes.
+- **[OPEN]** Event dates.
+- **[OPEN]** Finals duration (probably 4 to 5 hours). If shorter, reduce the challenge count.
+- **[OPEN]** Points for CI/CD (suggest 50), networking and web servers (suggest 50 or 75) and incident
+  triage (suggest 75).
+- **[OPEN]** Whether to include a short written post-mortem as a judged bonus.
 - **[OPEN]** Hosting provider and budget cap. Default: decide after the runner spike.
 - **[DECIDED]** Event name is The DevOps Hackathon. Edition one theme is Operation Gotham.
 - **[OPEN]** Team approval versus automatic approval. Default: organiser approval.
-- **[OPEN]** Optional extra tracks (CI/CD, networking and web servers, Git) and which to include.
 - **[OPEN]** Hint cost percentage and bonus percentage. Defaults in section 3.
 - **[OPEN]** Whether the leaderboard is frozen near the end. Default: freeze the last 30 minutes.
 
@@ -776,6 +956,8 @@ Open (use the default until the human decides):
 
 ## 18. Glossary
 
+- **Wave:** a batch of 4 challenges that admins release together. Only a grouping; release is always by hand.
+- **Track:** the label of a challenge (linux, docker, kubernetes, cicd, networking, incident).
 - **Gate:** the rule that decides whether a step passed.
 - **Seed:** the number that generates a team's randomised machine values.
 - **Replay:** rebuilding a team's simulated machine from its seed and command log.
@@ -806,6 +988,20 @@ What exists:
 - `make check` runs lint, typecheck, tests (theme contrast 4.5:1, placeholder resolution, config validity), build,
   a dist verifier (landmarks, one h1, no unresolved text, no third-party assets, size budgets), and a build of every
   theme pack.
+
+Amendment 3 applied (16 December 2026): Round 1 mix is 12/4/3/2/2/1 (config/event.yaml trackMix). The site shows
+all six tracks as equal boxes in one grid, with no "final round only" row.
+
+Amendment 2 applied (16 December 2026): release is admin-controlled. config/event.yaml now has waveSize and an
+optional plannedIntervalMinutes hint (no release interval). Site text no longer promises timed release: the
+rules say organisers open challenges in waves of 4 and new ones appear by themselves, the timeline note says
+"opened by the organisers", and the FAQ gained "When do challenges open?".
+
+Amendment 1 applied to the site and config (16 December 2026): config/event.yaml now holds waveSize,
+waveIntervalMinutes (since replaced by a hint, see Amendment 2), challengeCount and trackMix for both rounds. The tracks section shows all six tracks as
+equal boxes, each in its own colour (Linux, Docker, Kubernetes, CI/CD, networking and web servers, incident
+triage); the site does not separate final-only tracks. Rules, timeline and ticker text now describe waves. Points for
+the three new tracks show as "Points to be announced" until decided.
 
 Revision after owner review (16 December 2026): hero made minimal (placeholder logo, one plain line, countdown in
 months/days/hours/minutes/seconds above one centred Go to Portal button). The log-text spotlight and the step demo were

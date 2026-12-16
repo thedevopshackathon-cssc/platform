@@ -6,6 +6,7 @@ export { Marquee } from './components/Marquee.tsx';
 export { Accordion, type AccordionItem } from './components/Accordion.tsx';
 export { Countdown, type CountdownTarget } from './components/Countdown.tsx';
 export { Reveal } from './components/Reveal.tsx';
+export { PhotoStrip, type StripPhoto } from './components/PhotoStrip.tsx';
 export { EmptyState } from './components/EmptyState.tsx';
 
 export { ParticleText } from './effects/ParticleText.tsx';
@@ -14,4 +15,6 @@ export { useGlow } from './effects/useGlow.ts';
 export { useRevealOnScroll } from './effects/useRevealOnScroll.ts';
 export { useMagnetic } from './effects/useMagnetic.ts';
 export { useNow } from './effects/useNow.ts';
+export { useActiveItem } from './effects/useActiveItem.ts';
+export { useCursorMask } from './effects/useCursorMask.ts';
 export { prefersReducedMotion } from './effects/motion.ts';

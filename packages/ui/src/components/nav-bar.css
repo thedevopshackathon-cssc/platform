@@ -30,8 +30,36 @@
 }
 
 .nav__logo {
-  height: 2.4rem;
+  /* Shrinks with the screen, but never gets squashed out of shape. */
+  flex-shrink: 0;
+  height: clamp(1.6rem, 5.5vw, 2.4rem);
   width: auto;
+}
+
+.nav__partner {
+  display: none;
+  align-items: center;
+  gap: clamp(0.6rem, 1.4vw, 1.2rem);
+  margin-right: auto;
+}
+
+.nav__times {
+  color: var(--color-text-muted);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.nav__partner-logo {
+  flex-shrink: 0;
+  height: clamp(2.1rem, 3vw, 2.7rem);
+  width: auto;
+}
+
+/* Needs room: it appears once the bar is wide enough for both logos and the buttons. */
+@media (min-width: 40rem) {
+  .nav__partner {
+    display: inline-flex;
+  }
 }
 
 .nav__links {

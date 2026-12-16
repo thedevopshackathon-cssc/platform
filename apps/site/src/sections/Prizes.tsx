@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Reveal, SectionHeading } from '@hackathon/ui';
 import type { SiteData } from '@hackathon/theme';
 import './prizes.css';
@@ -37,8 +38,8 @@ second
               delay={idx * 110}
               enabled={effects.scrollReveal}
             >
-              <div className="prizes__card" style={{ borderTopColor: rankColors[prize.place] ?? 'var(--color-border)' }}>
-                <p className="prizes__place" style={{ color: rankColors[prize.place] ?? 'var(--color-text)' }}>
+              <div className="prizes__card" style={{ '--rank': rankColors[prize.place] ?? 'var(--color-border)' } as CSSProperties}>
+                <p className="prizes__place">
                   {prize.place}
                 </p>
                 <h3 className="prizes__title">{prize.title}</h3>

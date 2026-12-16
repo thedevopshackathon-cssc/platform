@@ -7,12 +7,11 @@
 
 .section-heading__title {
   font-family: var(--font-display);
-  font-stretch: 118%;
+  font-stretch: 78%;
   font-weight: 800;
-  font-size: clamp(2rem, 4.6vw, 3.5rem);
-  line-height: 1;
+  font-size: clamp(2.8rem, 6.4vw, 5rem);
+  line-height: 0.92;
   letter-spacing: -0.01em;
-  text-transform: uppercase;
   text-wrap: balance;
 }
 

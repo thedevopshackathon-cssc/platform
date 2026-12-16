@@ -34,6 +34,11 @@ const event = loadEventConfig(join(repoRoot, 'config', 'event.yaml'));
 const themeName = process.env.HACKATHON_THEME ?? event.theme;
 const theme = loadTheme(join(repoRoot, 'themes'), themeName);
 
+const photosDirectory = join(repoRoot, 'CSSC_PHOTOS');
+const siteDataPhotoStems = existsSync(photosDirectory)
+  ? readdirSync(photosDirectory).filter((name) => /\.(jpe?g|png|webp|avif)$/i.test(name)).map((name) => name.replace(/\.[^.]+$/, ''))
+  : [];
+
 // Step 1: structure a screen reader and a search engine rely on.
 check((html.match(/<h1[\s>]/g) ?? []).length === 1, 'the page must have exactly one h1');
 check(/<header[\s>]/.test(html), 'missing <header> landmark');
@@ -85,6 +90,18 @@ check(allowedExternal.length === 0, `third-party assets found: ${allowedExternal
 for (const file of [theme.assets.emblem, theme.assets.favicon, theme.assets.social, ...theme.fonts.map((font) => `fonts/${font.file}`)])
 {
   check(existsSync(join(distDirectory, 'theme', file)), `dist/theme/${file} was not published`);
+}
+
+// The organiser logo from config/assets was published.
+if (event.event.committee.logo)
+{
+  check(existsSync(join(distDirectory, 'event', event.event.committee.logo)), `dist/event/${event.event.committee.logo} was not published`);
+}
+
+// Gallery photos were resized and published.
+for (const stem of siteDataPhotoStems)
+{
+  check(existsSync(join(distDirectory, 'event', 'cssc-photos', `${stem}.webp`)), `gallery photo ${stem} was not published`);
 }
 
 // Step 6: size budgets, measured gzipped, for slow phone connections.

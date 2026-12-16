@@ -30,6 +30,13 @@ const colorTokens = z.object({
   rankGold: hexColor,
   rankSilver: hexColor,
   rankBronze: hexColor,
+  // Track cards: Docker and Kubernetes get their own colours (Linux uses the accent).
+  trackDocker: hexColor,
+  trackKubernetes: hexColor,
+  trackCicd: hexColor,
+  trackNetworking: hexColor,
+  trackIncident: hexColor,
+  trackText: hexColor,
 });
 
 const fontFace = z.object({
@@ -56,7 +63,10 @@ export const themeSchema = z.object({
   tokens: z.object({
     color: colorTokens,
     font: z.object({
+      // Headings everywhere.
       display: text,
+      // A wide, heavy face for the particle line and the ticker strip.
+      wide: text,
       body: text,
       mono: text,
     }),
@@ -77,6 +87,9 @@ export const themeSchema = z.object({
     // Hidden pattern revealed under the cursor across the whole page.
     reveal: z.boolean(),
     revealRadius: z.number().int().min(60).max(400),
+    // Two drawings at the hero edges, shown only where the cursor falls.
+    portraits: z.boolean(),
+    portraitRadius: z.number().int().min(80).max(500),
     particles: z.boolean(),
     particleText: text,
     magneticButtons: z.boolean(),
@@ -96,6 +109,9 @@ export const themeSchema = z.object({
     favicon: text,
     social: text,
     waiting: text,
+    // Optional line-art portraits for the hero (white lines on transparent).
+    portraitLeft: text.optional(),
+    portraitRight: text.optional(),
     // Tile (SVG) of the hidden pattern. Only its shapes matter; the accent colour fills them.
     mesh: text,
   }),
@@ -104,7 +120,7 @@ export const themeSchema = z.object({
     brandLine: text,
     hero: z.object({
       edition: text,
-      lead: text,
+      registerCta: text,
     }),
     ticker: textList,
     tickerLabel: text,
@@ -125,9 +141,11 @@ export const themeSchema = z.object({
       rules: z.object({ title: text, intro: text }),
       prizes: z.object({ title: text, intro: text }),
       partners: z.object({ title: text, intro: text, openSlot: text, cta: text }),
+      about: z.object({ title: text, photoAlt: text }),
       faq: z.object({ title: text }),
     }),
-    rounds: z.array(z.object({ label: text, title: text, body: text })).length(2),
+    // The competition trail: three stops, in order.
+    journey: z.array(z.object({ label: text, title: text })).length(3),
     milestones: z.object({
       registrationOpens: milestone,
       registrationCloses: milestone,
@@ -137,14 +155,12 @@ export const themeSchema = z.object({
       awards: milestone,
     }),
     rules: z.object({
-      points: textList,
-      aiTitle: text,
-      aiAllowedTitle: text,
-      aiAllowed: textList,
-      aiBlockedTitle: text,
-      aiBlocked: textList,
+      // The rules as plain bullet points.
+      list: textList,
       fullRules: text,
     }),
+    // Names for navigation areas, read out by screen readers.
+    a11y: z.object({ primaryNav: text, mobileNav: text, footerNav: text }),
     countdown: z.object({
       days: text,
       hours: text,
@@ -158,7 +174,6 @@ export const themeSchema = z.object({
       leaderboardLabel: text,
       repositoryLabel: text,
       contactLabel: text,
-      credit: text,
     }),
     states: z.object({
       waitingAlt: text,

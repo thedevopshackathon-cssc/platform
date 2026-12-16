@@ -3,6 +3,7 @@ import { Marquee, NavBar, RevealMesh, useGlow, useRevealOnScroll } from '@hackat
 import '@hackathon/ui/base.css';
 import type { SiteData } from '@hackathon/theme';
 import { themeAsset } from './assetUrl.ts';
+import { About } from './sections/About.tsx';
 import { Competition } from './sections/Competition.tsx';
 import { Faq } from './sections/Faq.tsx';
 import { Footer } from './sections/Footer.tsx';
@@ -24,6 +25,7 @@ type AppProps = {
 export function App({ data }: AppProps)
 {
   const { effects, copy, assets } = data.theme;
+  const { committee } = data.event.event;
   const pageRef = useRef<HTMLDivElement>(null);
 
   // Page-wide effects, each switchable in the theme pack.
@@ -52,10 +54,21 @@ export function App({ data }: AppProps)
         brandName={copy.brandLine}
         logoSrc={themeAsset(assets.logo)}
         logoAspect={assets.logoAspect}
+        partner={
+          committee.logo
+            ? {
+                name: committee.name,
+                logoSrc: `${import.meta.env.BASE_URL}event/${committee.logo}`,
+                logoAspect: committee.logoAspect ?? 2.2,
+              }
+            : undefined
+        }
         homeHref="#top"
         links={navLinks}
         cta={{ href: data.event.urls.portal, label: copy.nav.portal }}
         menuLabel={copy.nav.menu}
+        primaryNavLabel={copy.a11y.primaryNav}
+        mobileNavLabel={copy.a11y.mobileNav}
         magneticCta={effects.magneticButtons}
       />
 
@@ -68,6 +81,7 @@ export function App({ data }: AppProps)
         <Rules data={data} />
         <Prizes data={data} />
         <Partners data={data} />
+        <About data={data} />
         <Faq data={data} />
       </main>
 

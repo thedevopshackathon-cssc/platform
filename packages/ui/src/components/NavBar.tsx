@@ -9,10 +9,15 @@ type NavBarProps = {
   brandName: string;
   logoSrc: string;
   logoAspect: number;
+  // The organiser shown after a multiplication sign, for example "The DevOps Hackathon x CSSC".
+  partner?: { name: string; logoSrc: string; logoAspect: number };
   homeHref: string;
   links: NavLink[];
   cta: NavLink;
   menuLabel: string;
+  // Names of the two navigation areas, for screen readers.
+  primaryNavLabel: string;
+  mobileNavLabel: string;
   magneticCta?: boolean;
 };
 
@@ -24,7 +29,7 @@ function closeMenu(event: MouseEvent<HTMLElement>): void
 
 // Sticky top bar: brand, section links, and the Go to Portal button.
 // On narrow screens the links collapse into a menu that works without JavaScript.
-export function NavBar({ brandName, logoSrc, logoAspect, homeHref, links, cta, menuLabel, magneticCta = false }: NavBarProps)
+export function NavBar({ brandName, logoSrc, logoAspect, partner, homeHref, links, cta, menuLabel, primaryNavLabel, mobileNavLabel, magneticCta = false }: NavBarProps)
 {
   return (
     <header className="nav">
@@ -33,7 +38,22 @@ export function NavBar({ brandName, logoSrc, logoAspect, homeHref, links, cta, m
           <img src={logoSrc} alt="" className="nav__logo" style={{ aspectRatio: logoAspect }} height="34" />
         </a>
 
-        <nav className="nav__links" aria-label="Primary">
+        {partner ? (
+          <span className="nav__partner">
+            <span className="nav__times" aria-hidden="true">
+              &times;
+            </span>
+            <img
+              src={partner.logoSrc}
+              alt={partner.name}
+              className="nav__partner-logo"
+              style={{ aspectRatio: partner.logoAspect }}
+              height="40"
+            />
+          </span>
+        ) : null}
+
+        <nav className="nav__links" aria-label={primaryNavLabel}>
           {links.map((link) => (
             <a key={link.href} href={link.href} className="nav__link">
               {link.label}
@@ -50,7 +70,7 @@ export function NavBar({ brandName, logoSrc, logoAspect, homeHref, links, cta, m
             <summary className="nav__menu-button" aria-label={menuLabel}>
               <List size={24} weight="bold" aria-hidden="true" />
             </summary>
-            <nav className="nav__panel" aria-label="Mobile">
+            <nav className="nav__panel" aria-label={mobileNavLabel}>
               {links.map((link) => (
                 <a key={link.href} href={link.href} className="nav__panel-link" onClick={closeMenu}>
                   {link.label}

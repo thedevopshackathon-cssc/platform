@@ -15,6 +15,7 @@ Commands (from the repository root):
 - `pnpm install`
 - `pnpm dev:site` for the public site with hot reload
 - `pnpm check` (same as `make check`): lint, typecheck, tests, build, verify, and every theme pack
+- `pnpm run ci` (same as `make ci`): lint, typecheck and build only. This is all GitHub CI runs; no tests there
 - `HACKATHON_THEME=_template pnpm --filter @hackathon/site build` builds with another theme
 
 Layout: `apps/` deployables, `packages/` shared code, `themes/` theme packs, `config/` event settings,

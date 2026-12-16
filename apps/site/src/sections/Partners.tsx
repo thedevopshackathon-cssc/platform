@@ -33,7 +33,7 @@ export function Partners({ data }: SectionProps)
                     <li key={partner.name} className="partners__slot">
                       {partner.logo ? (
                         <img
-                          src={`${import.meta.env.BASE_URL}${partner.logo}`}
+                          src={`${import.meta.env.BASE_URL}event/${partner.logo}`}
                           alt={partner.name}
                           loading="lazy"
                         />

@@ -16,25 +16,25 @@
   gap: 0.5rem;
   padding: 1.6rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-top-width: 4px;
+  /* The whole box takes its place colour: gold, silver or bronze. */
+  border: 2px solid var(--rank, var(--color-border));
   border-radius: var(--radius-card);
 }
 
 .prizes__place {
+  color: var(--rank, var(--color-text));
   font-family: var(--font-display);
-  font-stretch: 125%;
+  font-stretch: 78%;
   font-weight: 800;
-  font-size: clamp(4rem, 9vw, 7rem);
+  font-size: clamp(5rem, 11vw, 9rem);
   line-height: 0.85;
 }
 
 .prizes__title {
   font-family: var(--font-display);
-  font-stretch: 112%;
+  font-stretch: 78%;
   font-weight: 800;
-  font-size: 1.4rem;
-  text-transform: uppercase;
+  font-size: 1.9rem;
 }
 
 .prizes__reward {

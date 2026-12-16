@@ -4,3 +4,13 @@
 .section {
   padding-block: clamp(4rem, 9vw, 7rem);
 }
+
+/* A yellow line across the whole page closes every main section. */
+.section {
+  border-bottom: 2px solid var(--color-accent);
+}
+
+/* The footer follows the last section, so it needs no line of its own. */
+.section:last-child {
+  border-bottom: 0;
+}

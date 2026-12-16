@@ -8,6 +8,11 @@ type PluginOptions = {
   repoRoot: string;
 };
 
+const photoExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.avif'];
+// The photos live in CSSC_PHOTOS at the repository root; they are published at <base>/event/cssc-photos/.
+const photosFolder = 'cssc-photos';
+const photosSourceFolder = 'CSSC_PHOTOS';
+
 const virtualModuleId = 'virtual:site-data';
 const resolvedVirtualModuleId = `\0${virtualModuleId}`;
 
@@ -17,6 +22,8 @@ const mimeTypes: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2',
   '.webp': 'image/webp',
+  '.jpeg': 'image/jpeg',
+  '.avif': 'image/avif',
 };
 
 // Collects every file under a folder, as paths relative to it.
@@ -56,7 +63,17 @@ export function hackathonPlugin(options: PluginOptions): Plugin
 {
   const eventPath = join(options.repoRoot, 'config', 'event.yaml');
   const themesDirectory = join(options.repoRoot, 'themes');
+  const eventAssetsDirectory = join(options.repoRoot, 'config', 'assets');
+  const photosDirectory = join(options.repoRoot, photosSourceFolder);
   let viteConfig: ResolvedConfig;
+
+  // Photos for the About CSSC gallery, sorted by file name.
+  const listPhotos = (): string[] => existsSync(photosDirectory)
+    ? readdirSync(photosDirectory).filter((name) => photoExtensions.includes(extname(name).toLowerCase())).sort((
+      first,
+      second,
+    ) => first.localeCompare(second, undefined, { numeric: true }))
+    : [];
   let cached: { data: SiteData; themeName: string } | null = null;
 
   const compute = (): { data: SiteData; themeName: string } =>
@@ -67,7 +84,9 @@ export function hackathonPlugin(options: PluginOptions): Plugin
       const themeName = process.env.HACKATHON_THEME ?? event.theme;
       const theme = loadTheme(themesDirectory, themeName);
 
-      cached = { data: buildSiteData(event, theme, new Date()), themeName };
+      const photoStems = listPhotos().map((name) => name.slice(0, name.length - extname(name).length));
+
+      cached = { data: { ...buildSiteData(event, theme, new Date()), aboutPhotos: photoStems }, themeName };
     }
 
     return cached;
@@ -144,8 +163,29 @@ export function hackathonPlugin(options: PluginOptions): Plugin
       const themeName = compute().themeName;
       const assetsDirectory = join(themesDirectory, themeName, 'assets');
       const prefix = `${viteConfig.base}theme/`;
+      const eventPrefix = `${viteConfig.base}event/`;
 
-      server.watcher.add([eventPath, join(themesDirectory, themeName)]);
+      server.watcher.add([eventPath, join(themesDirectory, themeName), photosDirectory]);
+
+      const onPhotosChanged = (changedPath: string): void =>
+      {
+        if (changedPath.startsWith(photosDirectory))
+        {
+          cached = null;
+
+          const module = server.moduleGraph.getModuleById(resolvedVirtualModuleId);
+
+          if (module)
+          {
+            server.moduleGraph.invalidateModule(module);
+          }
+
+          server.ws.send({ type: 'full-reload' });
+        }
+      };
+
+      server.watcher.on('add', onPhotosChanged);
+      server.watcher.on('unlink', onPhotosChanged);
 
       server.watcher.on(
 'change',
@@ -175,16 +215,29 @@ export function hackathonPlugin(options: PluginOptions): Plugin
       {
         const url = (request.url ?? '').split('?')[0] ?? '';
 
-        if (!url.startsWith(prefix))
+        const isEvent = url.startsWith(eventPrefix);
+
+        if (!url.startsWith(prefix) && !isEvent)
         {
           next();
 
           return;
         }
 
-        const filePath = join(assetsDirectory, decodeURIComponent(url.slice(prefix.length)));
+        const baseDirectory = isEvent ? eventAssetsDirectory : assetsDirectory;
+        const relativeUrl = decodeURIComponent(url.slice((isEvent ? eventPrefix : prefix).length));
+        let filePath = join(baseDirectory, relativeUrl);
 
-        if (!filePath.startsWith(assetsDirectory) || !existsSync(filePath) || !statSync(filePath).isFile())
+        // In production photos are resized webp files; in dev serve the original with the same name.
+        if (isEvent && relativeUrl.startsWith(`${photosFolder}/`))
+        {
+          const stem = relativeUrl.slice(photosFolder.length + 1).replace(/\.webp$/, '');
+          const original = listPhotos().find((name) => name.slice(0, name.length - extname(name).length) === stem);
+
+          filePath = original ? join(photosDirectory, original) : filePath;
+        }
+
+        if ((!filePath.startsWith(baseDirectory) && !filePath.startsWith(photosDirectory)) || !existsSync(filePath) || !statSync(filePath).isFile())
         {
           next();
 
@@ -197,7 +250,7 @@ export function hackathonPlugin(options: PluginOptions): Plugin
     },
 
     // Production build: copy the theme's asset folder into dist/theme/.
-    generateBundle()
+    async generateBundle()
     {
       if (viteConfig.build.ssr)
       {
@@ -205,6 +258,43 @@ export function hackathonPlugin(options: PluginOptions): Plugin
       }
 
       const assetsDirectory = join(themesDirectory, compute().themeName, 'assets');
+
+      if (existsSync(eventAssetsDirectory))
+      {
+        for (const file of listFiles(eventAssetsDirectory))
+        {
+          // Raw photos are never published; resized copies are emitted below.
+          if (file.startsWith(photosFolder))
+          {
+            continue;
+          }
+
+          this.emitFile({
+            type: 'asset',
+            fileName: `event/${file.split(sep).join('/')}`,
+            source: readFileSync(join(eventAssetsDirectory, file)),
+          });
+        }
+      }
+
+      const photos = listPhotos();
+
+      if (photos.length > 0)
+      {
+        const { default: sharp } = await import('sharp');
+
+        for (const name of photos)
+        {
+          const stem = name.slice(0, name.length - extname(name).length);
+          const resized = await sharp(join(photosDirectory, name))
+            .rotate()
+            .resize({ width: 1600, withoutEnlargement: true })
+            .webp({ quality: 80 })
+            .toBuffer();
+
+          this.emitFile({ type: 'asset', fileName: `event/${photosFolder}/${stem}.webp`, source: resized });
+        }
+      }
 
       for (const file of listFiles(assetsDirectory))
       {

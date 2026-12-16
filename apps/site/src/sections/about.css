@@ -1,0 +1,13 @@
+.about__text {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 60rem;
+  margin-bottom: clamp(2rem, 5vw, 3.5rem);
+}
+
+.about__text p {
+  font-size: clamp(1.1rem, 1.7vw, 1.35rem);
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}

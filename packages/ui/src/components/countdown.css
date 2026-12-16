@@ -18,7 +18,7 @@
 
 .countdown__units {
   display: flex;
-  gap: clamp(0.6rem, 2vw, 1.4rem);
+  gap: clamp(0.5rem, 1.4vw, 1rem);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -40,10 +40,10 @@
 .countdown__number {
   position: relative;
   display: block;
-  min-width: clamp(6rem, 21vw, 12.5rem);
+  min-width: clamp(5.6rem, 15vw, 9.5rem);
   padding: 0.12em 0.2em 0.1em;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border-radius: 0.9rem;
   background: linear-gradient(
     180deg,
     var(--color-raised) 0 calc(50% - 1.5px),
@@ -54,7 +54,7 @@
   font-family: var(--font-mono);
   font-stretch: 100%;
   font-weight: 800;
-  font-size: clamp(3.4rem, 10.5vw, 8rem);
+  font-size: clamp(3rem, 7.4vw, 5.6rem);
   line-height: 1.05;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
@@ -90,7 +90,7 @@
   font-family: var(--font-mono);
   font-stretch: 100%;
   font-weight: 600;
-  font-size: clamp(0.75rem, 1.3vw, 0.95rem);
+  font-size: clamp(0.7rem, 1.1vw, 0.9rem);
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--color-accent);
@@ -98,9 +98,8 @@
 
 .countdown__ended {
   font-family: var(--font-display);
-  font-stretch: 115%;
+  font-stretch: 78%;
   font-weight: 800;
   font-size: 1.6rem;
-  text-transform: uppercase;
   color: var(--color-accent);
 }

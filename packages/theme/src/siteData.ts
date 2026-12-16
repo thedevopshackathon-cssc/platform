@@ -22,6 +22,8 @@ export type SiteData = {
   theme: Pick<ThemePack, 'name' | 'label' | 'tagline' | 'description' | 'mode' | 'effects' | 'assets' | 'copy' | 'vocab'>;
   timeline: TimelineEntry[];
   pageTitle: string;
+  // File names (without extension) of the photos in config/assets/cssc-photos, in order.
+  aboutPhotos: string[];
   // Fixed at build time so the server HTML and the first browser render agree.
   builtAtIso: string;
 };
@@ -94,6 +96,7 @@ export function buildSiteData(
       vocab: rawTheme.vocab,
     },
     timeline,
+    aboutPhotos: [],
     pageTitle: `${event.event.name} ${event.event.year} | ${rawTheme.label}`,
     // Rounded down to the start of the UTC day so the server render and the browser
     // bundle (built in two separate steps) always carry the same value.

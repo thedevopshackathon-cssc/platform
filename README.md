@@ -22,7 +22,8 @@ pnpm check
 ```
 
 This runs lint, type checks, tests, a production build, a verification of the built page, and builds the
-site once for every theme pack. CI runs the same command (`make check`).
+site once for every theme pack. GitHub CI runs only the light version, `pnpm run ci` (lint, type checks and
+build, no tests), so the full `pnpm check` is for your laptop.
 
 ## Change the event or the look
 

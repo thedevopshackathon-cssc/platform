@@ -1,7 +1,6 @@
 .footer {
   margin-top: clamp(4rem, 9vw, 7rem);
   padding-top: clamp(2.5rem, 5vw, 4rem);
-  border-top: 1px solid var(--color-border);
   background: var(--color-surface);
 }
 
@@ -60,4 +59,10 @@
     grid-auto-flow: column;
     justify-content: space-between;
   }
+}
+
+.footer__organiser {
+  height: 3.2rem;
+  width: auto;
+  margin-top: 1.5rem;
 }

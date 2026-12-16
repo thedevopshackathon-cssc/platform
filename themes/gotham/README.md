@@ -11,7 +11,7 @@ visible branding generic and check with your faculty before wide publicity or co
 - `assets/mesh.svg`: the hidden pattern revealed by the cursor.
 - `assets/waiting.webp`: the not-released and frozen illustration.
 - `assets/social.png`: the 1200 by 630 share card.
-- `assets/fonts/`: self-hosted fonts, all SIL Open Font License: Archivo (display), Geist (body),
+- `assets/fonts/`: self-hosted fonts, all SIL Open Font License: Archivo (display), Schibsted Grotesk (body text),
   Martian Mono (description, numbers, code and terminal).
 
 ## How to edit

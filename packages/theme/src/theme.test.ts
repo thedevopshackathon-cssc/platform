@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadEventConfig } from '@hackathon/config';
@@ -11,7 +11,7 @@ import { themeToCss } from './css.ts';
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const themesDirectory = join(repoRoot, 'themes');
 const themeNames = readdirSync(themesDirectory, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
+  .filter((entry) => entry.isDirectory() && existsSync(join(themesDirectory, entry.name, 'theme.yaml')))
   .map((entry) => entry.name);
 
 describe(

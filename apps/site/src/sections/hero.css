@@ -1,17 +1,33 @@
-/* The hero fills the first screen minus the ticker strip below it, so the strip is
-   always visible without scrolling. */
+/* The hero fills the first screen minus the ticker strip, so the strip is always
+   visible. Top to bottom: the logo and edition line, the Team Registration button
+   centred in the free space, and the countdown close to the strip. */
 .hero {
-  display: grid;
-  align-items: center;
+  position: relative;
+  /* Clips the portraits so only half of each face shows. */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   min-height: calc(100dvh - 4.25rem - 3.75rem);
-  padding-block: clamp(1rem, 3vh, 3rem);
+  padding-block: clamp(1.25rem, 3.5vh, 2.75rem) clamp(0.75rem, 2vh, 1.5rem);
 }
 
 .hero__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  text-align: center;
+}
+
+/* Logo and edition line, with room to breathe between them. */
+.hero__top {
   display: grid;
   justify-items: center;
-  gap: clamp(0.9rem, 2vh, 1.75rem);
-  text-align: center;
+  gap: clamp(1.5rem, 4vh, 3rem);
+  width: 100%;
 }
 
 .hero__logo {
@@ -20,12 +36,12 @@
 }
 
 .hero__logo-image {
-  width: min(100%, 60rem, 62vh * 7.333);
+  width: min(100%, 60rem, 56vh * 7.333);
   height: auto;
 }
 
 .hero__edition {
-  font-family: var(--font-display);
+  font-family: var(--font-wide);
   font-stretch: 125%;
   font-weight: 800;
   font-size: clamp(1.8rem, 4.4vw, 3.4rem);
@@ -33,22 +49,10 @@
   color: var(--color-accent);
 }
 
-.hero__lead {
-  max-width: 58rem;
-  font-family: var(--font-mono);
-  font-stretch: 100%;
-  font-weight: 400;
-  font-size: clamp(1.05rem, 1.7vw, 1.5rem);
-  line-height: 1.85;
-  letter-spacing: -0.01em;
-  color: var(--color-text-secondary);
-  text-wrap: pretty;
-}
-
-/* Reserved height so nothing jumps when the live numbers appear. */
-.hero__countdown {
-  min-height: 9rem;
-  margin-top: 0.75rem;
+/* Equal free space above and below pushes the button to the exact middle
+   between the top group and the countdown. */
+.hero__inner > .btn-wrap {
+  margin-block: auto;
 }
 
 .hero .particle-text {
@@ -59,4 +63,54 @@
 
 .hero .particle-text__fallback {
   font-size: clamp(1.8rem, 4.4vw, 3.4rem);
+}
+
+/* Two drawings at the hero edges. Half of each face is off screen, and the picture only
+   exists where the cursor light falls on it: two masks are intersected, the line art and a
+   soft circle that follows the cursor (see useCursorMask). Drawn in the accent colour. */
+.hero__portrait {
+  position: absolute;
+  /* Taller than the hero itself; the shoulders run off the bottom (they fade out anyway). */
+  bottom: -8%;
+  z-index: 0;
+  display: none;
+  height: 120%;
+  aspect-ratio: 3 / 4;
+  background: var(--color-accent);
+  pointer-events: none;
+  -webkit-mask-image:
+    var(--art),
+    radial-gradient(circle var(--portrait-radius) at var(--mx, -9999px) var(--my, -9999px), #000 0%, rgb(0 0 0 / 0.6) 45%, transparent 100%),
+    var(--edge-fade);
+  mask-image:
+    var(--art),
+    radial-gradient(circle var(--portrait-radius) at var(--mx, -9999px) var(--my, -9999px), #000 0%, rgb(0 0 0 / 0.6) 45%, transparent 100%),
+    var(--edge-fade);
+  -webkit-mask-size: 100% 100%, 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%, 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-composite: source-in, source-in;
+  mask-composite: intersect, intersect;
+}
+
+/* The edge nearest the page centre fades out, so the half face dissolves instead of ending in a hard line. */
+.hero__portrait--left {
+  --edge-fade: linear-gradient(270deg, transparent 0%, #000 24%);
+  left: 0;
+  /* Nudged right so more of his face shows than half. */
+  transform: translateX(-36%);
+}
+
+.hero__portrait--right {
+  --edge-fade: linear-gradient(90deg, transparent 0%, #000 24%);
+  right: 0;
+  /* Nudged in by the same amount as the left one. */
+  transform: translateX(36%);
+}
+
+@media (min-width: 48rem) {
+  .hero__portrait {
+    display: block;
+  }
 }

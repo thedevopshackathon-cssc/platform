@@ -165,7 +165,7 @@ export function ParticleText({ text, enabled, hostSelector }: ParticleTextProps)
     // Render the text to a hidden canvas and make a particle for every filled sample.
     const build = async (): Promise<void> =>
     {
-      const fontStack = getComputedStyle(wrap).getPropertyValue('--font-display').trim() || 'sans-serif';
+      const fontStack = getComputedStyle(wrap).getPropertyValue('--font-wide').trim() || 'sans-serif';
 
       await document.fonts.load(`800 64px ${fontStack}`).catch(() => []);
 

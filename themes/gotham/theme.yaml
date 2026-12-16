@@ -33,8 +33,15 @@ tokens:
     rankGold: "#FCC900"
     rankSilver: "#CBD5E1"
     rankBronze: "#D97706"
+    trackDocker: "#1D63ED"
+    trackKubernetes: "#7C3AED"
+    trackCicd: "#047857"
+    trackNetworking: "#0E7490"
+    trackIncident: "#BE123C"
+    trackText: "#FFFFFF"
   font:
-    display: '"Gotham Display", "Arial Narrow", system-ui, sans-serif'
+    display: '"Gotham Display", system-ui, sans-serif'
+    wide: '"Gotham Wide", "Arial Narrow", system-ui, sans-serif'
     body: '"Gotham Body", system-ui, -apple-system, "Segoe UI", sans-serif'
     mono: '"Gotham Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
   radius:
@@ -42,15 +49,19 @@ tokens:
     card: 20px
     pill: 999px
 
-# Fonts are open source (SIL OFL): Archivo, Geist and Martian Mono.
+# Fonts are open source (SIL OFL): Archivo, Bricolage Grotesque, Schibsted Grotesk and Martian Mono.
 fonts:
   - family: Gotham Display
+    file: bricolage-grotesque-latin-wdth-normal.woff2
+    weight: 200 800
+    stretch: 75% 100%
+  - family: Gotham Wide
     file: archivo-latin-wdth-normal.woff2
     weight: 100 900
     stretch: 62% 125%
   - family: Gotham Body
-    file: geist-latin-wght-normal.woff2
-    weight: 100 900
+    file: schibsted-grotesk-latin-wght-normal.woff2
+    weight: 400 900
   - family: Gotham Mono
     file: martian-mono-latin-wdth-normal.woff2
     weight: 100 800
@@ -60,9 +71,11 @@ effects:
   splash: true
   reveal: true
   revealRadius: 90
+  portraits: true
+  portraitRadius: 270
   particles: true
   particleText: OPERATION GOTHAM
-  magneticButtons: true
+  magneticButtons: false
   glowCards: true
   scrollReveal: true
 
@@ -82,12 +95,14 @@ assets:
   social: social.png
   waiting: waiting.webp
   mesh: mesh.svg
+  portraitLeft: portrait-left.webp
+  portraitRight: portrait-right.webp
 
 copy:
   brandLine: The DevOps Hackathon
   hero:
     edition: "{{vocab.operation}}"
-    lead: "Organised by {{event.event.committee.name}}, this is the first university-level hackathon built around DevOps. Teams get broken systems and race to fix them, with a live leaderboard. {{event.event.year}} is where it all starts."
+    registerCta: Team Registration
   tickerLabel: Event highlights
   ticker:
     - "{{vocab.operation}}"
@@ -95,6 +110,7 @@ copy:
     - Linux
     - Docker
     - Kubernetes
+    - CI/CD
     - Fix it live
   nav:
     competition: Competition
@@ -108,16 +124,16 @@ copy:
   sections:
     competition:
       title: The competition
-      intro: Every challenge starts with something broken. Your team works out what is wrong and fixes it, one question at a time.
+      intro: "Organised by {{event.event.committee.name}}, this is the first university-level hackathon built around DevOps. Teams get broken systems and race to fix them, with a live leaderboard. {{event.event.year}} is where it all starts."
     tracks:
-      title: Three tracks
+      title: The tracks
       intro: Each challenge belongs to a track. Harder tracks are worth more points.
     timeline:
       title: The timeline
       intro: All times are in {{event.locale.timezoneLabel}}.
     rules:
-      title: Rules
-      intro: Short version. The full document is the final word.
+      title: Rules and regulations
+      intro: What every team agrees to when it registers.
     prizes:
       title: Prizes
       intro: The leaderboard decides. Ties go to the team that reached the score first.
@@ -126,15 +142,18 @@ copy:
       intro: The organisations that make {{vocab.operation}} possible.
       openSlot: Open slot
       cta: Become a partner
+    about:
+      title: About {{event.event.committee.name}}
+      photoAlt: Photo from a past {{event.event.committee.name}} event
     faq:
       title: Questions
-  rounds:
+  journey:
+    - label: Where it begins
+      title: The DevOps Labs
     - label: Round 1
       title: Online round
-      body: Everyone plays in the browser. A new challenge opens every {{event.rounds.round1.releaseIntervalMinutes}} minutes for {{event.rounds.round1.durationHours}} hours.
-    - label: Finals
-      title: The finals
-      body: The top {{event.rounds.round2.finalistTeams}} teams get real computers to fix. New challenges open as most teams solve the current ones.
+    - label: Round 2
+      title: Final round
   milestones:
     registrationOpens:
       title: Registration opens
@@ -146,7 +165,7 @@ copy:
       countdownLabel: Registration closes in
     round1Start:
       title: Round 1 starts
-      blurb: Online challenges. A new one every {{event.rounds.round1.releaseIntervalMinutes}} minutes.
+      blurb: Online challenges, opened by the organisers in waves of {{event.rounds.round1.waveSize}}.
       countdownLabel: Round 1 starts in
     resultsAnnounced:
       title: Results
@@ -161,23 +180,24 @@ copy:
       blurb: Prize giving and closing.
       countdownLabel: Awards in
   rules:
-    points:
-      - Teams have up to {{event.teams.maxSize}} members, and the team leader registers once.
-      - The whole team shares one login. Several people can be signed in at the same time.
-      - Play fair. Do not share answers with other teams.
-      - Points come from solved steps. Hints and skipped steps cost points.
-      - Ties go to the team that reached the score first.
-    aiTitle: Using AI
-    aiAllowedTitle: Allowed
-    aiAllowed:
-      - Ask an AI to explain what a command or an error means.
-      - Read documentation and manual pages.
-      - Discuss the problem with your own team.
-    aiBlockedTitle: Not allowed
-    aiBlocked:
-      - Pasting the questions or the screen output into an AI to get the answers.
-      - Passing answers to another team.
+    list:
+      - A team can have 1 to {{event.teams.maxSize}} members.
+      - The competition has 2 rounds. Round 1 is played online. The final round is for the top {{event.rounds.round2.finalistTeams}} teams.
+      - Each team registers on the competition platform. The team leader enters the team details and the details of every member.
+      - Organisers approve each team before it can log in.
+      - All team members log in with the same credentials created during registration.
+      - Organisers open challenges during the competition, in waves of {{event.rounds.round1.waveSize}}. New challenges appear on your page by themselves, and every opened challenge stays open, so you can skip around and come back.
+      - Each challenge is a set of guided steps. Points are given for every solved step, and hints and skipped steps cost points.
+      - A team can try a step more than once, but the points for a step are given only once.
+      - The team with the highest score wins. If scores are tied, the team that reached the score first wins.
+      - The leaderboard updates in real time. In the last {{event.scoring.leaderboardFreezeMinutes}} minutes of a round it is frozen, and the final standings are revealed at the end.
+      - Do not share answers with other teams.
+      - The rankings on the leaderboard are final.
     fullRules: Read the full rules
+  a11y:
+    primaryNav: Main
+    mobileNav: Main menu
+    footerNav: Footer
   countdown:
     days: days
     hours: hours
@@ -190,7 +210,6 @@ copy:
     leaderboardLabel: Live leaderboard
     repositoryLabel: Source code
     contactLabel: Contact
-    credit: Structure inspired by Bashaway, the scripting competition by SLIIT FOSS Community.
   states:
     waitingAlt: An operator watching three monitors in a dark control room
     notReleased:

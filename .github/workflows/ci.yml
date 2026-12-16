@@ -3,7 +3,7 @@ name: CI
 # One workflow, path filtered, with ONE required check ("all checks passed").
 # Branch protection requires only that job, so skipped jobs never block a merge
 # and new jobs can be added without touching repository settings.
-# Real work lives in `make check` (pnpm check) so CI and laptops run the same thing.
+# Real work lives in package scripts (`make ci` runs `pnpm ci`) so CI and laptops run the same thing.
 
 on:
   pull_request:
@@ -59,7 +59,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: make install
-      - run: make check
+      # Lint, typecheck and build only. The full `make check` (with tests) runs on your laptop.
+      - run: make ci
 
   # Add Go, runner and nightly jobs here in later phases, and list them in `needs` below.
 

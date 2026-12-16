@@ -20,6 +20,11 @@ export const eventSchema = z.object({
     committee: z.object({
       name: z.string().min(1),
       email: z.string().min(1),
+      // Logo file inside config/assets/, and its width divided by its height.
+      // A few paragraphs about the organiser, separated by a blank line.
+      about: z.string().optional(),
+      logo: z.string().optional(),
+      logoAspect: z.number().positive().optional(),
     }),
   }),
 
@@ -34,6 +39,8 @@ export const eventSchema = z.object({
   urls: z.object({
     site: z.url(),
     portal: z.url(),
+    // The page inside the portal where a team leader registers.
+    portalRegister: z.url(),
     leaderboard: z.url(),
     admin: z.url(),
     api: z.url(),
@@ -60,11 +67,18 @@ export const eventSchema = z.object({
     round1: z.object({
       capacityParticipants: z.number().int().positive(),
       durationHours: z.number().positive(),
-      releaseIntervalMinutes: z.number().int().positive(),
+      // Challenges are grouped into waves of waveSize. Only a grouping: admins release them by hand.
+      waveSize: z.number().int().positive(),
+      // A hint shown in the admin app (about how long between waves). It never releases anything.
+      plannedIntervalMinutes: z.number().int().positive().optional(),
       challengeCount: z.number().int().positive(),
+      // Challenges per track, for example { linux: 14, docker: 5 }.
+      trackMix: z.record(z.string(), z.number().int().min(0)),
     }),
     round2: z.object({
       finalistTeams: z.number().int().positive(),
+      challengeCount: z.number().int().positive(),
+      trackMix: z.record(z.string(), z.number().int().min(0)),
       capacityParticipants: z.number().int().positive(),
       unlockThresholdPercent: z.number().int().min(1).max(100),
     }),
@@ -87,7 +101,6 @@ export const eventSchema = z.object({
         name: z.string().min(1),
         blurb: z.string().min(1),
         points: z.string().min(1),
-        challengesRound1: z.number().int().min(0),
       }),)
     .min(1),
 

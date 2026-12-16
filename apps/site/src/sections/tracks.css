@@ -1,6 +1,11 @@
+/* Six tracks, six boxes of the same size. Each fills with its own colour. */
 .tracks__grid {
   display: grid;
+  grid-auto-rows: 1fr;
   gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .tracks__cell {
@@ -11,50 +16,22 @@
   display: grid;
   align-content: space-between;
   gap: 2.5rem;
-  min-height: 15rem;
-}
-
-.tracks__top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.tracks__count {
-  display: grid;
-  justify-items: end;
-  text-align: right;
-}
-
-.tracks__count-number {
-  font-family: var(--font-display);
-  font-stretch: 118%;
-  font-weight: 800;
-  font-size: clamp(3rem, 7vw, 5.5rem);
-  line-height: 0.9;
-}
-
-.tracks__count-label {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  min-height: 17rem;
+  color: var(--color-track-text);
 }
 
 .tracks__name {
   font-family: var(--font-display);
-  font-stretch: 118%;
+  font-stretch: 78%;
   font-weight: 800;
-  font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+  font-size: clamp(2.2rem, 3.6vw, 3rem);
   line-height: 1;
-  text-transform: uppercase;
 }
 
 .tracks__blurb {
-  max-width: 38ch;
+  max-width: 34ch;
   margin-block: 0.7rem 1.2rem;
-  color: var(--color-text-secondary);
+  color: color-mix(in srgb, var(--color-track-text) 90%, transparent);
 }
 
 .tracks__points {
@@ -63,35 +40,49 @@
   font-weight: 600;
 }
 
-/* Lead tile: the accent fills it. */
-.tracks__cell--0 .tracks__card {
+.tracks__card[data-track="linux"] {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-accent-text);
 }
 
-.tracks__cell--0 .tracks__blurb {
+.tracks__card[data-track="linux"] .tracks__blurb {
   color: var(--color-accent-text);
 }
 
-/* Third tile: a quiet dot grid for texture. */
-.tracks__cell--2 .tracks__card {
-  background:
-    radial-gradient(circle, var(--color-border) 1px, transparent 1.5px) 0 0 / 22px 22px,
-    var(--color-raised);
+.tracks__card[data-track="docker"] {
+  background: var(--color-track-docker);
+  border-color: var(--color-track-docker);
 }
 
-@media (min-width: 52rem) {
+.tracks__card[data-track="kubernetes"] {
+  background: var(--color-track-kubernetes);
+  border-color: var(--color-track-kubernetes);
+}
+
+.tracks__card[data-track="cicd"] {
+  background: var(--color-track-cicd);
+  border-color: var(--color-track-cicd);
+}
+
+.tracks__card[data-track="networking"] {
+  background: var(--color-track-networking);
+  border-color: var(--color-track-networking);
+}
+
+.tracks__card[data-track="incident"] {
+  background: var(--color-track-incident);
+  border-color: var(--color-track-incident);
+}
+
+@media (min-width: 40rem) {
   .tracks__grid {
-    grid-template-columns: 1.25fr 1fr;
-    grid-template-rows: 1fr 1fr;
+    grid-template-columns: 1fr 1fr;
   }
+}
 
-  .tracks__cell--0 {
-    grid-row: span 2;
-  }
-
-  .tracks__cell--0 .tracks__card {
-    min-height: 30rem;
+@media (min-width: 62rem) {
+  .tracks__grid {
+    grid-template-columns: repeat(3, 1fr);
   }
 }

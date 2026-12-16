@@ -16,10 +16,9 @@
 .empty-state__title {
   margin-top: 1rem;
   font-family: var(--font-display);
-  font-stretch: 115%;
+  font-stretch: 78%;
   font-weight: 800;
   font-size: clamp(1.6rem, 3.6vw, 2.4rem);
-  text-transform: uppercase;
 }
 
 .empty-state__body {
