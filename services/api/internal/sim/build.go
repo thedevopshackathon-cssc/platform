@@ -132,11 +132,15 @@ func NewMachine(challenge *Challenge, values Values, seed int64) (*Machine, erro
 		if fill.SizeMB > 0 {
 			machine.FS.nodes[path+"/filler.bin"] = &Node{ExtraKB: fill.SizeMB * 1024, Owner: "root", Group: "root", Mode: 0o644, MTime: machine.Now}
 		}
-		for number := 1; number <= fill.Files; number++ {
+		// Create the empty files directly, stopping where the mount runs out of inodes.
+		room := fill.Files
+		if mount := machine.FS.mountFor(path + "/x"); mount != nil && mount.InodeCap > 0 {
+			_, used := machine.FS.usage(mount)
+			room = min(room, mount.InodeCap-used)
+		}
+		for number := 1; number <= room; number++ {
 			name := strings.ReplaceAll(fill.NamePattern, "{{i}}", strconv.Itoa(number))
-			if machine.FS.Put(path+"/"+name, &Node{Owner: "root", Group: "root", Mode: 0o644, MTime: machine.Now}) != nil {
-				break
-			}
+			machine.FS.nodes[path+"/"+name] = &Node{Owner: "root", Group: "root", Mode: 0o644, MTime: machine.Now}
 		}
 	}
 

@@ -6,9 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -85,7 +89,7 @@ func (p *player) extract(out string, pattern string) string {
 	if pattern == "" {
 		return strings.TrimSpace(out)
 	}
-	match := regexp.MustCompile(pattern).FindStringSubmatch(out)
+	match := regexp.MustCompile(p.text(pattern)).FindStringSubmatch(out)
 	if match == nil {
 		p.t.Fatalf("pattern %q found nothing in:\n%s\ntranscript:\n%s", pattern, out, p.transcript.String())
 	}
@@ -170,6 +174,13 @@ func TestEveryChallengeSolutionAndShortcuts(t *testing.T) {
 		if len(solution.Seeds) == 0 {
 			solution.Seeds = []int64{1, 2, 3, 5, 8, 13, 21}
 		}
+		// SIM_SEEDS=60 plays every challenge with seeds 1 to 60, to catch values that only break for some teams.
+		if count, _ := strconv.Atoi(os.Getenv("SIM_SEEDS")); count > 0 {
+			solution.Seeds = nil
+			for seed := 1; seed <= count; seed++ {
+				solution.Seeds = append(solution.Seeds, int64(seed))
+			}
+		}
 
 		t.Run(solution.ID, func(t *testing.T) {
 			sim := newSim(t)
@@ -227,4 +238,67 @@ func TestEveryChallengeSolutionAndShortcuts(t *testing.T) {
 			}
 		})
 	}
+}
+
+// 150 teams play the 12 challenges at once (about 12 teams on each), the Round 1 design target.
+// Run with -race to prove the locking is right.
+func TestOneHundredFiftyTeamsPlayMixedChallenges(t *testing.T) {
+	if _, err := os.Stat(solutionsDir); err != nil {
+		t.Skip("challenges-private/solutions is not checked out")
+	}
+	files, _ := filepath.Glob(filepath.Join(solutionsDir, "*.yaml"))
+	sort.Strings(files)
+	solutions := []SolutionFile{}
+	for _, file := range files {
+		data, _ := os.ReadFile(file)
+		var solution SolutionFile
+		if err := yaml.Unmarshal(data, &solution); err != nil {
+			t.Fatal(err)
+		}
+		solutions = append(solutions, solution)
+	}
+
+	sim := newSim(t)
+	const teams = 150
+	players := make([]*player, teams)
+	started := time.Now()
+	for team := 0; team < teams; team++ {
+		players[team] = newPlayer(t, sim, fmt.Sprintf("team-%d", team), solutions[team%len(solutions)].ID, int64(1000+team))
+	}
+	startTime := time.Since(started)
+
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	solved := time.Now()
+	var group sync.WaitGroup
+	for team := 0; team < teams; team++ {
+		group.Add(1)
+		go func(index int) {
+			defer group.Done()
+			players[index].perform(solutions[index%len(solutions)].Solution)
+		}(team)
+	}
+	group.Wait()
+
+	finished := 0
+	for _, player := range players {
+		steps, points, _ := sim.Steps(player.session.ID)
+		complete := true
+		for _, step := range steps {
+			complete = complete && step.Passed
+		}
+		if complete && points == 25 {
+			finished++
+		}
+	}
+	if finished != teams {
+		t.Fatalf("only %d of %d teams finished with 25 points", finished, teams)
+	}
+
+	var after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&after)
+	t.Logf("started %d sessions in %v (%.1f ms each)", teams, startTime, float64(startTime.Microseconds())/1000/teams)
+	t.Logf("150 teams solved their challenges concurrently in %v", time.Since(solved))
+	t.Logf("heap after: %d MB for %d live sessions (%d KB each)", after.HeapAlloc/1024/1024, teams, after.HeapAlloc/1024/teams)
 }

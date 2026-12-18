@@ -31,6 +31,7 @@ func init() {
 		program := name
 		builtins[program] = func(c *cmd) result { return accounts(c, program) }
 	}
+	registerExtra()
 }
 
 // abs makes a path absolute against the shell's folder.
@@ -160,7 +161,7 @@ func cmdLs(c *cmd) result {
 				continue
 			}
 			if flags['l'] != "" {
-				out.WriteString(fmt.Sprintf("%s 1 %-8s %-8s %8d %s %s\n", modeString(child), child.Owner, child.Group, child.SizeKB()*1024+len(child.Content)%1024*0, child.MTime.Format("Jan _2 15:04"), name))
+				out.WriteString(fmt.Sprintf("%s 1 %-8s %-8s %8d %s %s\n", modeString(child), child.Owner, child.Group, entrySize(child), child.MTime.Format("Jan _2 15:04"), name))
 			} else {
 				out.WriteString(name + "\n")
 			}
@@ -931,4 +932,13 @@ func cmdDos2unix(c *cmd) result {
 	}
 
 	return result{out: out.String()}
+}
+
+// entrySize is the byte size ls shows: real content length plus any filler, or 4096 for a folder.
+func entrySize(node *Node) int {
+	if node.Dir {
+		return 4096
+	}
+
+	return len(node.Content) + node.ExtraKB*1024
 }

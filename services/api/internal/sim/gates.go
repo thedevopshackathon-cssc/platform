@@ -135,7 +135,15 @@ func (live *liveSession) leaf(name string, argument any) (bool, error) {
 		return strings.Contains(output, live.text(arguments["contains"])), nil
 
 	case "can_create_file":
-		return machine.canCreateIn(live.text(arguments["as_user"]), live.text(arguments["path"])), nil
+		directory := live.text(arguments["path"])
+		if !machine.canCreateIn(live.text(arguments["as_user"]), directory) {
+			return false, nil
+		}
+		// A full filesystem, or one out of inodes, refuses new files too.
+		usedKB, capKB, usedInodes, capInodes, _ := machine.DiskUsage(directory)
+		return usedKB < capKB && usedInodes < capInodes, nil
+	case "user_sudo_none":
+		return len(machine.rulesFor(live.text(argument))) == 0, nil
 	case "disk_free":
 		usedKB, capKB, _, _, _ := machine.DiskUsage(live.text(arguments["path"]))
 		return capKB-usedKB >= asInt(arguments["min_mb"], live.values)*1024, nil
