@@ -41,7 +41,8 @@
   position: relative;
   display: block;
   min-width: clamp(5.6rem, 15vw, 9.5rem);
-  padding: 0.12em 0.2em 0.1em;
+  /* The right padding is smaller by the letter spacing, which also trails the last digit, so the pair stays centred. */
+  padding: 0.12em 0.14em 0.1em 0.2em;
   border: 1px solid var(--color-border);
   border-radius: 0.9rem;
   background: linear-gradient(
@@ -56,7 +57,8 @@
   font-weight: 800;
   font-size: clamp(3rem, 7.4vw, 5.6rem);
   line-height: 1.05;
-  letter-spacing: -0.04em;
+  /* A small gap so two-digit numbers like 44 do not touch. */
+  letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
   overflow: hidden;
