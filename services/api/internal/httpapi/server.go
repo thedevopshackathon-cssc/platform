@@ -30,6 +30,7 @@ type Server struct {
 	Config *config.Config
 	Logger *slog.Logger
 
+	routes         []string
 	loginByAddress *auth.Limiter
 	loginByEmail   *auth.Limiter
 	registerLimit  *auth.Limiter
@@ -50,35 +51,39 @@ func New(service *play.Service, config *config.Config, logger *slog.Logger) *Ser
 // Handler returns the whole API as one http.Handler.
 func (server *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	handle := func(pattern string, handler http.HandlerFunc) {
+		server.routes = append(server.routes, pattern)
+		mux.HandleFunc(pattern, handler)
+	}
 
-	mux.HandleFunc("GET "+apiPrefix+"/healthz", server.healthz)
-	mux.HandleFunc("GET "+apiPrefix+"/event", server.publicEvent)
-	mux.HandleFunc("GET "+apiPrefix+"/leaderboard", server.leaderboard)
-	mux.HandleFunc("GET "+apiPrefix+"/leaderboard/stream", server.leaderboardStream)
+	handle("GET "+apiPrefix+"/healthz", server.healthz)
+	handle("GET "+apiPrefix+"/event", server.publicEvent)
+	handle("GET "+apiPrefix+"/leaderboard", server.leaderboard)
+	handle("GET "+apiPrefix+"/leaderboard/stream", server.leaderboardStream)
 
-	mux.HandleFunc("POST "+apiPrefix+"/auth/register", server.register)
-	mux.HandleFunc("POST "+apiPrefix+"/auth/login", server.login)
-	mux.HandleFunc("POST "+apiPrefix+"/auth/logout", server.logout)
-	mux.HandleFunc("POST "+apiPrefix+"/auth/change-password", server.team(server.changePassword))
+	handle("POST "+apiPrefix+"/auth/register", server.register)
+	handle("POST "+apiPrefix+"/auth/login", server.login)
+	handle("POST "+apiPrefix+"/auth/logout", server.logout)
+	handle("POST "+apiPrefix+"/auth/change-password", server.team(server.changePassword))
 
-	mux.HandleFunc("GET "+apiPrefix+"/me", server.team(server.me))
-	mux.HandleFunc("GET "+apiPrefix+"/events", server.team(server.teamEvents))
-	mux.HandleFunc("GET "+apiPrefix+"/challenges", server.team(server.listChallenges))
-	mux.HandleFunc("GET "+apiPrefix+"/challenges/{id}", server.team(server.getChallenge))
-	mux.HandleFunc("POST "+apiPrefix+"/challenges/{id}/open", server.team(server.openChallenge))
-	mux.HandleFunc("POST "+apiPrefix+"/challenges/{id}/steps/{step}/verify", server.team(server.verifyStep))
-	mux.HandleFunc("POST "+apiPrefix+"/challenges/{id}/steps/{step}/hint", server.team(server.notYet))
-	mux.HandleFunc("POST "+apiPrefix+"/challenges/{id}/steps/{step}/skip", server.team(server.notYet))
-	mux.HandleFunc("GET "+apiPrefix+"/sessions/{id}/stream", server.terminalStream)
+	handle("GET "+apiPrefix+"/me", server.team(server.me))
+	handle("GET "+apiPrefix+"/events", server.team(server.teamEvents))
+	handle("GET "+apiPrefix+"/challenges", server.team(server.listChallenges))
+	handle("GET "+apiPrefix+"/challenges/{id}", server.team(server.getChallenge))
+	handle("POST "+apiPrefix+"/challenges/{id}/open", server.team(server.openChallenge))
+	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/verify", server.team(server.verifyStep))
+	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/hint", server.team(server.notYet))
+	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/skip", server.team(server.notYet))
+	handle("GET "+apiPrefix+"/sessions/{id}/stream", server.terminalStream)
 
-	mux.HandleFunc("POST "+apiPrefix+"/admin/auth/login", server.adminLogin)
-	mux.HandleFunc("GET "+apiPrefix+"/admin/me", server.admin(server.adminMe))
-	mux.HandleFunc("GET "+apiPrefix+"/admin/teams", server.admin(server.adminTeams))
-	mux.HandleFunc("POST "+apiPrefix+"/admin/teams/{id}/{action}", server.admin(server.adminTeamAction))
-	mux.HandleFunc("GET "+apiPrefix+"/admin/challenges", server.admin(server.adminChallenges))
-	mux.HandleFunc("GET "+apiPrefix+"/admin/releases", server.admin(server.adminReleases))
-	mux.HandleFunc("POST "+apiPrefix+"/admin/releases", server.admin(server.adminCreateRelease))
-	mux.HandleFunc("POST "+apiPrefix+"/admin/rounds/{round}/{action}", server.admin(server.adminRoundAction))
+	handle("POST "+apiPrefix+"/admin/auth/login", server.adminLogin)
+	handle("GET "+apiPrefix+"/admin/me", server.admin(server.adminMe))
+	handle("GET "+apiPrefix+"/admin/teams", server.admin(server.adminTeams))
+	handle("POST "+apiPrefix+"/admin/teams/{id}/{action}", server.admin(server.adminTeamAction))
+	handle("GET "+apiPrefix+"/admin/challenges", server.admin(server.adminChallenges))
+	handle("GET "+apiPrefix+"/admin/releases", server.admin(server.adminReleases))
+	handle("POST "+apiPrefix+"/admin/releases", server.admin(server.adminCreateRelease))
+	handle("POST "+apiPrefix+"/admin/rounds/{round}/{action}", server.admin(server.adminRoundAction))
 
 	return server.recoverer(server.securityHeaders(mux))
 }
@@ -300,4 +305,11 @@ func (server *Server) healthz(w http.ResponseWriter, r *http.Request) {
 
 func (server *Server) notYet(w http.ResponseWriter, r *http.Request, _ *teamContext) {
 	writeProblem(w, http.StatusNotImplemented, "not_implemented", "This arrives in a later phase.", nil)
+}
+
+// Routes lists every route the server registers, as "METHOD /path", so a test can compare them with api/openapi.yaml.
+func (server *Server) Routes() []string {
+	server.Handler()
+
+	return append([]string(nil), server.routes...)
 }

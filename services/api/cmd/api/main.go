@@ -21,6 +21,10 @@ import (
 )
 
 func main() {
+	// "api healthcheck" asks the running server if it is healthy, for container health checks (the image has no curl).
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck())
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if err := run(logger); err != nil {
 		logger.Error("api stopped", "error", err)
@@ -73,4 +77,23 @@ func run(logger *slog.Logger) error {
 	}
 
 	return nil
+}
+
+// healthcheck returns 0 when the local server answers /healthz.
+func healthcheck() int {
+	address := os.Getenv("HK_LISTEN_ADDR")
+	if address == "" {
+		address = ":8080"
+	}
+	client := http.Client{Timeout: 3 * time.Second}
+	response, err := client.Get("http://127.0.0.1" + address + "/api/v1/healthz")
+	if err != nil {
+		return 1
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return 1
+	}
+
+	return 0
 }
