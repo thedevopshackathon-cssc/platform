@@ -1015,6 +1015,11 @@ challenge release and round start in the admin app, login, terminal commands, na
 with a page reload in the middle of nano, answer and do steps, live leaderboard, then the same through the container stack
 behind Caddy.
 
+### Phase 3, follow-up (2026-12-19)
+
+- Simulator: real `clear` and `history`, aliases (`ll`, `la`, `l`, and `alias`), `su`, `sudo -i` and `sudo su` with `exit`, shell variables, `$?`, `!!`, one-line `for` and `if`, `~` expansion, and a prompt that follows the user. About 50 more commands (sort, uniq, cut, awk, xargs, diff, stat, tree, test, free, uptime, lsblk, mount, apt and others), and full rewrites of ls, grep, find, sed, head, tail and wc. Heredocs and multi-line loops are still not supported. 240,000 random inputs, 200 seeds per challenge and the race detector all pass.
+- Apps: portal, leaderboard and admin restyled on the ClickHouse DESIGN.md rules (flat surfaces, hairline borders, tight headings, one accent), with stat tiles, a split sign-in page, a step timeline and a terminal window. All colours, fonts and radii still come from the theme pack.
+
 ### Phase 2, part 1: contracts (18 December 2026)
 
 Written and checked (lint, typecheck, 24 tests, Go vet all pass; `pnpm run ci` passes):
