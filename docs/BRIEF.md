@@ -1021,8 +1021,7 @@ playing the 12 challenges at once: 1.4 ms and about 17 KB per session to start, 
 Go race detector (run in Docker). The simulator found real problems in the challenge files, now fixed: a gate that passed on the
 starting machine, a gate that checked the wrong process name, a wrong answer option, a step order that could not be satisfied, a
 "shortcut" that was not one, and answers that depend on the moment they are asked (new `freeze` flag on answer steps). Decision: GO for
-the simulator for Round 1. Known limits are in `services/api/internal/sim/README.md` (mainly: no full screen editor, so learners use
-sed, tee and redirects; no here-documents). Not yet done for the simulator: wiring it into the HTTP API (Phase 3), the Docker, Kubernetes,
+the simulator for Round 1. A nano editor was added afterwards at the owner's request (19 December 2026): full screen, raw keystrokes in, ANSI screen out, Ctrl+O, Ctrl+X with the save question, cut and paste, search, go to line, permission checks on save; tested with unit tests and in a real pseudo-terminal. Known limits are in `services/api/internal/sim/README.md` (mainly: no here-documents). Not yet done for the simulator: wiring it into the HTTP API (Phase 3), the Docker, Kubernetes,
 CI/CD, networking-tool and incident challenges (Phase 5 and 6), and a replay test that also reproduces clock advances made by Verify.
 
 Earlier, first result of spike (a) (18 December 2026). `services/api/internal/sim` is a working round 1 simulator for
