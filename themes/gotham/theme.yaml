@@ -92,6 +92,9 @@ vocab:
   archive_service: case-archive
   report_service: crime-report
   market_site: Gotham Market
+  commissioner: the Commissioner
+  vigilante: the Vigilante
+  villain: Mr. Cipher
 
 assets:
   logo: logo.webp

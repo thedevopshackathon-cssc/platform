@@ -79,6 +79,9 @@ vocab:
   archive_service: records-archive
   report_service: city-report
   market_site: Metro Market
+  commissioner: the Chief
+  vigilante: the Guardian
+  villain: the Intruder
 
 assets:
   logo: logo.svg
