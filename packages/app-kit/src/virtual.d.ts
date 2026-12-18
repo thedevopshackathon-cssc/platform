@@ -4,6 +4,8 @@ declare module 'virtual:app-theme'
     eventName: string;
     label: string;
     brandLine: string;
+    tagline: string;
+    mesh: string;
     logo: string;
     logoAspect: number;
     urls: { site: string; portal: string; leaderboard: string };

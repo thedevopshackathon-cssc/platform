@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ApiError, unwrap } from '@hackathon/api-client';
-import { AppButton, Badge, Notice, Panel, Spinner, formatTime, useLoad } from '@hackathon/app-kit';
+import { AppButton, Badge, Notice, PageHead, Panel, Spinner, formatTime, useLoad } from '@hackathon/app-kit';
 import { api } from './api.ts';
 
 type Action = 'start' | 'pause' | 'resume' | 'end' | 'freeze' | 'unfreeze';
@@ -53,7 +53,7 @@ export function RoundsTab()
 
   return (
     <>
-      <h1 className="ak-title">Round 1</h1>
+      <PageHead eyebrow="Organiser" title="Round 1" lead="Start, pause and end the round. Nothing here runs on a timer." />
       {message ? <Notice kind="error">{message}</Notice> : null}
       {event.loading && !event.data ? <Spinner /> : null}
       {round ? (

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, unwrap } from '@hackathon/api-client';
-import { AppButton, Field, Notice, Panel } from '@hackathon/app-kit';
+import { AppButton, AuthLayout, Field, Notice, Panel } from '@hackathon/app-kit';
 import { api } from '../api.ts';
 
 type MemberForm = {
@@ -75,20 +75,29 @@ export function Register()
   if (done)
   {
     return (
-      <div className="portal-narrow">
-        <h1 className="ak-title">Team registered</h1>
+      <AuthLayout
+        eyebrow="Team registration"
+        title="Team registered"
+        steps={['Your registration is saved.', 'The organisers approve your team.', 'Then log in and wait for the round to start.']}
+      >
         <Notice kind="success">
           <strong>{teamName}</strong> is registered. The organisers will approve it. Once approved, log in with {email}.
         </Notice>
-        <Link to="/login">Go to log in</Link>
-      </div>
+        <Link className="portal-link" to="/login">
+          Go to log in
+        </Link>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="portal-narrow">
-      <h1 className="ak-title">Register your team</h1>
-      <p className="ak-lead">The team leader fills this in once. Up to {maxMembers} people. The leader is the first person listed.</p>
+    <AuthLayout
+      tall
+      eyebrow="Team registration"
+      title="Register your team"
+      steps={['The team leader fills this in once.', 'The organisers approve your team.', 'On the day, log in and start fixing servers.']}
+    >
+      <p className="ak-lead portal-register-lead">The team leader fills this in once. Up to {maxMembers} people. The leader is the first person listed.</p>
       <form onSubmit={(event) => void submit(event)} noValidate>
         {failure ? <Notice kind="error">{failure}</Notice> : null}
         <Panel title="Team and login">
@@ -160,8 +169,8 @@ export function Register()
         </div>
       </form>
       <p className="portal-aside">
-        Already registered? <Link to="/login">Log in</Link>.
+        Already registered? <Link to="/login">Log in</Link>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

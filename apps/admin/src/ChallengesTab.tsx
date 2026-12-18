@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ApiError, unwrap } from '@hackathon/api-client';
-import { AppButton, Badge, ConfirmDialog, Field, Notice, Panel, Spinner, formatTime, useLoad } from '@hackathon/app-kit';
+import { AppButton, Badge, ConfirmDialog, Field, Notice, PageHead, Panel, Spinner, formatTime, useLoad } from '@hackathon/app-kit';
 import { api } from './api.ts';
 
 // Release challenges. Releasing is one way: a released challenge stays open for every team.
@@ -79,13 +79,13 @@ export function ChallengesTab()
 
   return (
     <>
-      <h1 className="ak-title">Challenges</h1>
-      <p className="ak-lead">Pick challenges and release them. Nothing opens by itself, and a released challenge cannot be taken back.</p>
+      <PageHead eyebrow="Organiser" title="Challenges" lead="Pick challenges and release them. Nothing opens by itself, and a released challenge cannot be taken back." />
       {message ? <Notice kind={message.kind}>{message.text}</Notice> : null}
       {challenges.loading && !challenges.data ? <Spinner /> : null}
       {challenges.error ? <Notice kind="error">{challenges.error.message}</Notice> : null}
 
       <Panel
+        className="ak-panel--flush"
         title={`${list.filter((item) => item.released).length} of ${list.length} released`}
         actions={(
           <div className="admin-release-controls">

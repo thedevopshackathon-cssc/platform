@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
 import theme from 'virtual:app-theme';
 
 type ShellProps = {
@@ -23,8 +23,8 @@ export function Shell({
     <div className="ak-page">
       <header className="ak-header">
         <div className="ak-header__inner">
-          <a className="ak-brand" href="/">
-            <img src={`/theme/${theme.logo}`} alt="" width={Math.round(28 * theme.logoAspect)} height={28} />
+          <a className="ak-brand" href="/" aria-label={`${theme.eventName} ${app}`}>
+            <img src={`/theme/${theme.logo}`} alt="" width={Math.round(26 * theme.logoAspect)} height={26} />
             <span className="ak-brand__app">{app}</span>
           </a>
           <nav className="ak-nav" aria-label="Main">
@@ -343,4 +343,90 @@ export function openEventStream(
     window.clearTimeout(timer);
     source?.close();
   };
+}
+
+type PageHeadProps = {
+  eyebrow?: string;
+  title: string;
+  lead?: ReactNode;
+  actions?: ReactNode;
+};
+
+// The top of a page: a small label, the title, a line of explanation and any actions on the right.
+export function PageHead({
+  eyebrow,
+  title,
+  lead,
+  actions,
+}: PageHeadProps)
+{
+  return (
+    <div className="ak-pagehead">
+      <div className="ak-pagehead__text">
+        {eyebrow ? <p className="ak-eyebrow">{eyebrow}</p> : null}
+        <h1 className="ak-title">{title}</h1>
+        {lead ? <p className="ak-lead">{lead}</p> : null}
+      </div>
+      {actions ? <div className="ak-pagehead__actions">{actions}</div> : null}
+    </div>
+  );
+}
+
+// One big number with a small label, the way the brand shows a result.
+export function Stat({
+  label,
+  value,
+  note,
+  tone = 'accent',
+}: {
+  label: string;
+  value: ReactNode;
+  note?: string;
+  tone?: 'accent' | 'plain';
+})
+{
+  return (
+    <div className="ak-stat">
+      <p className="ak-stat__label">{label}</p>
+      <p className={`ak-stat__value ak-stat__value--${tone}`}>{value}</p>
+      {note ? <p className="ak-stat__note">{note}</p> : null}
+    </div>
+  );
+}
+
+type AuthLayoutProps = {
+  // A long form (such as registration) scrolls on the right while the event stays in view on the left.
+  tall?: boolean;
+  eyebrow: string;
+  title: string;
+  steps: string[];
+  children: ReactNode;
+};
+
+// Sign-in and registration: the event on the left, the form on the right.
+export function AuthLayout({
+  tall = false,
+  eyebrow,
+  title,
+  steps,
+  children,
+}: AuthLayoutProps)
+{
+  return (
+    <div className={tall ? 'ak-auth ak-auth--tall' : 'ak-auth'}>
+      <aside className="ak-auth__aside" style={{ '--auth-mesh': `url(/theme/${theme.mesh})` } as CSSProperties}>
+        <p className="ak-eyebrow">{eyebrow}</p>
+        <p className="ak-auth__headline">{theme.tagline}</p>
+        <ol className="ak-auth__steps">
+          {steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </aside>
+      <section className={tall ? 'ak-auth__main ak-auth__main--tall' : 'ak-auth__main'}>
+        <h1 className="ak-title">{title}</h1>
+        {children}
+      </section>
+    </div>
+  );
 }

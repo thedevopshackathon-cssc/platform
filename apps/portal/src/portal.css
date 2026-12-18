@@ -1,10 +1,7 @@
-.portal-narrow {
-  max-width: 40rem;
-  margin: 0 auto;
-}
+/* Portal pages. Only theme variables are used. */
 
 .portal-aside {
-  margin-top: 1.25rem;
+  margin-top: 1.4rem;
   color: var(--color-text-secondary);
 }
 
@@ -12,153 +9,323 @@
 .portal-link,
 .portal-back {
   color: var(--color-accent);
-}
-
-.portal-link {
   text-decoration: none;
   font-weight: 600;
 }
 
+.portal-aside a:hover,
+.portal-link:hover,
+.portal-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.portal-wide-button {
+  width: 100%;
+}
+
+.portal-register-lead {
+  margin-bottom: 1.6rem;
+}
+
 .portal-team {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: var(--color-text-secondary);
+}
+
+.portal-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.28rem 0.7rem;
+  border: 1px solid var(--ak-line);
+  border-radius: var(--ak-control);
+  background: var(--color-surface);
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.portal-chip strong {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 750;
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-chip__rank {
+  padding-left: 0.5rem;
+  margin-left: 0.1rem;
+  border-left: 1px solid var(--ak-line);
+  color: var(--color-text);
+  font-weight: 600;
 }
 
 .portal-actions {
   display: flex;
   gap: 0.75rem;
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 }
+
+/* ---- challenge list ---- */
 
 .portal-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
   gap: 1rem;
 }
 
 .portal-card {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-height: 11rem;
+  padding: 1.35rem 1.5rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border: 1px solid var(--ak-line);
+  border-radius: var(--ak-card);
   color: var(--color-text);
   text-decoration: none;
-  transition: border-color 0.15s, transform 0.15s;
+  transition: border-color 0.15s, background 0.15s;
 }
 
 .portal-card:hover,
 .portal-card:focus-visible {
   border-color: var(--color-accent);
-  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--color-surface) 70%, var(--color-raised));
 }
 
-.portal-card__top,
-.portal-card__foot {
+.portal-card__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.85rem;
+}
+
+.portal-card__track {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--color-text-secondary);
 }
 
 .portal-card__title {
+  flex: 1;
   font-family: var(--font-display);
-  font-size: 1.15rem;
-  line-height: 1.25;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
-.portal-card__bar {
-  height: 0.4rem;
-  border-radius: var(--radius-pill);
+.portal-card__foot {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.portal-segments {
+  display: flex;
+  gap: 3px;
+}
+
+.portal-segments span {
+  flex: 1;
+  height: 0.3rem;
+  border-radius: 2px;
   background: var(--color-raised);
-  overflow: hidden;
 }
 
-.portal-card__bar span {
-  display: block;
-  height: 100%;
+.portal-segments span.is-done {
   background: var(--color-accent);
 }
 
+.portal-card__score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.portal-card__score strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 750;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-card__state {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.portal-card--done .portal-card__state {
+  color: var(--color-success);
+}
+
+/* ---- one challenge ---- */
+
 .portal-challenge {
   display: grid;
-  grid-template-columns: minmax(20rem, 28rem) minmax(0, 1fr);
-  gap: 1.5rem;
+  grid-template-columns: minmax(21rem, 26rem) minmax(0, 1fr);
+  gap: 2.25rem;
   align-items: start;
 }
 
 .portal-challenge__terminal {
   position: sticky;
-  top: 5rem;
+  top: 4.75rem;
 }
 
 .portal-back {
   display: inline-block;
-  margin-bottom: 0.75rem;
-  font-size: 0.9rem;
+  margin-bottom: 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.portal-back::before {
+  content: '← ';
+}
+
+.portal-challenge__title {
+  font-size: 1.9rem;
 }
 
 .portal-meta {
   display: flex;
-  gap: 0.75rem;
+  gap: 0.9rem;
   align-items: center;
-  margin-bottom: 0.75rem;
+  margin-bottom: 1.1rem;
   color: var(--color-text-secondary);
+}
+
+.portal-meta__score strong {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--color-accent);
 }
 
 .portal-steps {
   list-style: none;
-  margin: 1rem 0 0;
+  margin: 1.5rem 0 0;
   padding: 0;
   display: grid;
-  gap: 0.75rem;
+  gap: 0;
 }
 
 .portal-step {
-  padding: 0.9rem 1rem;
-  background: var(--color-surface);
+  position: relative;
+  padding: 0 0 1.5rem 2.6rem;
+}
+
+.portal-step::before {
+  content: '';
+  position: absolute;
+  left: 0.8rem;
+  top: 1.9rem;
+  bottom: 0;
+  width: 1px;
+  background: var(--ak-line);
+}
+
+.portal-step:last-child {
+  padding-bottom: 0;
+}
+
+.portal-step:last-child::before {
+  display: none;
+}
+
+.portal-step__head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 1.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.portal-step__node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+  border-radius: 50%;
+  background: var(--color-bg);
+  font-size: 0.72rem;
+  letter-spacing: 0;
 }
 
-.portal-step--active {
+.portal-step__points {
+  margin-left: auto;
+}
+
+.portal-step--active .portal-step__node {
   border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
-.portal-step--done {
-  opacity: 0.75;
+.portal-step--active .portal-step__count {
+  color: var(--color-accent);
+}
+
+.portal-step--done .portal-step__node {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.portal-step--done .portal-step__points {
+  color: var(--color-success);
+}
+
+.portal-step--done .portal-step__prompt {
+  color: var(--color-text-secondary);
 }
 
 .portal-step--locked {
   opacity: 0.5;
 }
 
-.portal-step__head {
-  display: flex;
-  justify-content: space-between;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
-}
-
 .portal-step__prompt {
-  margin: 0.5rem 0;
+  margin: 0.6rem 0 0;
+  line-height: 1.5;
 }
 
 .portal-step__locked {
-  margin: 0.5rem 0 0;
-  font-size: 0.9rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.88rem;
   color: var(--color-text-secondary);
+}
+
+.portal-step--active .portal-step__form {
+  margin-top: 0.9rem;
+  padding: 1rem 1.1rem 1.1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--ak-line);
+  border-radius: var(--ak-card);
 }
 
 .portal-step__form {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.8rem;
   justify-items: start;
 }
 
@@ -173,22 +340,41 @@
 
 .portal-option {
   display: flex;
-  gap: 0.6rem;
+  gap: 0.7rem;
   align-items: center;
-  padding: 0.5rem 0.75rem;
+  padding: 0.6rem 0.8rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+  border-radius: var(--ak-control);
+  background: var(--color-bg);
   cursor: pointer;
+  transition: border-color 0.12s;
+}
+
+.portal-option:hover {
+  border-color: var(--color-text-secondary);
 }
 
 .portal-option:has(input:checked) {
   border-color: var(--color-accent);
-  background: var(--color-raised);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg));
+}
+
+.portal-option input {
+  accent-color: var(--color-accent);
 }
 
 .portal-hint {
-  font-size: 0.85rem;
+  margin-top: 0.7rem;
+  font-size: 0.82rem;
   color: var(--color-text-secondary);
+}
+
+.portal-step__form .portal-hint {
+  margin-top: 0;
+}
+
+.portal-feedback {
+  font-size: 0.85rem;
 }
 
 .portal-feedback--pass {
@@ -199,27 +385,42 @@
   color: var(--color-error);
 }
 
+/* ---- terminal ---- */
+
 .portal-terminal {
   background: var(--color-terminal-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border: 1px solid var(--ak-line);
+  border-radius: var(--ak-card);
   overflow: hidden;
 }
 
 .portal-terminal__bar {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.9rem;
-  border-bottom: 1px solid var(--color-border);
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--ak-line);
+  background: var(--color-surface);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
   color: var(--color-text-secondary);
 }
 
+.portal-terminal__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text);
+}
+
 .portal-terminal__dot {
-  width: 0.55rem;
-  height: 0.55rem;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 50%;
   background: var(--color-warning);
 }
@@ -233,8 +434,23 @@
 }
 
 .portal-terminal__screen {
-  padding: 0.5rem;
+  padding: 0.6rem 0.7rem;
   overflow-x: auto;
+}
+
+/* A slim scrollbar that matches the page instead of the browser default. */
+.portal-terminal__screen .xterm-viewport {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.portal-terminal__screen .xterm-viewport::-webkit-scrollbar {
+  width: 8px;
+}
+
+.portal-terminal__screen .xterm-viewport::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
 }
 
 @media (max-width: 900px) {

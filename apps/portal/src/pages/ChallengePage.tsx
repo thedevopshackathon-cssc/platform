@@ -81,13 +81,13 @@ export function ChallengePage()
     <div className="portal-challenge">
       <div className="portal-challenge__steps">
         <Link to="/challenges" className="portal-back">
-          All challenges
+          Challenges
         </Link>
-        <h1 className="ak-title">{challenge.title}</h1>
+        <h1 className="ak-title portal-challenge__title">{challenge.title}</h1>
         <p className="portal-meta">
           <Badge tone={challenge.difficulty}>{challenge.difficulty}</Badge>
-          <span>
-            {challenge.pointsEarned ?? 0} / {challenge.points} points
+          <span className="portal-meta__score">
+            <strong>{challenge.pointsEarned ?? 0}</strong> / {challenge.points} pts
           </span>
         </p>
         {challenge.story ? <p className="ak-lead">{challenge.story}</p> : null}
@@ -176,10 +176,13 @@ function StepItem({
   return (
     <li className={`portal-step${passed ? ' portal-step--done' : ''}${active ? ' portal-step--active' : ''}${locked ? ' portal-step--locked' : ''}`} aria-current={active ? 'step' : undefined}>
       <div className="portal-step__head">
+        <span className="portal-step__node" aria-hidden="true">
+          {passed ? '✓' : step.n}
+        </span>
         <span className="portal-step__count">
           Question {step.n} of {total}
         </span>
-        <span className="portal-step__points">{passed ? `+${step.weight}` : `${step.weight} pts`}</span>
+        <span className="portal-step__points">{passed ? `+${step.weight}` : `${step.weight} ${step.weight === 1 ? 'pt' : 'pts'}`}</span>
       </div>
 
       {locked ? <p className="portal-step__locked">Locked until the steps before it are done.</p> : <p className="portal-step__prompt">{step.prompt}</p>}
@@ -219,7 +222,6 @@ function StepItem({
         </form>
       ) : null}
 
-      {passed ? <Badge tone="success">Done</Badge> : null}
     </li>
   );
 }

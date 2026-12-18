@@ -40,6 +40,7 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
       cursorBlink: true,
       fontFamily: cssVariable('--font-mono') || 'monospace',
       fontSize: 14,
+      lineHeight: 1.2,
       scrollback: 2000,
       theme: {
         background: cssVariable('--color-terminal-bg'),
@@ -190,7 +191,10 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
   return (
     <div className="portal-terminal">
       <div className="portal-terminal__bar">
-        <span className={`portal-terminal__dot portal-terminal__dot--${status}`} aria-hidden="true" />
+        <span className="portal-terminal__title">
+          <span className={`portal-terminal__dot portal-terminal__dot--${status}`} aria-hidden="true" />
+          Terminal
+        </span>
         <span role="status">
           {status === 'open' ? 'Connected' : status === 'connecting' ? 'Connecting' : status === 'reconnecting' ? 'Connection lost, reconnecting' : 'Disconnected. Reload the page.'}
         </span>

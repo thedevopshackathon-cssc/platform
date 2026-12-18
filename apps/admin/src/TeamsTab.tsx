@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ApiError, unwrap, type Schemas } from '@hackathon/api-client';
-import { AppButton, Badge, Notice, Panel, Spinner, useLoad } from '@hackathon/app-kit';
+import { AppButton, Badge, Notice, PageHead, Panel, Spinner, useLoad } from '@hackathon/app-kit';
 import { api } from './api.ts';
 
 type AdminTeam = Schemas['AdminTeam'];
@@ -57,17 +57,14 @@ export function TeamsTab()
 
   return (
     <>
-      <h1 className="ak-title">Teams</h1>
-      <p className="ak-lead">
-        {teams.data ? `${teams.data.length} registered, ${pending} waiting for approval.` : ''}
-      </p>
+      <PageHead eyebrow="Organiser" title="Teams" lead={teams.data ? `${teams.data.length} registered, ${pending} waiting for approval.` : ''} />
       {message ? <Notice kind="error">{message}</Notice> : null}
       {teams.loading && !teams.data ? <Spinner /> : null}
       {teams.error ? <Notice kind="error">{teams.error.message}</Notice> : null}
       {teams.data && teams.data.length === 0 ? <Panel>No teams have registered yet.</Panel> : null}
 
       {teams.data && teams.data.length > 0 ? (
-        <Panel>
+        <Panel className="ak-panel--flush">
           <table className="ak-table">
             <thead>
               <tr>
@@ -102,12 +99,14 @@ export function TeamsTab()
                     </details>
                   </td>
                   <td>{team.totalPoints ?? 0}</td>
-                  <td className="admin-actions">
-                    {(actionsFor[team.status] ?? []).map((item) => (
-                      <AppButton key={item.action} variant={item.variant} className="ak-btn--small" busy={busy === `${team.id}:${item.action}`} onClick={() => void act(team, item.action)}>
-                        {item.label}
-                      </AppButton>
-                    ))}
+                  <td>
+                    <div className="admin-actions">
+                      {(actionsFor[team.status] ?? []).map((item) => (
+                        <AppButton key={item.action} variant={item.variant} className="ak-btn--small" busy={busy === `${team.id}:${item.action}`} onClick={() => void act(team, item.action)}>
+                          {item.label}
+                        </AppButton>
+                      ))}
+                    </div>
                   </td>
                 </tr>
               ))}

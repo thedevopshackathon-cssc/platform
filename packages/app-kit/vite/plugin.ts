@@ -83,6 +83,8 @@ export function appKitPlugin(options: Options): Plugin
         eventName: event.event.name,
         label: theme.label,
         brandLine: theme.copy.brandLine,
+        tagline: theme.tagline,
+        mesh: theme.assets.mesh,
         logo: theme.assets.logo,
         logoAspect: theme.assets.logoAspect,
         urls: { site: event.urls.site, portal: event.urls.portal, leaderboard: event.urls.leaderboard },

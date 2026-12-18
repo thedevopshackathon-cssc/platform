@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@hackathon/api-client';
-import { AppButton, Field, Notice, Panel } from '@hackathon/app-kit';
+import { AppButton, AuthLayout, Field, Notice } from '@hackathon/app-kit';
 import { useSession } from '../session.tsx';
 
 export function Login()
@@ -35,26 +35,26 @@ export function Login()
   };
 
   return (
-    <div className="portal-narrow">
-      <h1 className="ak-title">Log in</h1>
-      <p className="ak-lead">Your whole team shares one login, set up by the team leader.</p>
-      <Panel>
-        <form onSubmit={(event) => void submit(event)} noValidate>
-          {problem ? <Notice kind={problem.code === 'team_pending' ? 'info' : 'error'}>{problem.message}</Notice> : null}
-          <Field label="Email" htmlFor="login-email">
-            <input id="login-email" className="ak-input" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
-          </Field>
-          <Field label="Password" htmlFor="login-password">
-            <input id="login-password" className="ak-input" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-          </Field>
-          <AppButton type="submit" busy={busy}>
-            Log in
-          </AppButton>
-        </form>
-      </Panel>
+    <AuthLayout
+      eyebrow="Team login"
+      title="Log in"
+      steps={['One login for the whole team, set up by the leader.', 'Each challenge gives you a broken server in your browser.', 'Fix it, press Verify, and climb the leaderboard.']}
+    >
+      <form onSubmit={(event) => void submit(event)} noValidate>
+        {problem ? <Notice kind={problem.code === 'team_pending' ? 'info' : 'error'}>{problem.message}</Notice> : null}
+        <Field label="Email" htmlFor="login-email">
+          <input id="login-email" className="ak-input" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        </Field>
+        <Field label="Password" htmlFor="login-password">
+          <input id="login-password" className="ak-input" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+        </Field>
+        <AppButton type="submit" busy={busy} className="portal-wide-button">
+          Log in
+        </AppButton>
+      </form>
       <p className="portal-aside">
-        No team yet? <Link to="/register">Register your team</Link>.
+        No team yet? <Link to="/register">Register your team</Link>
       </p>
-    </div>
+    </AuthLayout>
   );
 }
