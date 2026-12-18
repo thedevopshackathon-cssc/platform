@@ -27,6 +27,17 @@ func (sim *Sim) NewTerminal(sessionID string) *Terminal {
 	return &Terminal{sim: sim, sessionID: sessionID}
 }
 
+// Reattach returns what a freshly connected browser should show: the editor screen when nano is open, otherwise a new
+// line and the prompt. The browser keeps no state, so a reload must never leave it blank while the machine is in nano.
+func (terminal *Terminal) Reattach() []byte {
+	terminal.line, terminal.pos, terminal.escape = nil, 0, nil
+	if screen, inEditor := terminal.sim.EditorScreen(terminal.sessionID); inEditor {
+		return []byte(crlf(screen))
+	}
+
+	return []byte("\r\n" + terminal.sim.Prompt(terminal.sessionID))
+}
+
 // Handle processes keystrokes and returns what to draw. before is called with each piece of data right before it is
 // delivered to the simulator, so the caller can store it in the command log first.
 func (terminal *Terminal) Handle(ctx context.Context, data []byte, before func([]byte)) ([]byte, error) {

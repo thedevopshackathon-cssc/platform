@@ -80,18 +80,18 @@ func env(name string, fallback string) string {
 // Load reads the environment. Required settings missing give an error that names them.
 func Load() (*Config, error) {
 	config := &Config{
-		ListenAddr:    env("LISTEN_ADDR", ":8080"),
-		DatabaseURL:   os.Getenv("DATABASE_URL"),
-		ChallengeDir:  env("CHALLENGES_DIR", "../../../challenges-private/linux"),
-		ThemeFile:     env("THEME_FILE", "../../themes/gotham/theme.yaml"),
-		EventFile:     env("EVENT_FILE", "../../config/event.yaml"),
-		SessionSecret: os.Getenv("SESSION_SECRET"),
-		AdminEmail:    os.Getenv("ADMIN_EMAIL"),
-		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
+		ListenAddr:    env("HK_LISTEN_ADDR", ":8080"),
+		DatabaseURL:   os.Getenv("HK_DATABASE_URL"),
+		ChallengeDir:  env("HK_CHALLENGES_DIR", "../../../challenges-private/linux"),
+		ThemeFile:     env("HK_THEME_FILE", "../../themes/gotham/theme.yaml"),
+		EventFile:     env("HK_EVENT_FILE", "../../config/event.yaml"),
+		SessionSecret: os.Getenv("HK_SESSION_SECRET"),
+		AdminEmail:    os.Getenv("HK_ADMIN_EMAIL"),
+		AdminPassword: os.Getenv("HK_ADMIN_PASSWORD"),
 	}
-	config.CookieSecure, _ = strconv.ParseBool(env("COOKIE_SECURE", "false"))
-	config.TrustProxy, _ = strconv.ParseBool(env("TRUST_PROXY", "false"))
-	for _, origin := range strings.Split(os.Getenv("ALLOWED_ORIGINS"), ",") {
+	config.CookieSecure, _ = strconv.ParseBool(env("HK_COOKIE_SECURE", "false"))
+	config.TrustProxy, _ = strconv.ParseBool(env("HK_TRUST_PROXY", "false"))
+	for _, origin := range strings.Split(os.Getenv("HK_ALLOWED_ORIGINS"), ",") {
 		if origin = strings.TrimSpace(origin); origin != "" {
 			config.AllowedOrigins = append(config.AllowedOrigins, origin)
 		}
@@ -99,10 +99,10 @@ func Load() (*Config, error) {
 
 	var missing []string
 	if config.DatabaseURL == "" {
-		missing = append(missing, "DATABASE_URL")
+		missing = append(missing, "HK_DATABASE_URL")
 	}
 	if len(config.SessionSecret) < 32 {
-		missing = append(missing, "SESSION_SECRET (at least 32 characters)")
+		missing = append(missing, "HK_SESSION_SECRET (at least 32 characters)")
 	}
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("config: missing %s", strings.Join(missing, ", "))

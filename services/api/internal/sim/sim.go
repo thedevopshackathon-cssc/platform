@@ -499,3 +499,18 @@ func (sim *Sim) Prompt(sessionID string) string {
 
 	return live.prompt()
 }
+
+// EditorScreen returns the editor's current screen, and whether the session is inside the editor.
+func (sim *Sim) EditorScreen(sessionID string) (string, bool) {
+	live, err := sim.find(sessionID)
+	if err != nil {
+		return "", false
+	}
+	live.mu.Lock()
+	defer live.mu.Unlock()
+	if live.editor == nil {
+		return "", false
+	}
+
+	return live.editor.Redraw(), true
+}

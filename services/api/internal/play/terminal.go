@@ -24,7 +24,6 @@ type liveTerminal struct {
 // Attachment is what a WebSocket handler needs to talk to a team's machine.
 type Attachment struct {
 	Line   *sim.Terminal
-	Prompt string
 	live   *liveTerminal
 	player *Service
 }
@@ -113,7 +112,7 @@ func (service *Service) Attach(ctx context.Context, teamID string, sessionID str
 		return nil, err
 	}
 
-	return &Attachment{Line: service.Sim.NewTerminal(entry.simID), Prompt: service.Sim.Prompt(entry.simID), live: entry, player: service}, nil
+	return &Attachment{Line: service.Sim.NewTerminal(entry.simID), live: entry, player: service}, nil
 }
 
 // Handle passes keystrokes to the machine and returns what to draw. Each delivered input is logged first.

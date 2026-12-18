@@ -88,8 +88,8 @@ func (server *Server) terminalStream(w http.ResponseWriter, r *http.Request) {
 		return nil
 	}
 
-	// Start on a fresh line with the prompt.
-	if err := write([]byte("\r\n" + attachment.Prompt)); err != nil {
+	// Show the current screen: the prompt, or nano if the machine is still inside it.
+	if err := write(attachment.Line.Reattach()); err != nil {
 		return
 	}
 	limiter := server.wsLimit

@@ -141,3 +141,30 @@ func TestTerminalPassesKeystrokesStraightToNano(t *testing.T) {
 		t.Fatalf("saved content wrong: %q", content)
 	}
 }
+
+// A reloaded browser page must show whatever the machine is doing, never a blank screen.
+func TestReattachShowsNanoOrThePrompt(t *testing.T) {
+	sim, session, line := newTerminal(t)
+
+	if first := string(line.Reattach()); !strings.Contains(first, "learner@") {
+		t.Fatalf("a fresh attach should show the prompt, got %q", first)
+	}
+
+	typeKeys(t, line, "nano again.txt\rtyped before the reload")
+	if !sim.InEditor(session.ID) {
+		t.Fatal("expected to be inside nano")
+	}
+
+	// A new connection gets a new line editor; the machine is still in nano.
+	reloaded := sim.NewTerminal(session.ID)
+	screen := string(reloaded.Reattach())
+	if !strings.Contains(screen, "GNU nano") || !strings.Contains(screen, "typed before the reload") {
+		t.Fatalf("a reattach inside nano should redraw the editor, got %q", screen)
+	}
+
+	// Leaving nano from the new connection works, and the shell is back.
+	out, _ := typeKeys(t, reloaded, "\x18n")
+	if sim.InEditor(session.ID) || !strings.Contains(out, "learner@") {
+		t.Fatalf("Ctrl+X then N should return to the shell, got %q", out)
+	}
+}

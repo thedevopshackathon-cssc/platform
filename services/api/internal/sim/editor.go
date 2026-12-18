@@ -69,6 +69,9 @@ func OpenEditor(machine *Machine, user string, cwd string, name string) (*Editor
 // Enter returns the output that switches to the editor screen.
 func (editor *Editor) Enter() string { return "\x1b[?1049h" + editor.render() }
 
+// Redraw returns the whole editor screen again, for a browser that reconnected.
+func (editor *Editor) Redraw() string { return editor.Enter() }
+
 // Exit returns the output that leaves the editor screen.
 func (editor *Editor) Exit() string { return "\x1b[?1049l" }
 
