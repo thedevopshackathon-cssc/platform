@@ -35,10 +35,19 @@ type SeedVar struct {
 
 // MachineSpec is the starting state of the machine.
 type MachineSpec struct {
-	Hostname string              `yaml:"hostname"`
-	Groups   []string            `yaml:"groups"`
-	Users    []UserSpec          `yaml:"users"`
-	Files    map[string]FileSpec `yaml:"files"`
+	Image     string                 `yaml:"image"`
+	Hostname  string                 `yaml:"hostname"`
+	Groups    []string               `yaml:"groups"`
+	Users     []UserSpec             `yaml:"users"`
+	Files     map[string]FileSpec    `yaml:"files"`
+	Services  map[string]ServiceSpec `yaml:"services"`
+	Processes []ProcessSpec          `yaml:"processes"`
+	Mounts    []MountSpec            `yaml:"mounts"`
+	Fill      []FillSpec             `yaml:"fill"`
+	Archives  []ArchiveSpec          `yaml:"archives"`
+	Firewall  *FirewallSpec          `yaml:"firewall"`
+	Resolver  *ResolverSpec          `yaml:"resolver"`
+	SSHKey    *SSHKeySpec            `yaml:"ssh_keypair"`
 }
 
 // UserSpec is one account (or several, with repeat).
@@ -57,6 +66,82 @@ type FileSpec struct {
 	Group   string `yaml:"group"`
 	Mode    string `yaml:"mode"`
 	Dir     bool   `yaml:"dir"`
+	SizeMB  any    `yaml:"size_mb"`
+}
+
+// ServiceSpec is a systemd style unit.
+type ServiceSpec struct {
+	State       string `yaml:"state"`
+	Enabled     *bool  `yaml:"enabled"`
+	Exec        string `yaml:"exec"`
+	Listens     any    `yaml:"listens"`
+	User        string `yaml:"user"`
+	Restart     string `yaml:"restart"`
+	Description string `yaml:"description"`
+}
+
+// ProcessSpec is a background process present at the start.
+type ProcessSpec struct {
+	Name         string    `yaml:"name"`
+	User         string    `yaml:"user"`
+	Listens      any       `yaml:"listens"`
+	CPU          int       `yaml:"cpu_percent"`
+	Ignores      []string  `yaml:"ignores"`
+	Zombies      int       `yaml:"zombie_children"`
+	HoldsOpen    []string  `yaml:"holds_open"`
+	HoldsDeleted *HeldSpec `yaml:"holds_deleted"`
+	RespawnedBy  string    `yaml:"respawned_by"`
+	Unit         string    `yaml:"unit"`
+}
+
+// HeldSpec is a deleted file a process still holds.
+type HeldSpec struct {
+	Path   string `yaml:"path"`
+	SizeMB any    `yaml:"size_mb"`
+}
+
+// MountSpec is a small filesystem.
+type MountSpec struct {
+	Path   string `yaml:"path"`
+	SizeMB int    `yaml:"size_mb"`
+	Inodes int    `yaml:"inodes"`
+}
+
+// FillSpec fills a folder with filler.
+type FillSpec struct {
+	Path        string `yaml:"path"`
+	SizeMB      int    `yaml:"size_mb"`
+	Files       int    `yaml:"files"`
+	NamePattern string `yaml:"name_pattern"`
+}
+
+// ArchiveSpec is a tar.gz backup.
+type ArchiveSpec struct {
+	Path         string            `yaml:"path"`
+	Members      map[string]string `yaml:"members"`
+	MTimeDaysAgo int               `yaml:"mtime_days_ago"`
+}
+
+// FirewallSpec is the ufw state.
+type FirewallSpec struct {
+	Active          bool   `yaml:"active"`
+	DefaultIncoming string `yaml:"default_incoming"`
+	Allow           []any  `yaml:"allow"`
+}
+
+// ResolverSpec is DNS configuration.
+type ResolverSpec struct {
+	Nameservers []string `yaml:"nameservers"`
+	LocalDNS    *struct {
+		Listen  string            `yaml:"listen"`
+		Records map[string]string `yaml:"records"`
+	} `yaml:"local_dns"`
+}
+
+// SSHKeySpec describes a key pair.
+type SSHKeySpec struct {
+	User       string `yaml:"user"`
+	PrivateKey string `yaml:"private_key"`
 }
 
 // Step is one question or task.
@@ -71,6 +156,7 @@ type Step struct {
 	Answer     string   `yaml:"answer"`
 	Accept     string   `yaml:"accept"`
 	Gate       any      `yaml:"gate"`
+	Freeze     bool     `yaml:"freeze"`
 }
 
 // LoadChallenge reads one challenge file from a directory of challenge files.

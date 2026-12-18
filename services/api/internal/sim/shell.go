@@ -2,482 +2,90 @@ package sim
 
 import (
 	"fmt"
-	"regexp"
-	"sort"
+	"path"
+	"strconv"
 	"strings"
 )
 
-// Shell runs typed command lines against a machine as the user "learner".
+// Shell runs typed command lines against a machine.
 type Shell struct {
 	machine *Machine
+	user    string // login user
+	cwd     string
+	env     map[string]string
+	inCron  bool
+	depth   int
 }
 
-// result is the outcome of one command.
 type result struct {
 	out    string
 	status int
 }
 
-// Exec runs one typed line and returns its output. Supported: ; && | > >> and the commands in run().
-func (shell *Shell) Exec(line string) string {
-	words, err := tokenize(line)
-	if err != nil {
-		return "bash: " + err.Error() + "\n"
-	}
-
-	// Split into command lists on ; and &&, then pipelines on |.
-	output := strings.Builder{}
-	status := 0
-	skipNext := false
-	segment := []token{}
-
-	flush := func(connector string) {
-		if len(segment) > 0 && !skipNext {
-			piece := shell.pipeline(segment)
-			output.WriteString(piece.out)
-			status = piece.status
-		}
-		skipNext = connector == "&&" && status != 0
-		segment = []token{}
-	}
-
-	for _, word := range words {
-		if word.isOp && (word.text == ";" || word.text == "&&") {
-			flush(word.text)
-			continue
-		}
-		segment = append(segment, word)
-	}
-	flush(";")
-
-	return output.String()
+// cmd is one command invocation after parsing.
+type cmd struct {
+	args  []string
+	stdin string
+	eff   string // effective user: the login user, or root/other under sudo
+	shell *Shell
 }
 
-func (shell *Shell) pipeline(words []token) result {
-	// Split on |.
-	commands := [][]token{{}}
-	for _, word := range words {
-		if word.isOp && word.text == "|" {
-			commands = append(commands, []token{})
-			continue
-		}
-		commands[len(commands)-1] = append(commands[len(commands)-1], word)
-	}
-
-	stdin := ""
-	last := result{}
-	for index, command := range commands {
-		// A redirect is only honoured on the last command of the pipeline.
-		args, redirectPath, appendMode := splitRedirect(command)
-		if len(args) == 0 {
-			return result{out: "bash: syntax error near unexpected token `|'\n", status: 2}
-		}
-
-		last = shell.run(args, stdin)
-		stdin = last.out
-
-		if redirectPath != "" && index == len(commands)-1 {
-			if !shell.writable(redirectPath) {
-				return result{out: "bash: " + redirectPath + ": Permission denied\n", status: 1}
-			}
-
-			previous := ""
-			if appendMode {
-				previous = shell.machine.Files[redirectPath]
-			}
-			shell.machine.Files[redirectPath] = previous + last.out
-			last.out = ""
-		}
-	}
-
-	return last
+func newShell(machine *Machine) *Shell {
+	return &Shell{machine: machine, user: "learner", cwd: "/home/learner", env: map[string]string{"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/home/learner", "USER": "learner"}}
 }
 
-// writable reports whether the learner may write a path. Redirects run in the learner's shell, even after sudo.
-func (shell *Shell) writable(path string) bool {
-	return strings.HasPrefix(path, "/home/learner/") || strings.HasPrefix(path, "/tmp/")
-}
-
-func splitRedirect(command []token) ([]string, string, bool) {
-	args := []string{}
-	path := ""
-	appendMode := false
-
-	for index := 0; index < len(command); index++ {
-		word := command[index]
-		if word.isOp && (word.text == ">" || word.text == ">>") && index+1 < len(command) {
-			path = command[index+1].text
-			appendMode = word.text == ">>"
-			index++
-			continue
-		}
-		args = append(args, word.text)
-	}
-
-	return args, path, appendMode
-}
-
-// run executes one command. Anything unsupported prints a realistic error, never silence.
-func (shell *Shell) run(args []string, stdin string) result {
-	machine := shell.machine
-	isRoot := false
-
-	if args[0] == "sudo" {
-		if len(args) == 1 {
-			return result{out: "usage: sudo [-h] command\n", status: 1}
-		}
-		args = args[1:]
-		isRoot = true
-	}
-
-	command, rest := args[0], args[1:]
-
-	switch command {
-	case "hostname":
-		if len(rest) == 1 && rest[0] == "-I" {
-			return result{out: machine.IP + " \n"}
-		}
-		if len(rest) > 0 {
-			return result{out: "hostname: you must be root to change the host name\n", status: 1}
-		}
-		return result{out: machine.Hostname + "\n"}
-
-	case "whoami":
-		if isRoot {
-			return result{out: "root\n"}
-		}
-		return result{out: "learner\n"}
-
-	case "pwd":
-		return result{out: "/home/learner\n"}
-
-	case "uname":
-		return result{out: "Linux " + machine.Hostname + " 5.15.0-91-generic #101-Ubuntu SMP x86_64 GNU/Linux\n"}
-
-	case "echo":
-		return result{out: strings.Join(rest, " ") + "\n"}
-
-	case "id":
-		return shell.id(rest)
-
-	case "cat":
-		return shell.cat(rest, stdin)
-
-	case "ls":
-		return shell.ls(rest)
-
-	case "grep":
-		return shell.grep(rest, stdin)
-
-	case "wc":
-		if len(rest) == 1 && rest[0] == "-l" {
-			return result{out: fmt.Sprintf("%d\n", strings.Count(stdin, "\n"))}
-		}
-		return result{out: "wc: only -l is supported in this lab\n", status: 1}
-
-	case "getent":
-		return shell.getent(rest)
-
-	case "visudo":
-		if len(rest) == 1 && rest[0] == "-c" {
-			if !isRoot {
-				return result{out: "visudo: /etc/sudoers: Permission denied\n", status: 1}
-			}
-			return result{out: "/etc/sudoers: parsed OK\n"}
-		}
-		return result{out: "visudo: only -c is supported in this lab\n", status: 1}
-
-	case "useradd", "usermod", "userdel":
-		if !isRoot {
-			return result{out: command + ": Permission denied.\n" + command + ": cannot lock /etc/passwd; try again later.\n", status: 1}
-		}
-		return shell.accounts(command, rest)
-	}
-
-	return result{out: "bash: " + command + ": command not found\n", status: 127}
-}
-
-func (shell *Shell) id(args []string) result {
-	name := "learner"
-	if len(args) > 0 {
-		name = args[0]
-	}
-
-	user := shell.machine.FindUser(name)
-	if user == nil {
-		return result{out: fmt.Sprintf("id: '%s': no such user\n", name), status: 1}
-	}
-
-	groups := []string{fmt.Sprintf("%d(%s)", shell.machine.Groups[user.Name], user.Name)}
-	for _, group := range user.Groups {
-		groups = append(groups, fmt.Sprintf("%d(%s)", shell.machine.Groups[group], group))
-	}
-
-	return result{out: fmt.Sprintf("uid=%d(%s) gid=%d(%s) groups=%s\n", user.UID, user.Name, shell.machine.Groups[user.Name], user.Name, strings.Join(groups, ","))}
-}
-
-func (shell *Shell) cat(args []string, stdin string) result {
-	if len(args) == 0 {
-		return result{out: stdin}
-	}
-
-	out := strings.Builder{}
-	status := 0
-	for _, path := range args {
-		if content, found := shell.machine.ReadFile(path); found {
-			out.WriteString(content)
-		} else if shell.machine.Dirs[path] {
-			out.WriteString("cat: " + path + ": Is a directory\n")
-			status = 1
-		} else {
-			out.WriteString("cat: " + path + ": No such file or directory\n")
-			status = 1
-		}
-	}
-
-	return result{out: out.String(), status: status}
-}
-
-func (shell *Shell) ls(args []string) result {
-	long := false
-	target := "/home/learner"
-
-	for _, arg := range args {
-		if strings.HasPrefix(arg, "-") {
-			if strings.ContainsAny(arg, "lah") || arg == "-1" {
-				long = long || strings.Contains(arg, "l")
-				continue
-			}
-			return result{out: fmt.Sprintf("ls: invalid option -- '%s'\n", strings.TrimPrefix(arg, "-")), status: 2}
-		}
-		target = arg
-	}
-
-	if _, isFile := shell.machine.Files[target]; isFile {
-		return result{out: target + "\n"}
-	}
-	if !shell.machine.Dirs[target] {
-		return result{out: "ls: cannot access '" + target + "': No such file or directory\n", status: 2}
-	}
-
-	out := strings.Builder{}
-	for _, name := range shell.machine.Children(target) {
-		if long {
-			out.WriteString("drwxr-xr-x 2 root root 4096 Dec 18 21:00 " + name + "\n")
-		} else {
-			out.WriteString(name + "\n")
-		}
-	}
-
-	return result{out: out.String()}
-}
-
-func (shell *Shell) grep(args []string, stdin string) result {
-	quiet, count, ignoreCase, invert := false, false, false, false
-	positional := []string{}
-
-	for _, arg := range args {
-		if strings.HasPrefix(arg, "-") && len(positional) == 0 {
-			for _, flag := range arg[1:] {
-				switch flag {
-				case 'q':
-					quiet = true
-				case 'c':
-					count = true
-				case 'i':
-					ignoreCase = true
-				case 'v':
-					invert = true
-				default:
-					return result{out: fmt.Sprintf("grep: invalid option -- '%c'\n", flag), status: 2}
-				}
-			}
-			continue
-		}
-		positional = append(positional, arg)
-	}
-
-	if len(positional) == 0 {
-		return result{out: "Usage: grep [OPTION]... PATTERNS [FILE]...\n", status: 2}
-	}
-
-	pattern := positional[0]
-	if ignoreCase {
-		pattern = "(?i)" + pattern
-	}
-	expression, err := regexp.Compile(pattern)
-	if err != nil {
-		return result{out: "grep: Invalid regular expression\n", status: 2}
-	}
-
-	text := stdin
-	if len(positional) > 1 {
-		content, found := shell.machine.ReadFile(positional[1])
-		if !found {
-			return result{out: "grep: " + positional[1] + ": No such file or directory\n", status: 2}
-		}
-		text = content
-	}
-
-	matches := []string{}
-	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
-		if expression.MatchString(line) != invert && line != "" {
-			matches = append(matches, line)
-		}
-	}
-
-	status := 1
-	if len(matches) > 0 {
-		status = 0
-	}
-	if quiet {
-		return result{status: status}
-	}
-	if count {
-		return result{out: fmt.Sprintf("%d\n", len(matches)), status: status}
-	}
-
-	return result{out: strings.Join(matches, "\n") + map[bool]string{true: "\n", false: ""}[len(matches) > 0], status: status}
-}
-
-func (shell *Shell) getent(args []string) result {
-	if len(args) == 0 || (args[0] != "passwd" && args[0] != "group") {
-		return result{out: "Unknown database: " + strings.Join(args, " ") + "\n", status: 1}
-	}
-
-	text, _ := shell.machine.ReadFile("/etc/" + args[0])
-	if len(args) == 1 {
-		return result{out: text}
-	}
-
-	for _, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(line, args[1]+":") {
-			return result{out: line + "\n"}
-		}
-	}
-
-	return result{status: 2}
-}
-
-// accounts implements useradd, usermod and userdel with the flags this lab needs.
-func (shell *Shell) accounts(command string, args []string) result {
-	machine := shell.machine
-	shellPath := "/bin/sh"
-	home := false
-	remove := false
-	appendGroups := false
-	groups := []string{}
-	positional := []string{}
-
-	for index := 0; index < len(args); index++ {
-		arg := args[index]
-		next := func() string {
-			if index+1 < len(args) {
-				index++
-				return args[index]
-			}
-			return ""
-		}
-
-		switch {
-		case arg == "-m" && command == "useradd":
-			home = true
-		case arg == "-s":
-			shellPath = next()
-		case arg == "-G" || arg == "-aG" || arg == "-Ga":
-			appendGroups = strings.Contains(arg, "a")
-			groups = append(groups, strings.Split(next(), ",")...)
-		case arg == "-a":
-			appendGroups = true
-		case (arg == "-r" || arg == "-f") && command == "userdel":
-			remove = remove || arg == "-r"
-		case strings.HasPrefix(arg, "-"):
-			return result{out: fmt.Sprintf("%s: invalid option -- '%s'\n", command, strings.TrimPrefix(arg, "-")), status: 2}
-		default:
-			positional = append(positional, arg)
-		}
-	}
-
-	if len(positional) != 1 {
-		return result{out: "Usage: " + command + " [options] LOGIN\n", status: 2}
-	}
-	name := positional[0]
-
-	for _, group := range groups {
-		if _, exists := machine.Groups[group]; !exists {
-			return result{out: fmt.Sprintf("%s: group '%s' does not exist\n", command, group), status: 6}
-		}
-	}
-
-	switch command {
-	case "useradd":
-		if machine.FindUser(name) != nil {
-			return result{out: fmt.Sprintf("useradd: user '%s' already exists\n", name), status: 9}
-		}
-		machine.addUser(name, shellPath, groups, home)
-	case "usermod":
-		user := machine.FindUser(name)
-		if user == nil {
-			return result{out: fmt.Sprintf("usermod: user '%s' does not exist\n", name), status: 6}
-		}
-		if len(groups) > 0 {
-			if appendGroups {
-				user.Groups = unique(append(user.Groups, groups...))
-			} else {
-				user.Groups = groups
-			}
-		}
-		if shellPath != "/bin/sh" {
-			user.Shell = shellPath
-		}
-	case "userdel":
-		if machine.FindUser(name) == nil {
-			return result{out: fmt.Sprintf("userdel: user '%s' does not exist\n", name), status: 6}
-		}
-		machine.DeleteUser(name, remove)
-	}
-
-	return result{}
-}
-
-func unique(items []string) []string {
-	sort.Strings(items)
-	kept := items[:0]
-	for index, item := range items {
-		if index == 0 || item != items[index-1] {
-			kept = append(kept, item)
-		}
-	}
-
-	return kept
-}
-
-// token is one word or operator from the typed line.
 type token struct {
-	text string
-	isOp bool
+	text   string
+	isOp   bool
+	quoted bool
 }
 
-// tokenize splits a line into words and the operators ; && | > >>, honouring quotes.
-func tokenize(line string) ([]token, error) {
+// tokenize splits a line into words and operators, honouring quotes, $(...) and $VAR.
+func (shell *Shell) tokenize(line string) ([]token, error) {
 	tokens := []token{}
 	current := strings.Builder{}
-	inWord := false
+	inWord, wasQuoted := false, false
 	var quote rune
-
 	flush := func() {
 		if inWord {
-			tokens = append(tokens, token{text: current.String()})
+			tokens = append(tokens, token{text: current.String(), quoted: wasQuoted})
 			current.Reset()
-			inWord = false
+			inWord, wasQuoted = false, false
 		}
 	}
 
 	runes := []rune(line)
 	for index := 0; index < len(runes); index++ {
 		character := runes[index]
-
 		switch {
+		case character == '$' && quote != '\'' && index+1 < len(runes) && runes[index+1] == '(':
+			depth, end := 1, index+2
+			for end < len(runes) && depth > 0 {
+				if runes[end] == '(' {
+					depth++
+				} else if runes[end] == ')' {
+					depth--
+				}
+				end++
+			}
+			if depth != 0 {
+				return nil, fmt.Errorf("unexpected EOF while looking for matching `)'")
+			}
+			inner := string(runes[index+2 : end-1])
+			sub := &Shell{machine: shell.machine, user: shell.user, cwd: shell.cwd, env: shell.env, inCron: shell.inCron, depth: shell.depth + 1}
+			if sub.depth < 4 {
+				current.WriteString(strings.TrimRight(sub.Exec(inner), "\n"))
+			}
+			inWord = true
+			index = end - 1
+		case character == '$' && quote != '\'' && index+1 < len(runes) && (runes[index+1] == '_' || runes[index+1] >= 'A' && runes[index+1] <= 'Z'):
+			end := index + 1
+			for end < len(runes) && (runes[end] == '_' || runes[end] >= 'A' && runes[end] <= 'Z') {
+				end++
+			}
+			current.WriteString(shell.env[string(runes[index+1:end])])
+			inWord = true
+			index = end - 1
 		case quote != 0:
 			if character == quote {
 				quote = 0
@@ -485,8 +93,7 @@ func tokenize(line string) ([]token, error) {
 				current.WriteRune(character)
 			}
 		case character == '\'' || character == '"':
-			quote = character
-			inWord = true
+			quote, inWord, wasQuoted = character, true, true
 		case character == ' ' || character == '\t':
 			flush()
 		case character == ';' || character == '|' || character == '>':
@@ -494,6 +101,10 @@ func tokenize(line string) ([]token, error) {
 			text := string(character)
 			if character == '>' && index+1 < len(runes) && runes[index+1] == '>' {
 				text = ">>"
+				index++
+			}
+			if character == '|' && index+1 < len(runes) && runes[index+1] == '|' {
+				text = "||"
 				index++
 			}
 			tokens = append(tokens, token{text: text, isOp: true})
@@ -506,11 +117,254 @@ func tokenize(line string) ([]token, error) {
 			inWord = true
 		}
 	}
-
 	if quote != 0 {
 		return nil, fmt.Errorf("unexpected EOF while looking for matching `%c'", quote)
 	}
 	flush()
 
 	return tokens, nil
+}
+
+// Exec runs one typed line and returns its output.
+func (shell *Shell) Exec(line string) string {
+	words, err := shell.tokenize(line)
+	if err != nil {
+		return "bash: " + err.Error() + "\n"
+	}
+
+	output := strings.Builder{}
+	status := 0
+	skip := false
+	segment := []token{}
+	flush := func(connector string) {
+		if len(segment) > 0 && !skip {
+			piece := shell.pipeline(segment)
+			output.WriteString(piece.out)
+			status = piece.status
+		}
+		skip = connector == "&&" && status != 0 || connector == "||" && status == 0
+		segment = []token{}
+	}
+	for _, word := range words {
+		if word.isOp && (word.text == ";" || word.text == "&&" || word.text == "||") {
+			flush(word.text)
+			continue
+		}
+		segment = append(segment, word)
+	}
+	flush(";")
+
+	return output.String()
+}
+
+func (shell *Shell) pipeline(words []token) result {
+	commands := [][]token{{}}
+	for _, word := range words {
+		if word.isOp && word.text == "|" {
+			commands = append(commands, []token{})
+			continue
+		}
+		commands[len(commands)-1] = append(commands[len(commands)-1], word)
+	}
+
+	stdin := ""
+	last := result{}
+	for index, command := range commands {
+		args, redirect, appendMode := shell.splitRedirect(command)
+		if len(args) == 0 && redirect == "" {
+			return result{out: "bash: syntax error near unexpected token `|'\n", status: 2}
+		}
+		if len(args) == 0 {
+			args = []string{":"}
+		}
+		last = shell.run(args, stdin, shell.user)
+		stdin = last.out
+
+		if redirect != "" && index == len(commands)-1 {
+			if message := shell.redirectWrite(redirect, last.out, appendMode); message != "" {
+				return result{out: message, status: 1}
+			}
+			last.out = ""
+		}
+	}
+
+	return last
+}
+
+// splitRedirect separates arguments from a trailing > or >> and expands wildcards in unquoted words.
+func (shell *Shell) splitRedirect(command []token) ([]string, string, bool) {
+	args := []string{}
+	target := ""
+	appendMode := false
+	for index := 0; index < len(command); index++ {
+		word := command[index]
+		if word.isOp && (word.text == ">" || word.text == ">>") && index+1 < len(command) {
+			target, appendMode = command[index+1].text, word.text == ">>"
+			index++
+			continue
+		}
+		if !word.quoted && strings.ContainsAny(word.text, "*?") {
+			if matches := shell.glob(word.text); len(matches) > 0 {
+				args = append(args, matches...)
+				continue
+			}
+		}
+		args = append(args, word.text)
+	}
+
+	return args, target, appendMode
+}
+
+// glob expands a wildcard in the last path component.
+func (shell *Shell) glob(pattern string) []string {
+	absolute := Clean(shell.cwd, pattern)
+	dir, base := path.Split(absolute)
+	matches := []string{}
+	for _, name := range shell.machine.FS.Children(strings.TrimSuffix(dir, "/")) {
+		if ok, _ := path.Match(base, name); ok && !strings.HasPrefix(name, ".") {
+			matches = append(matches, strings.TrimSuffix(dir, "/")+"/"+name)
+		}
+	}
+
+	return matches
+}
+
+// redirectWrite writes command output to a file. The login shell opens it, so sudo does not help.
+func (shell *Shell) redirectWrite(target string, content string, appendMode bool) string {
+	name := Clean(shell.cwd, target)
+	if strings.HasPrefix(name, "/proc/") {
+		if shell.user == "root" && shell.machine.truncateProc(name) {
+			return ""
+		}
+
+		return "bash: " + target + ": Permission denied\n"
+	}
+	machine := shell.machine
+	if node := machine.FS.Get(name); node != nil {
+		if node.Dir {
+			return "bash: " + target + ": Is a directory\n"
+		}
+		if !machine.access(shell.user, name, 2) {
+			return "bash: " + target + ": Permission denied\n"
+		}
+	} else if !machine.canCreateIn(shell.user, pathDir(name)) {
+		if !machine.FS.Exists(pathDir(name)) {
+			return "bash: " + target + ": No such file or directory\n"
+		}
+
+		return "bash: " + target + ": Permission denied\n"
+	}
+
+	if appendMode {
+		if existing, found := machine.ReadFile(name); found {
+			content = existing + content
+		}
+	}
+	if err := machine.WriteFile(name, content, shell.user); err != nil {
+		return "bash: echo: write error: " + err.Error() + "\n"
+	}
+	if shell.inCron {
+		machine.CronWrote[name] = machine.Now
+	}
+
+	return ""
+}
+
+// run dispatches one command. Anything unsupported prints a realistic error, never silence.
+func (shell *Shell) run(args []string, stdin string, eff string) result {
+	if args[0] == "sudo" {
+		return shell.sudo(args[1:], stdin)
+	}
+	name := args[0]
+	call := &cmd{args: args[1:], stdin: stdin, eff: eff, shell: shell}
+
+	if handler, found := builtins[name]; found && !strings.Contains(name, "/") {
+		return handler(call)
+	}
+
+	// Not a builtin: a path or a script on PATH.
+	if strings.Contains(name, "/") {
+		return shell.runFile(Clean(shell.cwd, name), name, call)
+	}
+	for _, dir := range strings.Split(shell.env["PATH"], ":") {
+		if file := dir + "/" + name; shell.machine.FS.Exists(file) {
+			return shell.runFile(file, name, call)
+		}
+	}
+
+	return result{out: "bash: " + name + ": command not found\n", status: 127}
+}
+
+// runFile runs a script file. Checks happen in the order the real shell reports them.
+func (shell *Shell) runFile(file string, shown string, call *cmd) result {
+	machine := shell.machine
+	node := machine.FS.Get(file)
+	if node == nil {
+		return result{out: "bash: " + shown + ": No such file or directory\n", status: 127}
+	}
+	if node.Dir {
+		return result{out: "bash: " + shown + ": Is a directory\n", status: 126}
+	}
+	if !machine.access(call.eff, file, 1) {
+		return result{out: "bash: " + shown + ": Permission denied\n", status: 126}
+	}
+	lines := strings.Split(node.Content, "\n")
+	if strings.HasSuffix(lines[0], "\r") {
+		return result{out: fmt.Sprintf("bash: %s: %s^M: bad interpreter: No such file or directory\n", shown, strings.TrimSuffix(strings.TrimPrefix(lines[0], "#!"), "\r")), status: 126}
+	}
+
+	sub := &Shell{machine: machine, user: call.eff, cwd: shell.cwd, env: shell.env, inCron: shell.inCron, depth: shell.depth + 1}
+	if sub.depth > 5 {
+		return result{status: 1}
+	}
+	out := strings.Builder{}
+	for _, line := range lines {
+		if strings.HasPrefix(line, "#") || strings.TrimSpace(line) == "" {
+			continue
+		}
+		out.WriteString(sub.Exec(line))
+	}
+
+	return result{out: out.String()}
+}
+
+// sudo runs a command as root (or -u user) if the login user may.
+func (shell *Shell) sudo(args []string, stdin string) result {
+	machine := shell.machine
+	target := "root"
+	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
+		if args[0] == "-u" && len(args) > 1 {
+			target = args[1]
+			args = args[2:]
+			continue
+		}
+		args = args[1:]
+	}
+	if len(args) == 0 {
+		return result{out: "usage: sudo -h | -K | -k | -V\n", status: 1}
+	}
+	if !machine.hasSudo(shell.user, args) {
+		return result{out: fmt.Sprintf("%s is not in the sudoers file.  This incident will be reported.\n", shell.user), status: 1}
+	}
+	if machine.FindUser(target) == nil && target != "root" {
+		return result{out: fmt.Sprintf("sudo: unknown user %s\n", target), status: 1}
+	}
+	machine.appendLog("/var/log/auth.log", fmt.Sprintf("%s %s sudo:  %s : TTY=pts/0 ; PWD=%s ; USER=%s ; COMMAND=%s", machine.Now.Format("Jan _2 15:04:05"), machine.Hostname, shell.user, shell.cwd, target, commandPath(args)))
+
+	return shell.run(args, stdin, target)
+}
+
+// commandPath renders a command as sudo logs it, with a full path for the program.
+func commandPath(args []string) string {
+	program := args[0]
+	if !strings.Contains(program, "/") {
+		program = "/usr/bin/" + program
+	}
+
+	return strings.Join(append([]string{program}, args[1:]...), " ")
+}
+
+func atoi(text string) int {
+	number, _ := strconv.Atoi(text)
+	return number
 }

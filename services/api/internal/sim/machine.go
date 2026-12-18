@@ -1,13 +1,15 @@
 package sim
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"sort"
-	"strconv"
 	"strings"
+	"time"
 )
 
-// User is one account on the virtual machine.
+// User is one account.
 type User struct {
 	Name   string
 	UID    int
@@ -16,74 +18,48 @@ type User struct {
 	Home   bool
 }
 
-// Machine is the virtual machine state. Every change goes through shell commands, so replay is exact.
+// Machine is the whole virtual computer. Every change goes through commands, so replay from seed plus log is exact.
 type Machine struct {
-	Hostname string
-	IP       string
-	Users    []*User
-	Groups   map[string]int // group name to gid
-	Files    map[string]string
-	Dirs     map[string]bool
-	nextUID  int
-	nextGID  int
+	Hostname    string
+	IP          string
+	Now         time.Time
+	Users       []*User
+	Groups      map[string]int
+	FS          *FS
+	Procs       []*Proc
+	Services    map[string]*Service
+	Journal     map[string][]string
+	Firewall    Firewall
+	LocalDNS    map[string]string
+	LocalDNSAt  string
+	PublicKeys  map[string]string // user to public key text
+	KeyOwners   map[string]string // private key path to user
+	Baseline    map[string]string // path to content hash at start, for file_unchanged
+	CronWrote   map[string]time.Time
+	Nginx       *NginxState
+	ChallengeID string
+	Values      Values
+	Seed        int64
+	nextUID     int
+	nextGID     int
+	nextPID     int
 }
 
-// NewMachine builds the starting state: the base image plus the challenge's machine block.
-func NewMachine(challenge *Challenge, values Values, seed int64) *Machine {
-	machine := &Machine{
-		Hostname: values.Text(challenge.Machine.Hostname),
-		IP:       fmt.Sprintf("172.18.%d.%d", 1+seed%200, 2+(seed/7)%250),
-		Groups:   map[string]int{"root": 0, "adm": 4, "sudo": 27, "learner": 1000},
-		Files:    map[string]string{},
-		Dirs:     map[string]bool{"/": true, "/etc": true, "/home": true, "/tmp": true, "/home/learner": true},
-		nextUID:  1001,
-		nextGID:  1001,
+func newMachine() *Machine {
+	return &Machine{
+		Groups:     map[string]int{"root": 0, "adm": 4, "sudo": 27, "www-data": 33, "learner": 1000},
+		FS:         newFS(),
+		Services:   map[string]*Service{},
+		Journal:    map[string][]string{},
+		LocalDNS:   map[string]string{},
+		PublicKeys: map[string]string{},
+		KeyOwners:  map[string]string{},
+		Baseline:   map[string]string{},
+		CronWrote:  map[string]time.Time{},
+		nextUID:    1001,
+		nextGID:    1001,
+		nextPID:    400,
 	}
-	if machine.Hostname == "" {
-		machine.Hostname = "web-01"
-	}
-
-	// Base image accounts. learner has passwordless sudo through the sudo group.
-	machine.Users = []*User{
-		{Name: "root", UID: 0, Shell: "/bin/bash"},
-		{Name: "daemon", UID: 1, Shell: "/usr/sbin/nologin"},
-		{Name: "learner", UID: 1000, Shell: "/bin/bash", Groups: []string{"sudo"}, Home: true},
-	}
-
-	for _, group := range challenge.Machine.Groups {
-		machine.addGroup(values.Text(group))
-	}
-
-	for _, spec := range challenge.Machine.Users {
-		copies := 1
-		if spec.Repeat != nil {
-			copies, _ = strconv.Atoi(values.Text(fmt.Sprint(spec.Repeat)))
-		}
-
-		for copyNumber := 1; copyNumber <= copies; copyNumber++ {
-			// {{i}} is the loop counter, not a seed value, so it is replaced before the other placeholders.
-			name := values.Text(strings.ReplaceAll(spec.Name, "{{i}}", strconv.Itoa(copyNumber)))
-
-			groups := make([]string, 0, len(spec.Groups))
-			for _, group := range spec.Groups {
-				groups = append(groups, values.Text(group))
-			}
-
-			home := spec.Home == nil || *spec.Home
-			machine.addUser(name, values.Text(spec.Shell), groups, home)
-		}
-	}
-
-	for path, file := range challenge.Machine.Files {
-		resolved := values.Text(path)
-		if file.Dir {
-			machine.Dirs[resolved] = true
-		} else {
-			machine.Files[resolved] = values.Text(file.Content)
-		}
-	}
-
-	return machine
 }
 
 func (machine *Machine) addGroup(name string) {
@@ -93,19 +69,17 @@ func (machine *Machine) addGroup(name string) {
 	}
 }
 
-// addUser creates an account with its own primary group and optional home folder.
+// addUser creates an account with its own primary group and, optionally, a home folder.
 func (machine *Machine) addUser(name string, shell string, groups []string, home bool) *User {
 	user := &User{Name: name, UID: machine.nextUID, Shell: shell, Groups: groups, Home: home}
 	machine.nextUID++
 	machine.Users = append(machine.Users, user)
 	machine.addGroup(name)
-
 	for _, group := range groups {
 		machine.addGroup(group)
 	}
-
 	if home {
-		machine.Dirs["/home/"+name] = true
+		machine.FS.MkdirAll("/home/"+name, name, name, 0o755, machine.Now)
 	}
 
 	return user
@@ -122,7 +96,7 @@ func (machine *Machine) FindUser(name string) *User {
 	return nil
 }
 
-// DeleteUser removes the account, and its primary group; withHome also removes its home folder.
+// DeleteUser removes the account and its primary group; withHome also removes the home folder.
 func (machine *Machine) DeleteUser(name string, withHome bool) {
 	kept := machine.Users[:0]
 	for _, user := range machine.Users {
@@ -134,26 +108,17 @@ func (machine *Machine) DeleteUser(name string, withHome bool) {
 	delete(machine.Groups, name)
 
 	if withHome {
-		prefix := "/home/" + name
-		for path := range machine.Files {
-			if path == prefix || strings.HasPrefix(path, prefix+"/") {
-				delete(machine.Files, path)
-			}
-		}
-		for path := range machine.Dirs {
-			if path == prefix || strings.HasPrefix(path, prefix+"/") {
-				delete(machine.Dirs, path)
-			}
+		for _, name := range machine.FS.Under("/home/" + name) {
+			machine.FS.Remove(name)
 		}
 	}
 }
 
-// HasGroup reports whether the user is in the group, as a primary or supplementary member.
+// HasGroup reports membership as primary or supplementary group.
 func (user *User) HasGroup(group string) bool {
 	if user.Name == group {
 		return true
 	}
-
 	for _, member := range user.Groups {
 		if member == group {
 			return true
@@ -199,7 +164,6 @@ func (machine *Machine) PasswdText() string {
 		} else if user.Home {
 			home = "/home/" + user.Name
 		}
-
 		lines = append(lines, fmt.Sprintf("%s:x:%d:%d::%s:%s", user.Name, user.UID, machine.Groups[user.Name], home, user.Shell))
 	}
 
@@ -213,7 +177,6 @@ func (machine *Machine) GroupText() string {
 		names = append(names, name)
 	}
 	sort.Slice(names, func(left int, right int) bool { return machine.Groups[names[left]] < machine.Groups[names[right]] })
-
 	lines := make([]string, 0, len(names))
 	for _, name := range names {
 		lines = append(lines, fmt.Sprintf("%s:x:%d:%s", name, machine.Groups[name], strings.Join(machine.GroupMembers(name), ",")))
@@ -222,49 +185,133 @@ func (machine *Machine) GroupText() string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// ReadFile returns a file's content. Some files are generated from live state.
-func (machine *Machine) ReadFile(path string) (string, bool) {
-	switch path {
+// ReadFile returns a file's content. Account files are generated from live state.
+func (machine *Machine) ReadFile(name string) (string, bool) {
+	switch name {
 	case "/etc/passwd":
 		return machine.PasswdText(), true
 	case "/etc/group":
 		return machine.GroupText(), true
 	case "/etc/hostname":
 		return machine.Hostname + "\n", true
-	case "/etc/os-release":
-		return "PRETTY_NAME=\"Ubuntu 22.04.3 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"22.04\"\nVERSION=\"22.04.3 LTS (Jammy Jellyfish)\"\nID=ubuntu\n", true
+	}
+	node := machine.FS.Get(name)
+	if node == nil || node.Dir {
+		return "", false
 	}
 
-	content, found := machine.Files[path]
-
-	return content, found
+	return node.Content, true
 }
 
-// Children lists names directly inside a folder.
-func (machine *Machine) Children(directory string) []string {
-	prefix := strings.TrimSuffix(directory, "/") + "/"
-	seen := map[string]bool{}
-
-	add := func(path string) {
-		if strings.HasPrefix(path, prefix) && path != prefix {
-			name := strings.SplitN(strings.TrimPrefix(path, prefix), "/", 2)[0]
-			if name != "" {
-				seen[name] = true
-			}
+// WriteFile writes content as the given owner, keeping existing metadata when the file exists.
+func (machine *Machine) WriteFile(name string, content string, owner string) error {
+	node := machine.FS.Get(name)
+	if node == nil {
+		machine.FS.MkdirAll(pathDir(name), "root", "root", 0o755, machine.Now)
+		node = &Node{Owner: owner, Group: owner, Mode: 0o644}
+		if owner == "root" {
+			node.Group = "root"
 		}
 	}
-	for path := range machine.Files {
-		add(path)
-	}
-	for path := range machine.Dirs {
-		add(path)
+	updated := *node
+	updated.Content = content
+	updated.ExtraKB = 0
+	updated.MTime = machine.Now
+
+	return machine.FS.Put(name, &updated)
+}
+
+func pathDir(name string) string {
+	index := strings.LastIndex(name, "/")
+	if index <= 0 {
+		return "/"
 	}
 
-	names := make([]string, 0, len(seen))
-	for name := range seen {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	return name[:index]
+}
 
-	return names
+// access reports whether a user may read (4), write (2) or execute (1) a path, checking every folder on the way.
+func (machine *Machine) access(userName string, name string, want int) bool {
+	if userName == "root" {
+		return true
+	}
+	user := machine.FindUser(userName)
+	if user == nil {
+		return false
+	}
+
+	// Every parent folder must be searchable.
+	for parent := pathDir(name); parent != "/" && parent != ""; parent = pathDir(parent) {
+		if node := machine.FS.Get(parent); node != nil && !machine.bits(user, node, 1) {
+			return false
+		}
+	}
+	node := machine.FS.Get(name)
+	if node == nil {
+		return false
+	}
+
+	return machine.bits(user, node, want)
+}
+
+func (machine *Machine) bits(user *User, node *Node, want int) bool {
+	shift := 0
+	switch {
+	case node.Owner == user.Name:
+		shift = 6
+	case user.HasGroup(node.Group):
+		shift = 3
+	}
+
+	return (node.Mode>>shift)&want == want
+}
+
+// canCreateIn reports whether a user may create files inside a folder.
+func (machine *Machine) canCreateIn(userName string, dir string) bool {
+	node := machine.FS.Get(dir)
+	return node != nil && node.Dir && machine.access(userName, dir, 3)
+}
+
+// hash returns a short content hash for tamper checks.
+func hash(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:8])
+}
+
+// MountOf returns the mount holding a path, or nil for the root filesystem.
+func (machine *Machine) MountOf(name string) *Mount { return machine.FS.mountFor(name) }
+
+// heldKB is the space still held by processes through files that were deleted.
+func (machine *Machine) heldKB(mount *Mount) int {
+	total := 0
+	for _, proc := range machine.Procs {
+		if proc.HoldsDeleted != nil && machine.FS.mountFor(proc.HoldsDeleted.Path) == mount {
+			total += proc.HoldsDeleted.SizeKB
+		}
+	}
+
+	return total
+}
+
+// DiskUsage returns used and capacity in KB, and used and capacity inodes for a path's filesystem.
+func (machine *Machine) DiskUsage(name string) (usedKB int, capKB int, usedInodes int, capInodes int, mountPath string) {
+	mount := machine.FS.mountFor(name)
+	if mount == nil {
+		kb, inodes := 0, 0
+		for node, value := range machine.FS.nodes {
+			if machine.FS.mountFor(node) == nil {
+				kb += value.SizeKB()
+				inodes++
+			}
+		}
+
+		return 9_000_000 + kb, 40_000_000, 200_000 + inodes, 2_500_000, "/"
+	}
+	kb, inodes := machine.FS.usage(mount)
+	capInodes = mount.InodeCap
+	if capInodes == 0 {
+		capInodes = 3_000_000
+	}
+
+	return kb + machine.heldKB(mount), mount.CapKB, inodes, capInodes, mount.Path
 }

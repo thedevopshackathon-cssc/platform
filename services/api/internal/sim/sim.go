@@ -76,7 +76,10 @@ func (sim *Sim) Start(ctx context.Context, request terminal.StartRequest) (termi
 	}
 
 	values := ResolveSeeds(challenge, sim.vocab, request.Seed)
-	machine := NewMachine(challenge, values, request.Seed)
+	machine, err := NewMachine(challenge, values, request.Seed)
+	if err != nil {
+		return terminal.Session{}, err
+	}
 
 	sim.counter++
 	live := &liveSession{
@@ -85,15 +88,15 @@ func (sim *Sim) Start(ctx context.Context, request terminal.StartRequest) (termi
 		challenge: challenge,
 		values:    values,
 		machine:   machine,
-		shell:     &Shell{machine: machine},
+		shell:     newShell(machine),
 		expected:  map[int]string{},
 		passed:    map[int]bool{},
 	}
 
-	// Freeze each answer from the starting state.
+	// Steps marked freeze take their answer from the starting machine; the rest read the live machine.
 	for _, step := range challenge.Steps {
-		if step.Kind == "answer" {
-			answer, err := live.expectedAnswer(step)
+		if step.Kind == "answer" && step.Freeze {
+			answer, err := live.answerValue(step)
 			if err != nil {
 				return terminal.Session{}, err
 			}
@@ -122,7 +125,12 @@ func (sim *Sim) describe(live *liveSession) terminal.Session {
 }
 
 func (live *liveSession) prompt() string {
-	return "learner@" + live.machine.Hostname + ":~$ "
+	folder := live.shell.cwd
+	if folder == "/home/learner" {
+		folder = "~"
+	}
+
+	return "learner@" + live.machine.Hostname + ":" + folder + "$ "
 }
 
 func (sim *Sim) find(sessionID string) (*liveSession, error) {
@@ -153,6 +161,7 @@ func (sim *Sim) Input(ctx context.Context, sessionID string, data []byte) ([]byt
 	for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
 		if strings.TrimSpace(line) != "" {
 			out.WriteString(live.shell.Exec(line))
+			live.machine.Advance(time.Second)
 		}
 		out.WriteString(live.prompt())
 	}
@@ -196,7 +205,14 @@ func (sim *Sim) Verify(ctx context.Context, sessionID string, stepNumber int, an
 		if answer == nil {
 			return terminal.VerifyResult{Message: "Type or choose an answer first."}, nil
 		}
-		passed = live.sameAnswer(*step, *answer)
+		want, ok := live.expected[step.N]
+		if !ok {
+			want, err = live.answerValue(*step)
+			if err != nil {
+				return terminal.VerifyResult{}, err
+			}
+		}
+		passed = live.sameAnswer(*step, want, *answer)
 		evidence = "answer=" + *answer
 	} else {
 		passed, err = live.evalGate(step.Gate)
@@ -288,27 +304,7 @@ func (sim *Sim) Story(sessionID string) (string, string, error) {
 	return live.values.Text(live.challenge.Title), live.values.Text(live.challenge.Story), nil
 }
 
-// expectedAnswer computes the correct answer for an answer step from the starting machine.
-func (live *liveSession) expectedAnswer(step Step) (string, error) {
-	if step.Answer != "" {
-		return live.values.Text(step.Answer), nil
-	}
-
-	name, argument, _ := strings.Cut(strings.TrimSuffix(step.AnswerFrom, ")"), "(")
-	switch name {
-	case "hostname":
-		return live.machine.Hostname, nil
-	case "os_version":
-		return "Ubuntu 22.04", nil
-	case "count_users_with_shell":
-		return strconv.Itoa(live.machine.UsersWithShell(live.values.Text(argument))), nil
-	}
-
-	return "", fmt.Errorf("answer template %q is not implemented in the spike (step %d)", name, step.N)
-}
-
-func (live *liveSession) sameAnswer(step Step, given string) bool {
-	want := live.expected[step.N]
+func (live *liveSession) sameAnswer(step Step, want string, given string) bool {
 
 	switch step.Accept {
 	case "exact":
@@ -322,4 +318,14 @@ func (live *liveSession) sameAnswer(step Step, given string) bool {
 	}
 
 	return strings.TrimSpace(given) == strings.TrimSpace(want)
+}
+
+// Text fills placeholders in text with this session's seeded values, for tools and tests.
+func (sim *Sim) Text(sessionID string, text string) (string, error) {
+	live, err := sim.find(sessionID)
+	if err != nil {
+		return "", err
+	}
+
+	return live.values.Text(text), nil
 }
