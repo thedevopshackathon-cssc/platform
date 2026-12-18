@@ -971,6 +971,49 @@ Open (use the default until the human decides):
 
 ## 19. Build log (update at the end of every phase)
 
+### Phase 2, part 1: contracts (18 December 2026)
+
+Written and checked (lint, typecheck, 24 tests, Go vet all pass; `pnpm run ci` passes):
+
+- Challenge file format: `content/challenges/challenge.schema.json` (JSON Schema 2020-12) plus a worked example in
+  `content/challenges/_example/`. `packages/contracts` validates files against the schema and runs the rules a schema
+  cannot express (consecutive step numbers, weights add up to points, 10 to 15 steps or 6 to 8 for easy). Gate checks
+  and answer templates are listed in `docs/contracts/gate-library.md`.
+- Terminal backend interface: `services/api/internal/terminal/backend.go` (Start, Input, Verify, Destroy, optional
+  Replay, shared errors) and `docs/contracts/terminal-backend.md`.
+- API contract: `api/openapi.yaml` (OpenAPI 3.1, validated in tests). Releases exist only as `POST /admin/releases`
+  with an `Idempotency-Key`; no timer endpoint exists and a test guards that.
+- Data model: `services/api/migrations/0001_init.sql`. Append-only ledger and audit log by trigger, one award per
+  (team, challenge, step), one first-solver bonus per challenge, `releases` and `release_items` (one-way), `round_state`
+  for start, pause, end and freeze, a `leaderboard` view. Only syntax-checked so far (libpg-query, 37 statements); it has
+  not been run on a real PostgreSQL because the Docker engine was not running.
+
+Decisions taken while writing (change them if wrong):
+- Incident triage is backend `none` and carries seeded `evidence` items instead of a machine.
+- Each challenge names a `reference_solution` and `shortcuts` by id; the scripts live in `challenges-private`.
+- Terminal transport is a WebSocket per session with a plain POST fallback.
+- The api stores each input in `command_log` before the backend sees it.
+
+Phase 2, part 2: the 12 Linux challenges (18 December 2026). The owner's 20 labs (`linux-troubleshooting-labs.md`, in
+the folder above `platform/`) were merged into 12 hardened challenges, kept in the PRIVATE repository under
+`challenges-private/linux/`, 25 points each (300 in all, 144 steps). Each file documents, in its own `design` block and
+header comment, which labs it combines, how it was hardened, the reference fix and known pitfalls. Ten files merge
+labs in pairs (1+2, 3+4, 5+13, 7+9, 6+8, 10+20, 11+12, 14+19, 15+16, 17+18); two capstones stack skills from several labs
+in new layouts to reach twelve. Hardening applied everywhere: per-team seeded names, ports and tokens, typed answers,
+chained steps, decoys that must survive, lazy fixes rejected by gates (777, `ufw disable`, kill only, deleting files).
+The contracts package validates them (shape, step numbers, weights, 10 to 15 steps, answer templates, placeholders in
+every theme pack). To support them the schema gained machine sections (users, mounts, fill, archives, firewall,
+resolver, ssh_keypair, process behaviours) and about 25 gate checks, listed in `docs/contracts/gate-library.md` and
+`docs/contracts/machine-library.md`; four vocab keys (`news_site`, `archive_service`, `report_service`, `market_site`)
+were added to both theme packs. None of this has run in a simulator yet: the Phase 5 simulator must implement every
+gate, template and machine section used, and each challenge still needs its solution and shortcut scripts in
+`challenges-private` (Phase 6). Several labs were lightly renamed (for example lab 11's wait for cron now uses a virtual
+clock), and the original lab 16 and 17 checks that ran from a second container become `reachable_from_outside`.
+
+Not started: the three risk spikes (simulator with about 15 commands; Docker plus Sysbox memory and k3d start time on a
+real server; 150 simultaneous connections), the go or change decisions, the generated `packages/api-client`, and a run of
+the migration on a real PostgreSQL.
+
 ### End of day, 16 December 2026: Phase 1 status
 
 State: the public site is built, live on GitHub Pages at https://thedevopshackathon-cssc.github.io/platform/ and
