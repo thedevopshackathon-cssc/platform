@@ -17,6 +17,7 @@ export function ChallengePage()
 {
   const { id = '' } = useParams();
   const { refresh } = useSession();
+  const event = useLoad(() => unwrap(api.client.GET('/event')), []);
   const detail = useLoad(() => unwrap(api.client.GET('/challenges/{challengeId}', { params: { path: { challengeId: id } } })), [id]);
   const [opened, setOpened] = useState<{ id: string; streamUrl: string; problem: string } | null>(null);
   const streamUrl = opened?.id === id ? opened.streamUrl : '';
@@ -65,6 +66,14 @@ export function ChallengePage()
   }
 
   const challenge = detail.data;
+  const roundStatus = event.data?.rounds.find((item) => item.round === 1)?.status ?? 'running';
+  const closedReason = roundStatus === 'not_started'
+    ? 'The round has not started yet. The organisers start it from the admin app. Come back when it begins.'
+    : roundStatus === 'paused'
+      ? 'The round is paused. Wait for the organisers to resume it.'
+      : roundStatus === 'ended'
+        ? 'The round has ended.'
+        : '';
   const current = challenge.steps.find((step) => step.state !== 'passed' && step.state !== 'skipped');
   const solved = !current;
 
@@ -83,6 +92,7 @@ export function ChallengePage()
         </p>
         {challenge.story ? <p className="ak-lead">{challenge.story}</p> : null}
 
+        {closedReason ? <Notice kind="info">{closedReason}</Notice> : null}
         {solved ? <Notice kind="success">Challenge solved. All {challenge.stepCount} steps are done.</Notice> : null}
 
         <ol className="portal-steps">
@@ -91,7 +101,7 @@ export function ChallengePage()
               key={step.n}
               step={step}
               total={challenge.steps.length}
-              active={current?.n === step.n}
+              active={current?.n === step.n && !closedReason}
               challengeId={id}
               onPassed={() =>
               {
@@ -104,8 +114,8 @@ export function ChallengePage()
       </div>
 
       <div className="portal-challenge__terminal">
-        {openProblem ? <Notice kind="error">{openProblem}</Notice> : null}
-        {streamUrl ? <TerminalView streamUrl={streamUrl} /> : openProblem ? null : <Spinner label="Starting your machine" />}
+        {openProblem && !closedReason ? <Notice kind="error">{openProblem}</Notice> : null}
+        {streamUrl ? <TerminalView streamUrl={streamUrl} /> : openProblem || closedReason ? null : <Spinner label="Starting your machine" />}
         <p className="portal-hint">Tip: inside the terminal, nano, Tab completion and the arrow keys work.</p>
       </div>
     </div>
