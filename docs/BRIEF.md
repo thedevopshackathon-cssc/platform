@@ -1010,7 +1010,22 @@ gate, template and machine section used, and each challenge still needs its solu
 `challenges-private` (Phase 6). Several labs were lightly renamed (for example lab 11's wait for cron now uses a virtual
 clock), and the original lab 16 and 17 checks that ran from a second container become `reachable_from_outside`.
 
-Spike (a), the simulator, first result (18 December 2026). `services/api/internal/sim` is a working round 1 simulator for
+Spike (a), the simulator, full result for the Linux pack (18 December 2026). `services/api/internal/sim` now runs all 12 Linux
+challenges. It has 85 commands, about 40 gate checks, about 40 answer templates and models for the filesystem with mount limits,
+accounts and sudo, processes and signals, systemd, a virtual clock with cron, an nginx config parser, ufw, DNS, SSH and curl.
+Every challenge has a reference solution and shortcut scripts in `challenges-private/solutions/<id>.yaml`. Measured: on 80 team
+seeds per challenge, every do step fails on the starting machine, a wrong answer never passes, the reference solution passes every
+step for the full 25 points, and every shortcut script (kill only, chmod 777, ufw disable, rm of an open log, and so on) leaves its
+target steps failing. Deliberately breaking a solution or a shortcut makes the tests fail, so they do detect problems. 150 teams
+playing the 12 challenges at once: 1.4 ms and about 17 KB per session to start, 35 ms to solve all of them, no data races under the
+Go race detector (run in Docker). The simulator found real problems in the challenge files, now fixed: a gate that passed on the
+starting machine, a gate that checked the wrong process name, a wrong answer option, a step order that could not be satisfied, a
+"shortcut" that was not one, and answers that depend on the moment they are asked (new `freeze` flag on answer steps). Decision: GO for
+the simulator for Round 1. Known limits are in `services/api/internal/sim/README.md` (mainly: no full screen editor, so learners use
+sed, tee and redirects; no here-documents). Not yet done for the simulator: wiring it into the HTTP API (Phase 3), the Docker, Kubernetes,
+CI/CD, networking-tool and incident challenges (Phase 5 and 6), and a replay test that also reproduces clock advances made by Verify.
+
+Earlier, first result of spike (a) (18 December 2026). `services/api/internal/sim` is a working round 1 simulator for
 `night-shift-onboarding` behind the `terminal.Backend` interface, with a playable terminal (`go run ./cmd/simplay -seed 7`
 from `services/api`). It has 17 commands (hostname, whoami, pwd, uname, echo, id, cat, ls, grep, wc, getent, visudo,
 sudo, useradd, usermod, userdel, plus pipes, `;`, `&&`, `>` and `>>`), 8 gate checks and 3 answer templates, about 1,100
