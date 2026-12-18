@@ -1,0 +1,76 @@
+// Command api runs the hackathon server: REST API, live events and the terminal WebSocket.
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/auth"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/config"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/events"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/httpapi"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/play"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/sim"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/store"
+)
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(logger); err != nil {
+		logger.Error("api stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(logger *slog.Logger) error {
+	settings, err := config.Load()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	storage, err := store.Open(ctx, settings.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer storage.Close()
+
+	simulator, err := sim.New(sim.Config{ChallengeDir: settings.ChallengeDir, ThemeFile: settings.ThemeFile})
+	if err != nil {
+		return err
+	}
+	service := play.New(storage, simulator, auth.NewSessions(storage.Pool, settings.SessionSecret), events.NewHub(), settings)
+	if err := service.SyncCatalog(ctx); err != nil {
+		return err
+	}
+	if err := service.EnsureAdmin(ctx); err != nil {
+		return err
+	}
+
+	server := &http.Server{
+		Addr:              settings.ListenAddr,
+		Handler:           httpapi.New(service, settings, logger).Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = server.Shutdown(shutdown)
+	}()
+
+	logger.Info("api listening", "addr", settings.ListenAddr)
+	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+
+	return nil
+}

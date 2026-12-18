@@ -1,0 +1,303 @@
+// Package httpapi serves the REST API, server-sent events and the terminal WebSocket.
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/auth"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/config"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/play"
+)
+
+// Cookie names for the two kinds of login.
+const (
+	teamCookie  = "hk_team"
+	adminCookie = "hk_admin"
+	apiPrefix   = "/api/v1"
+)
+
+// Server is the HTTP face of the service.
+type Server struct {
+	Play   *play.Service
+	Config *config.Config
+	Logger *slog.Logger
+
+	loginByAddress *auth.Limiter
+	loginByEmail   *auth.Limiter
+	registerLimit  *auth.Limiter
+	wsLimit        *auth.Limiter
+}
+
+// New builds the server.
+func New(service *play.Service, config *config.Config, logger *slog.Logger) *Server {
+	return &Server{
+		Play: service, Config: config, Logger: logger,
+		loginByAddress: auth.NewLimiter(2*time.Second, 10),
+		loginByEmail:   auth.NewLimiter(6*time.Second, 5),
+		registerLimit:  auth.NewLimiter(10*time.Second, 5),
+		wsLimit:        auth.NewLimiter(time.Second, 30),
+	}
+}
+
+// Handler returns the whole API as one http.Handler.
+func (server *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET "+apiPrefix+"/healthz", server.healthz)
+	mux.HandleFunc("GET "+apiPrefix+"/event", server.publicEvent)
+	mux.HandleFunc("GET "+apiPrefix+"/leaderboard", server.leaderboard)
+	mux.HandleFunc("GET "+apiPrefix+"/leaderboard/stream", server.leaderboardStream)
+
+	mux.HandleFunc("POST "+apiPrefix+"/auth/register", server.register)
+	mux.HandleFunc("POST "+apiPrefix+"/auth/login", server.login)
+	mux.HandleFunc("POST "+apiPrefix+"/auth/logout", server.logout)
+	mux.HandleFunc("POST "+apiPrefix+"/auth/change-password", server.team(server.changePassword))
+
+	mux.HandleFunc("GET "+apiPrefix+"/me", server.team(server.me))
+	mux.HandleFunc("GET "+apiPrefix+"/events", server.team(server.teamEvents))
+	mux.HandleFunc("GET "+apiPrefix+"/challenges", server.team(server.listChallenges))
+	mux.HandleFunc("GET "+apiPrefix+"/challenges/{id}", server.team(server.getChallenge))
+	mux.HandleFunc("POST "+apiPrefix+"/challenges/{id}/open", server.team(server.openChallenge))
+	mux.HandleFunc("POST "+apiPrefix+"/challenges/{id}/steps/{step}/verify", server.team(server.verifyStep))
+	mux.HandleFunc("POST "+apiPrefix+"/challenges/{id}/steps/{step}/hint", server.team(server.notYet))
+	mux.HandleFunc("POST "+apiPrefix+"/challenges/{id}/steps/{step}/skip", server.team(server.notYet))
+	mux.HandleFunc("GET "+apiPrefix+"/sessions/{id}/stream", server.terminalStream)
+
+	mux.HandleFunc("POST "+apiPrefix+"/admin/auth/login", server.adminLogin)
+	mux.HandleFunc("GET "+apiPrefix+"/admin/me", server.admin(server.adminMe))
+	mux.HandleFunc("GET "+apiPrefix+"/admin/teams", server.admin(server.adminTeams))
+	mux.HandleFunc("POST "+apiPrefix+"/admin/teams/{id}/{action}", server.admin(server.adminTeamAction))
+	mux.HandleFunc("GET "+apiPrefix+"/admin/challenges", server.admin(server.adminChallenges))
+	mux.HandleFunc("GET "+apiPrefix+"/admin/releases", server.admin(server.adminReleases))
+	mux.HandleFunc("POST "+apiPrefix+"/admin/releases", server.admin(server.adminCreateRelease))
+	mux.HandleFunc("POST "+apiPrefix+"/admin/rounds/{round}/{action}", server.admin(server.adminRoundAction))
+
+	return server.recoverer(server.securityHeaders(mux))
+}
+
+// ---------------------------------------------------------------- responses
+
+type problem struct {
+	Code   string            `json:"code"`
+	Title  string            `json:"title"`
+	Status int               `json:"status"`
+	Detail string            `json:"detail,omitempty"`
+	Fields map[string]string `json:"fields,omitempty"`
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if body != nil {
+		_ = json.NewEncoder(w).Encode(body)
+	}
+}
+
+func writeProblem(w http.ResponseWriter, status int, code string, title string, fields map[string]string) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(problem{Code: code, Title: title, Status: status, Fields: fields})
+}
+
+// fail turns a service error into the right response. Unknown errors are logged and shown as a plain 500.
+func (server *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
+	var fields play.FieldErrors
+	switch {
+	case errors.As(err, &fields):
+		writeProblem(w, http.StatusUnprocessableEntity, "invalid_input", "Some fields need fixing.", fields)
+	case errors.Is(err, play.ErrNotFound):
+		writeProblem(w, http.StatusNotFound, "not_found", "Not found.", nil)
+	case errors.Is(err, play.ErrRoundNotRunning):
+		writeProblem(w, http.StatusConflict, "round_not_running", "The round is not running right now.", nil)
+	case errors.Is(err, play.ErrConflict):
+		writeProblem(w, http.StatusConflict, "conflict", "That is not possible in the current state.", nil)
+	case errors.Is(err, play.ErrRateLimited):
+		w.Header().Set("Retry-After", "2")
+		writeProblem(w, http.StatusTooManyRequests, "rate_limited", "Too many requests. Wait a moment.", nil)
+	case errors.Is(err, play.ErrForbidden):
+		writeProblem(w, http.StatusForbidden, "forbidden", "Not allowed.", nil)
+	case errors.Is(err, play.ErrInvalid):
+		writeProblem(w, http.StatusUnprocessableEntity, "invalid_input", "That request is not valid.", nil)
+	case errors.Is(err, context.Canceled):
+		return
+	default:
+		server.Logger.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+		writeProblem(w, http.StatusInternalServerError, "internal", "Something went wrong on our side.", nil)
+	}
+}
+
+func decode(w http.ResponseWriter, r *http.Request, into any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
+	if err := json.NewDecoder(r.Body).Decode(into); err != nil {
+		writeProblem(w, http.StatusBadRequest, "bad_request", "The request body is not valid JSON.", nil)
+		return false
+	}
+
+	return true
+}
+
+// ---------------------------------------------------------------- middleware
+
+func (server *Server) recoverer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				server.Logger.Error("panic in handler", "path", r.URL.Path, "panic", recovered)
+				writeProblem(w, http.StatusInternalServerError, "internal", "Something went wrong on our side.", nil)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (server *Server) securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := w.Header()
+		header.Set("X-Content-Type-Options", "nosniff")
+		header.Set("Referrer-Policy", "same-origin")
+		header.Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// clientAddress is the caller's address, from X-Forwarded-For when a trusted proxy is in front.
+func (server *Server) clientAddress(r *http.Request) string {
+	if server.Config.TrustProxy {
+		if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+			return strings.TrimSpace(strings.Split(forwarded, ",")[0])
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+
+	return host
+}
+
+// sameOrigin allows a request whose Origin is this host or a configured origin. Requests with no Origin header are fine.
+func (server *Server) sameOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	parsed, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	if parsed.Host == r.Host {
+		return true
+	}
+	for _, allowed := range server.Config.AllowedOrigins {
+		if allowed == origin {
+			return true
+		}
+	}
+
+	return false
+}
+
+type teamContext struct {
+	Team    *play.Team
+	Session *auth.Session
+}
+
+// team wraps a handler that needs a logged in, approved team. State changing requests must also carry the CSRF token.
+func (server *Server) team(handler func(http.ResponseWriter, *http.Request, *teamContext)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie(teamCookie)
+		if err != nil {
+			writeProblem(w, http.StatusUnauthorized, "unauthorized", "Please log in.", nil)
+			return
+		}
+		session, err := server.Play.Sessions.Lookup(r.Context(), auth.KindTeam, cookie.Value)
+		if err != nil {
+			writeProblem(w, http.StatusUnauthorized, "unauthorized", "Please log in.", nil)
+			return
+		}
+		team, err := server.Play.TeamByID(r.Context(), session.TeamID)
+		if err != nil || team.Status != "approved" {
+			writeProblem(w, http.StatusUnauthorized, "unauthorized", "Please log in.", nil)
+			return
+		}
+		if !server.checkWrite(w, r, session) {
+			return
+		}
+		handler(w, r, &teamContext{Team: team, Session: session})
+	}
+}
+
+// checkWrite enforces the Origin and CSRF rules on requests that change something.
+func (server *Server) checkWrite(w http.ResponseWriter, r *http.Request, session *auth.Session) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+	if !server.sameOrigin(r) || !server.Play.Sessions.CheckCSRF(session, r.Header.Get("X-CSRF-Token")) {
+		writeProblem(w, http.StatusForbidden, "csrf", "The request was refused. Reload the page and try again.", nil)
+		return false
+	}
+
+	return true
+}
+
+type adminContext struct {
+	Admin   *play.Admin
+	Session *auth.Session
+}
+
+func (server *Server) admin(handler func(http.ResponseWriter, *http.Request, *adminContext)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie(adminCookie)
+		if err != nil {
+			writeProblem(w, http.StatusUnauthorized, "unauthorized", "Please log in.", nil)
+			return
+		}
+		session, err := server.Play.Sessions.Lookup(r.Context(), auth.KindAdmin, cookie.Value)
+		if err != nil {
+			writeProblem(w, http.StatusUnauthorized, "unauthorized", "Please log in.", nil)
+			return
+		}
+		admin, err := server.Play.AdminByID(r.Context(), session.AdminID)
+		if err != nil {
+			writeProblem(w, http.StatusUnauthorized, "unauthorized", "Please log in.", nil)
+			return
+		}
+		if !server.checkWrite(w, r, session) {
+			return
+		}
+		handler(w, r, &adminContext{Admin: admin, Session: session})
+	}
+}
+
+func (server *Server) setCookie(w http.ResponseWriter, name string, value string, expires time.Time) {
+	http.SetCookie(w, &http.Cookie{
+		Name: name, Value: value, Path: "/", Expires: expires, HttpOnly: true,
+		Secure: server.Config.CookieSecure, SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (server *Server) clearCookie(w http.ResponseWriter, name string) {
+	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: server.Config.CookieSecure, SameSite: http.SameSiteLaxMode})
+}
+
+func (server *Server) healthz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := server.Play.Store.Pool.Ping(ctx); err != nil {
+		writeProblem(w, http.StatusServiceUnavailable, "unhealthy", "The database is not reachable.", nil)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (server *Server) notYet(w http.ResponseWriter, r *http.Request, _ *teamContext) {
+	writeProblem(w, http.StatusNotImplemented, "not_implemented", "This arrives in a later phase.", nil)
+}

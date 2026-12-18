@@ -1,0 +1,252 @@
+package httpapi
+
+import (
+	"encoding/base64"
+	"fmt"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/events"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/play"
+)
+
+func (server *Server) publicEvent(w http.ResponseWriter, r *http.Request) {
+	states, err := server.Play.RoundStates(r.Context())
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"name": server.Config.Event.Name, "edition": server.Config.Event.Edition,
+		"rounds": roundsJSON(states), "serverTime": time.Now().UTC(),
+	})
+}
+
+func roundsJSON(states []play.RoundState) []map[string]any {
+	out := make([]map[string]any, 0, len(states))
+	for _, state := range states {
+		out = append(out, map[string]any{"round": state.Round, "status": state.Status, "startedAt": state.StartedAt, "endedAt": state.EndedAt, "frozen": state.Frozen, "nextReleaseNote": state.NextNote})
+	}
+
+	return out
+}
+
+func summaryJSON(item play.ChallengeSummary) map[string]any {
+	return map[string]any{
+		"id": item.ID, "title": item.Title, "track": item.Track, "difficulty": item.Difficulty, "points": item.Points,
+		"stepCount": item.StepCount, "stepsPassed": item.StepsPassed, "pointsEarned": item.Earned, "releasedAt": item.ReleasedAt,
+	}
+}
+
+func (server *Server) listChallenges(w http.ResponseWriter, r *http.Request, current *teamContext) {
+	list, err := server.Play.ListChallenges(r.Context(), current.Team.ID)
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	track, difficulty, query := r.URL.Query().Get("track"), r.URL.Query().Get("difficulty"), r.URL.Query().Get("q")
+	out := []map[string]any{}
+	for _, item := range list {
+		if (track != "" && item.Track != track) || (difficulty != "" && item.Difficulty != difficulty) {
+			continue
+		}
+		if query != "" && !containsFold(item.Title, query) {
+			continue
+		}
+		out = append(out, summaryJSON(item))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (server *Server) getChallenge(w http.ResponseWriter, r *http.Request, current *teamContext) {
+	detail, err := server.Play.GetChallenge(r.Context(), current.Team.ID, r.PathValue("id"))
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	body := summaryJSON(detail.ChallengeSummary)
+	body["story"] = detail.Story
+	body["hasTerminal"] = detail.HasTerminal
+	steps := make([]map[string]any, 0, len(detail.Steps))
+	for _, step := range detail.Steps {
+		item := map[string]any{"n": step.N, "kind": step.Kind, "prompt": step.Prompt, "weight": step.Weight, "state": step.State, "hintAvailable": step.HintAvailable, "hintUsed": false, "skippable": step.Skippable}
+		if len(step.Options) > 0 {
+			item["options"] = step.Options
+		}
+		steps = append(steps, item)
+	}
+	body["steps"] = steps
+	writeJSON(w, http.StatusOK, body)
+}
+
+func (server *Server) openChallenge(w http.ResponseWriter, r *http.Request, current *teamContext) {
+	result, err := server.Play.Open(r.Context(), current.Team.ID, r.PathValue("id"))
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"sessionId":     result.SessionID,
+		"streamUrl":     apiPrefix + "/sessions/" + result.SessionID + "/stream",
+		"initialOutput": base64.StdEncoding.EncodeToString(result.Initial),
+	})
+}
+
+func (server *Server) verifyStep(w http.ResponseWriter, r *http.Request, current *teamContext) {
+	step, err := strconv.Atoi(r.PathValue("step"))
+	if err != nil {
+		writeProblem(w, http.StatusNotFound, "not_found", "Not found.", nil)
+		return
+	}
+	var body struct {
+		Answer *string `json:"answer"`
+	}
+	if r.ContentLength != 0 && !decode(w, r, &body) {
+		return
+	}
+	outcome, err := server.Play.Verify(r.Context(), current.Team.ID, r.PathValue("id"), step, body.Answer)
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"passed": outcome.Passed, "message": outcome.Message, "challengeComplete": outcome.ChallengeComplete, "totalPoints": outcome.TotalPoints,
+		"step": map[string]any{"n": outcome.Step.N, "state": outcome.Step.State, "pointsAwarded": outcome.Step.PointsAwarded},
+	})
+}
+
+// ---------------------------------------------------------------- leaderboard
+
+func (server *Server) leaderboardJSON(r *http.Request) (map[string]any, error) {
+	rows, err := server.Play.Leaderboard(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	states, err := server.Play.RoundStates(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	frozen := false
+	for _, state := range states {
+		if state.Round == 1 {
+			frozen = state.Frozen
+		}
+	}
+	list := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, map[string]any{"rank": row.Rank, "teamName": row.TeamName, "points": row.Points, "reachedAt": row.ReachedAt, "solved": row.Solved})
+	}
+
+	return map[string]any{"round": 1, "frozen": frozen, "generatedAt": time.Now().UTC(), "rows": list}, nil
+}
+
+func (server *Server) leaderboard(w http.ResponseWriter, r *http.Request) {
+	body, err := server.leaderboardJSON(r)
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=1")
+	writeJSON(w, http.StatusOK, body)
+}
+
+// stream sends server-sent events: a snapshot first, then one every time something changes (at most one a second).
+func (server *Server) stream(w http.ResponseWriter, r *http.Request, topics []string, snapshot func() (string, any, error)) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeProblem(w, http.StatusInternalServerError, "internal", "Streaming is not supported here.", nil)
+		return
+	}
+	header := w.Header()
+	header.Set("Content-Type", "text/event-stream")
+	header.Set("Cache-Control", "no-cache")
+	header.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+
+	merged := make(chan events.Event, 32)
+	for _, topic := range topics {
+		channel, stop := server.Play.Hub.Subscribe(topic)
+		defer stop()
+		go func() {
+			for {
+				select {
+				case event, open := <-channel:
+					if !open {
+						return
+					}
+					select {
+					case merged <- event:
+					default:
+					}
+				case <-r.Context().Done():
+					return
+				}
+			}
+		}()
+	}
+
+	send := func(name string, data any) bool {
+		body, err := jsonString(data)
+		if err != nil {
+			return false
+		}
+		_, err = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, body)
+		flusher.Flush()
+
+		return err == nil
+	}
+	if name, data, err := snapshot(); err == nil {
+		send(name, data)
+	}
+
+	keepAlive := time.NewTicker(25 * time.Second)
+	defer keepAlive.Stop()
+	var last time.Time
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-keepAlive.C:
+			_, _ = fmt.Fprint(w, ": keep-alive\n\n")
+			flusher.Flush()
+		case event := <-merged:
+			// Coalesce bursts: wait out the rest of the second, then send the latest state once.
+			if wait := time.Second - time.Since(last); wait > 0 {
+				time.Sleep(wait)
+				drain(merged)
+			}
+			last = time.Now()
+			if name, data, err := snapshot(); err == nil {
+				if event.Name != "changed" {
+					send(event.Name, event.Data)
+				}
+				send(name, data)
+			}
+		}
+	}
+}
+
+func drain(channel chan events.Event) {
+	for {
+		select {
+		case <-channel:
+		default:
+			return
+		}
+	}
+}
+
+func (server *Server) leaderboardStream(w http.ResponseWriter, r *http.Request) {
+	server.stream(w, r, []string{"leaderboard"}, func() (string, any, error) {
+		body, err := server.leaderboardJSON(r)
+		return "leaderboard", body, err
+	})
+}
+
+func (server *Server) teamEvents(w http.ResponseWriter, r *http.Request, current *teamContext) {
+	server.stream(w, r, []string{"all", "team:" + current.Team.ID}, func() (string, any, error) {
+		standing, err := server.Play.StandingOf(r.Context(), current.Team.ID)
+		return "score", map[string]any{"totalPoints": standing.Points, "rank": standing.Rank}, err
+	})
+}

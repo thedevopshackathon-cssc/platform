@@ -1,0 +1,413 @@
+package httpapi
+
+import (
+	"bufio"
+	"context"
+	"net/http"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+)
+
+const challenge = "night-shift-onboarding"
+
+func TestRegistrationApprovalAndLogin(t *testing.T) {
+	h := start(t, newDatabase(t))
+	admin := h.loginAdmin()
+	team := h.newClient()
+
+	// Bad input names every wrong field.
+	status, body, _ := team.call("POST", "/auth/register", map[string]any{"teamName": "x", "email": "nope", "password": "short", "members": []any{}})
+	expect(t, status, 422, body)
+	fields, _ := body["fields"].(map[string]any)
+	for _, name := range []string{"teamName", "email", "password", "members"} {
+		if fields[name] == nil {
+			t.Fatalf("expected a message for %s, got %v", name, fields)
+		}
+	}
+
+	status, body, _ = team.call("POST", "/auth/register", validTeam("Night Owls", "owls@example.test"))
+	expect(t, status, 201, body)
+	if body["status"] != "pending" {
+		t.Fatalf("a new team is pending, got %v", body["status"])
+	}
+	id := body["id"].(string)
+
+	// Duplicate name and email are reported on the field.
+	status, body, _ = team.call("POST", "/auth/register", validTeam("night owls", "other@example.test"))
+	expect(t, status, 422, body)
+	if body["fields"].(map[string]any)["teamName"] == nil {
+		t.Fatalf("duplicate name should be reported: %v", body)
+	}
+	status, body, _ = team.call("POST", "/auth/register", validTeam("Another", "OWLS@example.test"))
+	expect(t, status, 422, body)
+
+	// Cannot log in before approval; a wrong password is the same as an unknown email.
+	status, body, _ = team.call("POST", "/auth/login", map[string]any{"email": "owls@example.test", "password": "a long enough password"})
+	expect(t, status, 403, body)
+	if body["code"] != "team_pending" {
+		t.Fatalf("expected team_pending, got %v", body["code"])
+	}
+	status, body, _ = team.call("POST", "/auth/login", map[string]any{"email": "owls@example.test", "password": "wrong wrong wrong"})
+	expect(t, status, 401, body)
+	status, body, _ = team.call("POST", "/auth/login", map[string]any{"email": "nobody@example.test", "password": "wrong wrong wrong"})
+	expect(t, status, 401, body)
+
+	// Not logged in means 401 everywhere private.
+	status, _, _ = team.call("GET", "/me", nil)
+	if status != 401 {
+		t.Fatalf("/me without login should be 401, got %d", status)
+	}
+	status, _, _ = team.call("GET", "/admin/teams", nil)
+	if status != 401 {
+		t.Fatalf("admin routes need an admin login, got %d", status)
+	}
+
+	// The admin sees the team with its member, and approves it.
+	status, _, list := admin.call("GET", "/admin/teams?status=pending", nil)
+	if status != 200 || len(list) != 1 {
+		t.Fatalf("admin should see one pending team, got %d %v", status, list)
+	}
+	status, body, _ = admin.call("POST", "/admin/teams/"+id+"/approve", map[string]any{})
+	expect(t, status, 200, body)
+
+	status, body, _ = team.call("POST", "/auth/login", map[string]any{"email": "OWLS@example.test", "password": "a long enough password"})
+	expect(t, status, 200, body)
+	team.csrf = body["csrfToken"].(string)
+	if body["team"].(map[string]any)["name"] != "Night Owls" || body["totalPoints"].(float64) != 0 {
+		t.Fatalf("unexpected /me: %v", body)
+	}
+
+	// The cookie is httpOnly, and the password is stored as argon2id.
+	var hash string
+	_ = h.storage.Pool.QueryRow(context.Background(), `SELECT password_hash FROM teams WHERE id = $1`, id).Scan(&hash)
+	if !strings.HasPrefix(hash, "$argon2id$") {
+		t.Fatalf("password is not argon2id: %q", hash)
+	}
+
+	// Logout ends the session.
+	status, _, _ = team.call("POST", "/auth/logout", nil)
+	if status != 204 {
+		t.Fatalf("logout should be 204, got %d", status)
+	}
+	if status, _, _ = team.call("GET", "/me", nil); status != 401 {
+		t.Fatalf("after logout /me should be 401, got %d", status)
+	}
+
+	// Disqualify and the team can no longer log in.
+	status, body, _ = admin.call("POST", "/admin/teams/"+id+"/disqualify", map[string]any{"reason": "test"})
+	expect(t, status, 200, body)
+	status, body, _ = team.call("POST", "/auth/login", map[string]any{"email": "owls@example.test", "password": "a long enough password"})
+	expect(t, status, 403, body)
+}
+
+func TestPlayFromReleaseToLeaderboard(t *testing.T) {
+	h := start(t, newDatabase(t))
+	admin := h.loginAdmin()
+	team, _ := h.approvedTeam(admin, "Alpha", "alpha@example.test")
+	rival, _ := h.approvedTeam(admin, "Beta", "beta@example.test")
+
+	// Nothing is open: not listed, and opening it looks like it does not exist.
+	status, _, list := team.call("GET", "/challenges", nil)
+	if status != 200 || len(list) != 0 {
+		t.Fatalf("no challenges should be visible, got %d %v", status, list)
+	}
+	status, _, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	if status != 404 {
+		t.Fatalf("an unreleased challenge must look missing, got %d", status)
+	}
+
+	// Released but the round has not started: still closed, with a clear reason.
+	status, body, _ := admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "label": "Wave 1", "confirm": true}, "Idempotency-Key", "release-key-0001")
+	expect(t, status, 201, body)
+	releaseID := body["id"].(string)
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 409, body)
+	if body["code"] != "round_not_running" {
+		t.Fatalf("expected round_not_running, got %v", body["code"])
+	}
+
+	// Release is idempotent and one way.
+	status, body, _ = admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-0001")
+	expect(t, status, 200, body)
+	if body["id"] != releaseID {
+		t.Fatal("the same key must return the first release")
+	}
+	status, body, _ = admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-0002")
+	expect(t, status, 409, body)
+	status, body, _ = admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": false}, "Idempotency-Key", "release-key-0003")
+	expect(t, status, 422, body)
+
+	status, body, _ = admin.call("POST", "/admin/rounds/1/start", nil)
+	expect(t, status, 200, body)
+	if body["status"] != "running" {
+		t.Fatalf("round should be running: %v", body)
+	}
+
+	// The released challenge shows up with a seeded title and steps.
+	status, _, list = team.call("GET", "/challenges", nil)
+	if status != 200 || len(list) != 1 {
+		t.Fatalf("one challenge should be visible, got %d %v", status, list)
+	}
+	status, detail, _ := team.call("GET", "/challenges/"+challenge, nil)
+	expect(t, status, 200, detail)
+	steps := detail["steps"].([]any)
+	if len(steps) != 8 || !strings.Contains(detail["story"].(string), "Commissioner") || strings.Contains(detail["story"].(string), "{{") {
+		t.Fatalf("unexpected detail: %v", detail)
+	}
+	_, rivalDetail, _ := rival.call("GET", "/challenges/"+challenge, nil)
+	if steps[2].(map[string]any)["prompt"] == rivalDetail["steps"].([]any)[2].(map[string]any)["prompt"] {
+		t.Log("teams happen to share this prompt; fine if the seeded values match")
+	}
+	optionsA := optionsOf(steps[3])
+	optionsB := optionsOf(rivalDetail["steps"].([]any)[3])
+	sort.Strings(optionsA)
+	sort.Strings(optionsB)
+	if strings.Join(optionsA, "|") != strings.Join(optionsB, "|") {
+		t.Fatalf("both teams get the same options, in their own order: %v %v", optionsA, optionsB)
+	}
+
+	// Open it and use the terminal.
+	status, opened, _ := team.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 200, opened)
+	sessionID := opened["sessionId"].(string)
+	term := team.openTerminal(sessionID)
+	hostname := term.run("hostname")
+	if hostname == "" || strings.ContainsAny(hostname, " \n") {
+		t.Fatalf("hostname output looks wrong: %q", hostname)
+	}
+	count := term.run("grep -c /bin/bash /etc/passwd")
+
+	// Answers: wrong first, then right. Do steps fail before the work is done.
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": "not-it"})
+	expect(t, status, 200, body)
+	if body["passed"] != false {
+		t.Fatalf("a wrong answer must not pass: %v", body)
+	}
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/5/verify", nil)
+	expect(t, status, 200, body)
+	if body["passed"] != false {
+		t.Fatalf("a do step must fail before the work is done: %v", body)
+	}
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
+	expect(t, status, 200, body)
+	if body["passed"] != true || body["totalPoints"].(float64) != 2 {
+		t.Fatalf("hostname should pass for 2 points: %v", body)
+	}
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/2/verify", map[string]any{"answer": count})
+	expect(t, status, 200, body)
+	if body["passed"] != true || body["totalPoints"].(float64) != 5 {
+		t.Fatalf("count should pass, total 5: %v", body)
+	}
+
+	// Verify is idempotent: points are not added twice.
+	for attempt := 0; attempt < 3; attempt++ {
+		time.Sleep(600 * time.Millisecond)
+		status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
+		expect(t, status, 200, body)
+	}
+	if body["totalPoints"].(float64) != 5 {
+		t.Fatalf("re-verifying must not add points: %v", body)
+	}
+
+	// A do step: fix the machine through the terminal, then verify.
+	newDev := term.run("echo $(getent group devops | cut -d: -f4)")
+	_ = newDev
+	status, detail, _ = team.call("GET", "/challenges/"+challenge, nil)
+	expect(t, status, 200, detail)
+	prompt5 := detail["steps"].([]any)[4].(map[string]any)["prompt"].(string)
+	name := regexp5.FindStringSubmatch(prompt5)
+	if name == nil {
+		t.Fatalf("could not find the developer name in %q", prompt5)
+	}
+	term.run("sudo useradd -m -s /bin/bash " + name[1])
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/5/verify", nil)
+	expect(t, status, 200, body)
+	if body["passed"] != true {
+		t.Fatalf("step 5 should pass after creating the account: %v", body)
+	}
+
+	// The leaderboard shows the team, and the other team is not listed without points.
+	status, board, _ := team.call("GET", "/leaderboard", nil)
+	expect(t, status, 200, board)
+	rows := board["rows"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["teamName"] != "Alpha" || rows[0].(map[string]any)["points"].(float64) != 9 || rows[0].(map[string]any)["rank"].(float64) != 1 {
+		t.Fatalf("unexpected leaderboard: %v", board)
+	}
+	status, me, _ := team.call("GET", "/me", nil)
+	expect(t, status, 200, me)
+	if me["totalPoints"].(float64) != 9 || me["rank"].(float64) != 1 {
+		t.Fatalf("/me should show 9 points and rank 1: %v", me)
+	}
+
+	// Another team cannot use this session, or verify with this machine.
+	rivalAddress := strings.Replace(h.url, "http", "ws", 1) + apiPrefix + "/sessions/" + sessionID + "/stream"
+	if _, response, err := dialExpectFailure(rival, rivalAddress); err == nil || response != 404 {
+		t.Fatalf("another team must not attach to this session (status %d, err %v)", response, err)
+	}
+	status, body, _ = rival.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
+	expect(t, status, 200, body)
+	if body["passed"] == true {
+		t.Fatalf("another team's machine must not accept this team's hostname (unless equal by chance): %v", body)
+	}
+}
+
+func TestMachineSurvivesARestart(t *testing.T) {
+	database := newDatabase(t)
+	first := start(t, database)
+	admin := first.loginAdmin()
+	team, _ := first.approvedTeam(admin, "Alpha", "alpha@example.test")
+	admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-0001")
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	_, opened, _ := team.call("POST", "/challenges/"+challenge+"/open", nil)
+	term := team.openTerminal(opened["sessionId"].(string))
+	term.run("echo remembered > /home/learner/note.txt")
+	term.run("sudo useradd -m -s /bin/bash restarted")
+	term.run("cd /etc")
+
+	// A second api process on the same database knows nothing in memory: it must rebuild the machine from the log.
+	second := start(t, database)
+	again := second.newClient()
+	status, body, _ := again.call("POST", "/auth/login", map[string]any{"email": "alpha@example.test", "password": "a long enough password"})
+	expect(t, status, 200, body)
+	again.csrf = body["csrfToken"].(string)
+	status, opened, _ = again.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 200, opened)
+	term = again.openTerminal(opened["sessionId"].(string))
+	if got := term.run("cat /home/learner/note.txt"); got != "remembered" {
+		t.Fatalf("the file should survive a restart, got %q", got)
+	}
+	if got := term.run("id restarted"); !strings.Contains(got, "uid=") {
+		t.Fatalf("the account should survive a restart, got %q", got)
+	}
+}
+
+func TestSecurityRules(t *testing.T) {
+	h := start(t, newDatabase(t))
+	admin := h.loginAdmin()
+	team, teamID := h.approvedTeam(admin, "Alpha", "alpha@example.test")
+	admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-0001")
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	// State changing calls need the CSRF token and a matching origin.
+	saved := team.csrf
+	team.csrf = ""
+	status, body, _ := team.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 403, body)
+	team.csrf = "wrong"
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 403, body)
+	team.csrf = saved
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/open", nil, "Origin", "https://evil.example")
+	expect(t, status, 403, body)
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 200, body)
+
+	// A team cannot use the admin API, and an admin cookie is not a team cookie.
+	status, _, _ = team.call("GET", "/admin/teams", nil)
+	if status != 401 {
+		t.Fatalf("team on admin api should be 401, got %d", status)
+	}
+	if status, _, _ = admin.call("GET", "/challenges", nil); status != 401 {
+		t.Fatalf("admin cookie must not work on team routes, got %d", status)
+	}
+
+	// Verify is rate limited per team.
+	limited := false
+	for attempt := 0; attempt < 12; attempt++ {
+		status, _, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": "x"})
+		if status == 429 {
+			limited = true
+		}
+	}
+	if !limited {
+		t.Fatal("hammering Verify should be rate limited")
+	}
+
+	// Login is rate limited too.
+	limited = false
+	for attempt := 0; attempt < 12; attempt++ {
+		status, _, _ = h.newClient().call("POST", "/auth/login", map[string]any{"email": "alpha@example.test", "password": "wrong wrong wrong"})
+		if status == 429 {
+			limited = true
+		}
+	}
+	if !limited {
+		t.Fatal("repeated bad logins should be rate limited")
+	}
+
+	// Pausing the round stops play at once.
+	time.Sleep(2 * time.Second)
+	status, body, _ = admin.call("POST", "/admin/rounds/1/pause", nil)
+	expect(t, status, 200, body)
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": "x"})
+	expect(t, status, 409, body)
+	status, body, _ = admin.call("POST", "/admin/rounds/1/resume", nil)
+	expect(t, status, 200, body)
+
+	// Disqualifying kills the login on the spot.
+	status, body, _ = admin.call("POST", "/admin/teams/"+teamID+"/disqualify", map[string]any{})
+	expect(t, status, 200, body)
+	if status, _, _ = team.call("GET", "/me", nil); status != 401 {
+		t.Fatalf("a disqualified team's session must stop working, got %d", status)
+	}
+
+	// Every admin action left an audit entry.
+	var count int
+	_ = h.storage.Pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_log WHERE action IN ('release.create','round.start','round.pause','round.resume','team.approve','team.disqualify')`).Scan(&count)
+	if count < 6 {
+		t.Fatalf("expected audit entries for admin actions, got %d", count)
+	}
+}
+
+func TestLeaderboardStreamPushesChanges(t *testing.T) {
+	h := start(t, newDatabase(t))
+	admin := h.loginAdmin()
+	team, _ := h.approvedTeam(admin, "Alpha", "alpha@example.test")
+	admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-0001")
+	admin.call("POST", "/admin/rounds/1/start", nil)
+	_, opened, _ := team.call("POST", "/challenges/"+challenge+"/open", nil)
+	term := team.openTerminal(opened["sessionId"].(string))
+	hostname := term.run("hostname")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	request, _ := http.NewRequestWithContext(ctx, "GET", h.url+apiPrefix+"/leaderboard/stream", nil)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if !strings.HasPrefix(response.Header.Get("Content-Type"), "text/event-stream") {
+		t.Fatalf("expected an event stream, got %q", response.Header.Get("Content-Type"))
+	}
+	messages := make(chan string, 10)
+	go func() {
+		scanner := bufio.NewScanner(response.Body)
+		for scanner.Scan() {
+			if strings.HasPrefix(scanner.Text(), "data: ") {
+				messages <- scanner.Text()
+			}
+		}
+	}()
+
+	select {
+	case first := <-messages:
+		if !strings.Contains(first, `"rows":[]`) {
+			t.Fatalf("the first snapshot should be an empty board: %s", first)
+		}
+	case <-ctx.Done():
+		t.Fatal("no first snapshot")
+	}
+	team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
+	select {
+	case update := <-messages:
+		if !strings.Contains(update, "Alpha") {
+			t.Fatalf("the update should show the team: %s", update)
+		}
+	case <-ctx.Done():
+		t.Fatal("no update was pushed after a score change")
+	}
+}

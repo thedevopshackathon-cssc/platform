@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -27,6 +28,8 @@ type Sim struct {
 	sessions map[string]*liveSession
 	byTeam   map[string]string
 	counter  int
+	cacheMu  sync.RWMutex
+	cache    map[string]*Challenge
 }
 
 var (
@@ -41,7 +44,7 @@ func New(config Config) (*Sim, error) {
 		return nil, err
 	}
 
-	return &Sim{config: config, vocab: vocab, sessions: map[string]*liveSession{}, byTeam: map[string]string{}}, nil
+	return &Sim{config: config, vocab: vocab, sessions: map[string]*liveSession{}, byTeam: map[string]string{}, cache: map[string]*Challenge{}}, nil
 }
 
 // liveSession is one team's machine for one challenge. All access holds the mutex: one worker per team.
@@ -77,7 +80,7 @@ func (sim *Sim) Start(ctx context.Context, request terminal.StartRequest) (termi
 		return sim.describe(sim.sessions[existing]), nil
 	}
 
-	challenge, err := LoadChallenge(sim.config.ChallengeDir, request.ChallengeID)
+	challenge, err := sim.challenge(request.ChallengeID)
 	if err != nil {
 		return terminal.Session{}, err
 	}
@@ -403,4 +406,96 @@ func (live *liveSession) guardedProcess(data []byte, out *strings.Builder) {
 		}
 	}()
 	live.process(data, out)
+}
+
+// challenge returns a parsed challenge file, read from disk once. The returned value is shared and must not be changed.
+func (sim *Sim) challenge(id string) (*Challenge, error) {
+	sim.cacheMu.RLock()
+	cached := sim.cache[id]
+	sim.cacheMu.RUnlock()
+	if cached != nil {
+		return cached, nil
+	}
+	loaded, err := LoadChallenge(sim.config.ChallengeDir, id)
+	if err != nil {
+		return nil, err
+	}
+	sim.cacheMu.Lock()
+	sim.cache[id] = loaded
+	sim.cacheMu.Unlock()
+
+	return loaded, nil
+}
+
+// ChallengeInfo is a challenge as one team sees it before and after opening it: seeded text, no answers.
+type ChallengeInfo struct {
+	ID     string
+	Title  string
+	Story  string
+	Track  string
+	Points int
+	Steps  []StepInfo
+}
+
+// StepInfo is one step with its text filled for a team.
+type StepInfo struct {
+	N         int
+	Kind      string
+	Weight    int
+	Prompt    string
+	Options   []string
+	Hint      string
+	Skippable bool
+}
+
+// Preview describes a challenge for a team from its seed alone, without building the machine.
+func (sim *Sim) Preview(id string, seed int64) (*ChallengeInfo, error) {
+	challenge, err := sim.challenge(id)
+	if err != nil {
+		return nil, err
+	}
+	values := ResolveSeeds(challenge, sim.vocab, seed)
+	info := &ChallengeInfo{ID: challenge.ID, Title: values.Text(challenge.Title), Story: values.Text(challenge.Story), Track: challenge.Track, Points: challenge.Points}
+	for _, step := range challenge.Steps {
+		options := make([]string, 0, len(step.Options))
+		for _, option := range step.Options {
+			options = append(options, values.Text(option))
+		}
+		info.Steps = append(info.Steps, StepInfo{N: step.N, Kind: step.Kind, Weight: step.Weight, Prompt: values.Text(step.Prompt), Options: options, Hint: values.Text(step.Hint), Skippable: step.Kind == "answer"})
+	}
+
+	return info, nil
+}
+
+// Catalog lists the basic facts of every challenge file in the folder, for loading the database.
+func (sim *Sim) Catalog() ([]Challenge, error) {
+	entries, err := os.ReadDir(sim.config.ChallengeDir)
+	if err != nil {
+		return nil, err
+	}
+	found := []Challenge{}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".yaml") {
+			continue
+		}
+		challenge, err := sim.challenge(strings.TrimSuffix(entry.Name(), ".yaml"))
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, *challenge)
+	}
+
+	return found, nil
+}
+
+// Prompt is the shell prompt of a session, for terminals that redraw the line.
+func (sim *Sim) Prompt(sessionID string) string {
+	live, err := sim.find(sessionID)
+	if err != nil {
+		return "$ "
+	}
+	live.mu.Lock()
+	defer live.mu.Unlock()
+
+	return live.prompt()
 }

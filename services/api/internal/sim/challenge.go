@@ -17,13 +17,16 @@ import (
 
 // Challenge is the part of a challenge file the simulator reads.
 type Challenge struct {
-	ID       string             `yaml:"id"`
-	Title    string             `yaml:"title"`
-	Story    string             `yaml:"story"`
-	Points   int                `yaml:"points"`
-	SeedVars map[string]SeedVar `yaml:"seed_vars"`
-	Machine  MachineSpec        `yaml:"machine"`
-	Steps    []Step             `yaml:"steps"`
+	ID          string             `yaml:"id"`
+	Title       string             `yaml:"title"`
+	Story       string             `yaml:"story"`
+	Points      int                `yaml:"points"`
+	Track       string             `yaml:"track"`
+	Difficulty  string             `yaml:"difficulty"`
+	PackVersion int                `yaml:"pack_version"`
+	SeedVars    map[string]SeedVar `yaml:"seed_vars"`
+	Machine     MachineSpec        `yaml:"machine"`
+	Steps       []Step             `yaml:"steps"`
 }
 
 // SeedVar describes how one per-team value is chosen.
