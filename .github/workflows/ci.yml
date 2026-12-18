@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       web: ${{ steps.filter.outputs.web }}
+      api: ${{ steps.filter.outputs.api }}
+      images: ${{ steps.filter.outputs.images }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -45,6 +47,21 @@ jobs:
               - 'vitest.config.ts'
               - 'Makefile'
               - '.github/workflows/ci.yml'
+            api:
+              - 'services/api/**'
+              - 'api/openapi.yaml'
+              - 'config/**'
+              - 'themes/**'
+              - '.github/workflows/ci.yml'
+            images:
+              - 'services/api/**'
+              - 'infra/**'
+              - 'apps/**'
+              - 'packages/**'
+              - 'config/**'
+              - 'themes/**'
+              - 'pnpm-lock.yaml'
+              - '.dockerignore'
 
   web:
     needs: changes
@@ -61,12 +78,63 @@ jobs:
       - run: make install
       # Lint, typecheck and build only. The full `make check` (with tests) runs on your laptop.
       - run: make ci
+      # The typed client must be regenerated whenever api/openapi.yaml changes.
+      - name: API client is up to date
+        run: |
+          pnpm --filter @hackathon/api-client generate
+          git diff --exit-code packages/api-client/src/schema.d.ts
 
-  # Add Go, runner and nightly jobs here in later phases, and list them in `needs` below.
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      # Vet and build only, like the web job. The tests need the private challenge files and a database; run them on your laptop.
+      - run: go vet ./...
+      - run: go build ./...
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+
+  # The container images build in CI too, so a broken Dockerfile is caught before a deploy.
+  images:
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the api image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/api/Dockerfile
+          push: false
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - name: Build the web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/web.Dockerfile
+          push: false
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+  # Add runner and nightly jobs here in later phases, and list them in `needs` below.
 
   all-checks-passed:
     if: always()
-    needs: [changes, web]
+    needs: [changes, web, api, images]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any job failed or was cancelled

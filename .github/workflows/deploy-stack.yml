@@ -1,0 +1,91 @@
+name: Deploy stack
+
+# Builds the api and web images, pushes them to GitHub's container registry, and (when the server details are set)
+# updates the running server. Started by hand from the Actions tab, or by pushing a tag like v1.0.0.
+#
+# One-time setup, in repository Settings > Secrets and variables > Actions. All optional: without them the images are
+# still built and pushed and the last step says what to do next.
+#   HK_DEPLOY_HOST        address of the server, for example 203.0.113.10
+#   HK_DEPLOY_USER        login name on the server
+#   HK_DEPLOY_SSH_KEY     private key that may log in (a key made only for deploys)
+#   HK_DEPLOY_PATH        folder on the server that holds docker-compose.yml and .env, for example /opt/hackathon
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# Never run two deploys at once, and never cancel one half way.
+concurrency:
+  group: deploy-stack
+  cancel-in-progress: false
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "tag=${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: api image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/api/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/api:${{ steps.meta.outputs.tag }}
+            ghcr.io/${{ github.repository }}/api:latest
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - name: web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/web.Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/web:${{ steps.meta.outputs.tag }}
+            ghcr.io/${{ github.repository }}/web:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HK_DEPLOY_HOST: ${{ secrets.HK_DEPLOY_HOST }}
+      HK_DEPLOY_USER: ${{ secrets.HK_DEPLOY_USER }}
+      HK_DEPLOY_PATH: ${{ secrets.HK_DEPLOY_PATH }}
+    steps:
+      - name: Server details present?
+        id: configured
+        run: |
+          if [ -n "$HK_DEPLOY_HOST" ] && [ -n "$HK_DEPLOY_USER" ] && [ -n "$HK_DEPLOY_PATH" ] && [ -n "${{ secrets.HK_DEPLOY_SSH_KEY }}" ]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No server is configured. The images were pushed to ghcr.io; set the HK_DEPLOY_* secrets to deploy automatically."
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Update the server
+        if: steps.configured.outputs.yes == 'true'
+        run: |
+          install -m 600 /dev/null key
+          printf '%s\n' "${{ secrets.HK_DEPLOY_SSH_KEY }}" > key
+          # The pinned image tag makes a deploy repeatable and a rollback a one-line change.
+          ssh -i key -o StrictHostKeyChecking=accept-new "$HK_DEPLOY_USER@$HK_DEPLOY_HOST" \
+            "cd '$HK_DEPLOY_PATH' && HK_IMAGE_TAG='${{ needs.images.outputs.tag }}' docker compose pull && HK_IMAGE_TAG='${{ needs.images.outputs.tag }}' docker compose up -d"
