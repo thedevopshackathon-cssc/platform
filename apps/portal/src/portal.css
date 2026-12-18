@@ -214,119 +214,115 @@
   color: var(--color-accent);
 }
 
-.portal-steps {
-  list-style: none;
-  margin: 1.5rem 0 0;
-  padding: 0;
-  display: grid;
-  gap: 0;
+.portal-story {
+  margin: 0 0 1.25rem;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
 }
 
-.portal-step {
-  position: relative;
-  padding: 0 0 1.5rem 2.6rem;
-}
-
-.portal-step::before {
-  content: '';
-  position: absolute;
-  left: 0.8rem;
-  top: 1.9rem;
-  bottom: 0;
-  width: 1px;
-  background: var(--ak-line);
-}
-
-.portal-step:last-child {
-  padding-bottom: 0;
-}
-
-.portal-step:last-child::before {
-  display: none;
-}
-
-.portal-step__head {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-height: 1.7rem;
+.portal-story summary {
+  cursor: pointer;
   font-family: var(--font-mono);
   font-size: 0.66rem;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-text-secondary);
 }
 
-.portal-step__node {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: grid;
-  place-items: center;
-  width: 1.7rem;
-  height: 1.7rem;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  background: var(--color-bg);
-  font-size: 0.72rem;
-  letter-spacing: 0;
+.portal-story p {
+  margin-top: 0.6rem;
 }
 
-.portal-step__points {
-  margin-left: auto;
-}
-
-.portal-step--active .portal-step__node {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-accent-text);
-}
-
-.portal-step--active .portal-step__count {
-  color: var(--color-accent);
-}
-
-.portal-step--done .portal-step__node {
-  border-color: var(--color-success);
-  color: var(--color-success);
-}
-
-.portal-step--done .portal-step__points {
-  color: var(--color-success);
-}
-
-.portal-step--done .portal-step__prompt {
-  color: var(--color-text-secondary);
-}
-
-.portal-step--locked {
-  opacity: 0.5;
-}
-
-.portal-step__prompt {
-  margin: 0.6rem 0 0;
-  line-height: 1.5;
-}
-
-.portal-step__locked {
-  margin: 0.6rem 0 0;
-  font-size: 0.88rem;
-  color: var(--color-text-secondary);
-}
-
-.portal-step--active .portal-step__form {
-  margin-top: 0.9rem;
-  padding: 1rem 1.1rem 1.1rem;
+/* One question at a time, as a card. */
+.portal-question {
+  padding: 1.6rem 1.6rem 1.4rem;
   background: var(--color-surface);
   border: 1px solid var(--ak-line);
   border-radius: var(--ak-card);
 }
 
+.portal-question__count {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.portal-segments--steps {
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0.9rem 0 1.6rem;
+}
+
+.portal-segments--steps button {
+  flex: 1;
+  max-width: 2.6rem;
+  height: 0.3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--color-raised);
+  cursor: default;
+}
+
+.portal-segments--steps button:not(:disabled) {
+  cursor: pointer;
+}
+
+.portal-segments--steps button.is-done {
+  background: var(--color-success);
+}
+
+.portal-segments--steps button.is-shown {
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.portal-segments--steps button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.portal-step__prompt {
+  margin: 0 0 1.1rem;
+  font-size: 1.08rem;
+  line-height: 1.5;
+}
+
+.portal-step__done {
+  margin-bottom: 0.8rem;
+  font-size: 0.88rem;
+  color: var(--color-success);
+}
+
 .portal-step__form {
   display: grid;
-  gap: 0.8rem;
-  justify-items: start;
+  gap: 0.9rem;
+  justify-items: stretch;
+}
+
+.portal-step__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.portal-step__points {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.portal-question__foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1.2rem;
 }
 
 .portal-options {
@@ -436,6 +432,8 @@
 .portal-terminal__screen {
   padding: 0.6rem 0.7rem;
   overflow-x: auto;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* A slim scrollbar that matches the page instead of the browser default. */

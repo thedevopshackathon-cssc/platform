@@ -90,27 +90,27 @@ export function ChallengePage()
             <strong>{challenge.pointsEarned ?? 0}</strong> / {challenge.points} pts
           </span>
         </p>
-        {challenge.story ? <p className="ak-lead">{challenge.story}</p> : null}
+        {challenge.story ? (
+          <details className="portal-story" open={challenge.pointsEarned === 0 || challenge.pointsEarned === undefined}>
+            <summary>The story</summary>
+            <p>{challenge.story}</p>
+          </details>
+        ) : null}
 
         {closedReason ? <Notice kind="info">{closedReason}</Notice> : null}
         {solved ? <Notice kind="success">Challenge solved. All {challenge.stepCount} steps are done.</Notice> : null}
 
-        <ol className="portal-steps">
-          {challenge.steps.map((step) => (
-            <StepItem
-              key={step.n}
-              step={step}
-              total={challenge.steps.length}
-              active={current?.n === step.n && !closedReason}
-              challengeId={id}
-              onPassed={() =>
-              {
-                detail.reload();
-                void refresh();
-              }}
-            />
-          ))}
-        </ol>
+        <QuestionCard
+          steps={challenge.steps}
+          current={current?.n}
+          open={!closedReason}
+          challengeId={id}
+          onPassed={() =>
+          {
+            detail.reload();
+            void refresh();
+          }}
+        />
       </div>
 
       <div className="portal-challenge__terminal">
@@ -122,27 +122,104 @@ export function ChallengePage()
   );
 }
 
-type StepItemProps = {
+type QuestionCardProps = {
+  steps: Step[];
+  // The first step not done yet, if any.
+  current: number | undefined;
+  // False while the round is closed.
+  open: boolean;
+  challengeId: string;
+  onPassed: () => void;
+};
+
+// One question at a time, with a segment for every step. Finished steps can be revisited, later ones stay locked.
+function QuestionCard({
+  steps,
+  current,
+  open,
+  challengeId,
+  onPassed,
+}: QuestionCardProps)
+{
+  const [viewing, setViewing] = useState<number | null>(null);
+  const shownNumber = viewing ?? current ?? steps.length;
+  const step = steps.find((item) => item.n === shownNumber) ?? steps[0];
+
+  if (!step)
+  {
+    return null;
+  }
+
+  const passed = step.state === 'passed';
+  const active = open && current === step.n;
+  const following = steps.find((item) => item.n === step.n + 1);
+
+  return (
+    <section className="portal-question" aria-label="Question">
+      <p className="portal-question__count">
+        Question {step.n} of {steps.length}
+      </p>
+      <div className="portal-segments portal-segments--steps" role="group" aria-label="Questions">
+        {steps.map((item) => 
+{
+          const done = item.state === 'passed';
+          const reachable = done || item.n === current;
+
+          return (
+            <button
+              key={item.n}
+              type="button"
+              className={`${done ? 'is-done ' : ''}${item.n === step.n ? 'is-shown' : ''}`}
+              disabled={!reachable}
+              aria-label={`Question ${item.n}${done ? ', done' : ''}`}
+              aria-current={item.n === step.n ? 'step' : undefined}
+              onClick={() => setViewing(item.n === current ? null : item.n)}
+            />
+          );
+        })}
+      </div>
+
+      <StepView
+        key={step.n}
+        step={step}
+        active={active}
+        challengeId={challengeId}
+        onPassed={() =>
+        {
+          setViewing(null);
+          onPassed();
+        }}
+      />
+
+      {passed && following ? (
+        <div className="portal-question__foot">
+          <AppButton variant="ghost" className="ak-btn--small" onClick={() => setViewing(following.n === current ? null : following.n)}>
+            Next question
+          </AppButton>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+type StepViewProps = {
   step: Step;
-  total: number;
   active: boolean;
   challengeId: string;
   onPassed: () => void;
 };
 
-function StepItem({
+function StepView({
   step,
-  total,
   active,
   challengeId,
   onPassed,
-}: StepItemProps)
+}: StepViewProps)
 {
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [busy, setBusy] = useState(false);
   const passed = step.state === 'passed';
-  const locked = !passed && !active;
 
   const check = async () =>
   {
@@ -174,18 +251,10 @@ function StepItem({
   };
 
   return (
-    <li className={`portal-step${passed ? ' portal-step--done' : ''}${active ? ' portal-step--active' : ''}${locked ? ' portal-step--locked' : ''}`} aria-current={active ? 'step' : undefined}>
-      <div className="portal-step__head">
-        <span className="portal-step__node" aria-hidden="true">
-          {passed ? '✓' : step.n}
-        </span>
-        <span className="portal-step__count">
-          Question {step.n} of {total}
-        </span>
-        <span className="portal-step__points">{passed ? `+${step.weight}` : `${step.weight} ${step.weight === 1 ? 'pt' : 'pts'}`}</span>
-      </div>
+    <div className="portal-step" aria-live="polite">
+      <p className="portal-step__prompt">{step.prompt}</p>
 
-      {locked ? <p className="portal-step__locked">Locked until the steps before it are done.</p> : <p className="portal-step__prompt">{step.prompt}</p>}
+      {passed ? <p className="portal-step__done">Done, +{step.weight} {step.weight === 1 ? 'point' : 'points'}</p> : null}
 
       {active ? (
         <form
@@ -208,20 +277,22 @@ function StepItem({
                 ))}
               </fieldset>
             ) : (
-              <input className="ak-input" aria-label="Your answer" value={answer} onChange={(event) => setAnswer(event.target.value)} autoComplete="off" spellCheck={false} />
+              <input className="ak-input" aria-label="Your answer" placeholder="Type your answer" value={answer} onChange={(event) => setAnswer(event.target.value)} autoComplete="off" spellCheck={false} />
             )
           ) : (
             <p className="portal-hint">Make the change in the terminal, then press Verify.</p>
           )}
-          <AppButton type="submit" busy={busy} disabled={step.kind === 'answer' && answer === ''}>
-            {step.kind === 'answer' ? 'Check answer' : 'Verify'}
-          </AppButton>
+          <div className="portal-step__row">
+            <AppButton type="submit" busy={busy} disabled={step.kind === 'answer' && answer === ''}>
+              {step.kind === 'answer' ? 'Check answer' : 'Verify'}
+            </AppButton>
+            <span className="portal-step__points">{step.weight} {step.weight === 1 ? 'pt' : 'pts'}</span>
+          </div>
           <span className={`portal-feedback${feedback ? (feedback.passed ? ' portal-feedback--pass' : ' portal-feedback--fail') : ''}`} role="status">
             {feedback?.message}
           </span>
         </form>
       ) : null}
-
-    </li>
+    </div>
   );
 }

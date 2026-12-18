@@ -54,6 +54,14 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
 
     screen.open(element);
 
+    // The terminal text cannot be selected or copied out, so answers have to be worked out, not pasted from a peer's screen.
+    const noCopy = (event: Event) => event.preventDefault();
+    const selection = screen.onSelectionChange(() => screen.clearSelection());
+    element.addEventListener('copy', noCopy);
+    element.addEventListener('cut', noCopy);
+    element.addEventListener('contextmenu', noCopy);
+    element.addEventListener('selectstart', noCopy);
+
     // Make the 80 columns fit the pane by adjusting the font size, now and whenever the pane changes size.
     const fitFont = () =>
     {
@@ -141,7 +149,7 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
     });
 
     // Browsers treat Ctrl+X as "cut" and Ctrl+C as "copy", so the terminal library may not send them on. nano needs Ctrl+X
-    // to exit and the shell needs Ctrl+C to cancel, so always send them, except Ctrl+C with text selected (that copies).
+    // to exit and the shell needs Ctrl+C to cancel, so always send them.
     const sendRaw = (text: string) =>
     {
       if (socket?.readyState === WebSocket.OPEN)
@@ -165,13 +173,6 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
 
         return false;
       }
-      if (event.key.toLowerCase() === 'c' && screen.hasSelection())
-      {
-        void navigator.clipboard?.writeText(screen.getSelection());
-
-        return false;
-      }
-
       return true;
     });
 
@@ -182,6 +183,11 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
       stopped = true;
       window.clearTimeout(timer);
       keys.dispose();
+      selection.dispose();
+      element.removeEventListener('copy', noCopy);
+      element.removeEventListener('cut', noCopy);
+      element.removeEventListener('contextmenu', noCopy);
+      element.removeEventListener('selectstart', noCopy);
       observer.disconnect();
       socket?.close();
       screen.dispose();
