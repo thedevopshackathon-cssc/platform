@@ -212,6 +212,10 @@ func parseListen(spec string) Listen {
 	if strings.Contains(spec, ":") {
 		address, port, _ := strings.Cut(spec, ":")
 		number, _ := strconv.Atoi(port)
+		if address == "*" || address == "[::]" || address == "" {
+			address = "0.0.0.0"
+		}
+
 		return Listen{Addr: address, Port: number}
 	}
 	number, err := strconv.Atoi(spec)

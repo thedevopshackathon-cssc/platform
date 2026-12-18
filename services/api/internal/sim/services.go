@@ -22,6 +22,7 @@ type Service struct {
 	Listens     []Listen
 	Builtin     bool
 	stopping    bool
+	Masked      bool
 	RestartAt   time.Time
 	Since       time.Time
 }
@@ -97,6 +98,9 @@ func (machine *Machine) serviceProcs(name string) []*Proc {
 
 // startService starts a unit and returns an error message (empty on success).
 func (machine *Machine) startService(service *Service) string {
+	if service.Masked {
+		return "Unit " + service.Name + ".service is masked."
+	}
 	if len(machine.serviceProcs(service.Name)) > 0 {
 		service.Active = "active"
 		return ""
@@ -216,7 +220,12 @@ func (machine *Machine) serviceNames() []string {
 
 // resolveUnit finds a service by name, accepting a trailing .service.
 func (machine *Machine) resolveUnit(name string) *Service {
-	return machine.Services[strings.TrimSuffix(name, ".service")]
+	name = strings.TrimSuffix(name, ".service")
+	if name == "sshd" {
+		name = "ssh"
+	}
+
+	return machine.Services[name]
 }
 
 // statusText renders systemctl status output.

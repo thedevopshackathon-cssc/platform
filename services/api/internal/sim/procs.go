@@ -137,9 +137,14 @@ func (machine *Machine) cronJobs(log bool) []cronJob {
 			}
 			continue
 		}
+		fileEnv := map[string]string{}
 		for _, line := range strings.Split(node.Content, "\n") {
 			line = strings.TrimSpace(line)
-			if line == "" || strings.HasPrefix(line, "#") || strings.Contains(line, "=") && !strings.Contains(line, " ") {
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			if key, value, isAssignment := strings.Cut(line, "="); isAssignment && !strings.ContainsAny(key, " *\t") {
+				fileEnv[strings.TrimSpace(key)] = strings.TrimSpace(value)
 				continue
 			}
 			fields := strings.Fields(line)
@@ -155,7 +160,7 @@ func (machine *Machine) cronJobs(log bool) []cronJob {
 				}
 				continue
 			}
-			jobs = append(jobs, cronJob{File: file, Schedule: fields[:cronFieldCount], User: fields[cronFieldCount], Command: strings.Join(fields[cronFieldCount+1:], " ")})
+			jobs = append(jobs, cronJob{File: file, Schedule: fields[:cronFieldCount], User: fields[cronFieldCount], Command: strings.Join(fields[cronFieldCount+1:], " "), Env: fileEnv})
 		}
 	}
 
@@ -167,6 +172,7 @@ type cronJob struct {
 	Schedule []string
 	User     string
 	Command  string
+	Env      map[string]string
 }
 
 var (
@@ -195,7 +201,11 @@ func (machine *Machine) runCron() {
 			continue
 		}
 
-		shell := &Shell{machine: machine, user: job.User, cwd: "/root", env: map[string]string{"PATH": "/usr/bin:/bin"}, inCron: true}
+		environment := map[string]string{"PATH": "/usr/bin:/bin"}
+		for key, value := range job.Env {
+			environment[key] = value
+		}
+		shell := &Shell{machine: machine, user: job.User, cwd: "/root", env: environment, inCron: true}
 		shell.Exec(job.Command)
 	}
 }

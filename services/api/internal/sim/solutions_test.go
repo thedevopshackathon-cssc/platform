@@ -36,7 +36,8 @@ type Action struct {
 		Extract string `yaml:"extract"`
 		Value   string `yaml:"value"`
 	} `yaml:"answer"`
-	Do int `yaml:"do"`
+	Do   int    `yaml:"do"`
+	Keys string `yaml:"keys"` // raw keystrokes, no newline added (for nano)
 }
 
 // SolutionFile is a challenge's reference solution and its shortcut scripts.
@@ -48,6 +49,11 @@ type SolutionFile struct {
 		Actions    []Action `yaml:"actions"`
 		ExpectFail []int    `yaml:"expect_fail"`
 	} `yaml:"shortcuts"`
+	// Alternatives are other valid ways to fix a step. Each runs on a fresh machine and the listed steps must pass.
+	Alternatives map[string]struct {
+		Actions    []Action `yaml:"actions"`
+		ExpectPass []int    `yaml:"expect_pass"`
+	} `yaml:"alternatives"`
 }
 
 var promptPattern = regexp.MustCompile(`learner@[^:\s]+:[^$\n]*\$ `)
@@ -133,6 +139,12 @@ func (p *player) perform(actions []Action) {
 			if !p.verify(action.Answer.Step, value) {
 				p.t.Fatalf("answer step %d rejected %q\ntranscript:\n%s", action.Answer.Step, value, p.transcript.String())
 			}
+		case action.Keys != "":
+			out, err := p.sim.Input(context.Background(), p.session.ID, []byte(p.text(action.Keys)))
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			fmt.Fprintf(&p.transcript, "[keys %q]\n%s", action.Keys, ansiPattern.ReplaceAllString(string(out), ""))
 		case action.Do > 0:
 			if !p.verify(action.Do, "") {
 				p.t.Fatalf("do step %d did not pass\ntranscript:\n%s", action.Do, p.transcript.String())
@@ -223,6 +235,17 @@ func TestEveryChallengeSolutionAndShortcuts(t *testing.T) {
 				}
 				if points != challenge.Points {
 					t.Fatalf("seed %d: %d points, want %d", seed, points, challenge.Points)
+				}
+
+				// 3b. Each alternative valid fix makes the listed steps pass.
+				for name, alternative := range solution.Alternatives {
+					other := newPlayer(t, sim, fmt.Sprintf("alt-%s-%d", name, seed), solution.ID, seed)
+					other.perform(alternative.Actions)
+					for _, step := range alternative.ExpectPass {
+						if !other.verify(step, "") {
+							t.Fatalf("seed %d: alternative %s does not pass step %d\n%s", seed, name, step, other.transcript.String())
+						}
+					}
 				}
 
 				// 3. Each shortcut leaves the listed steps failing.

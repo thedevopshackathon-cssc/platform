@@ -21,6 +21,9 @@ func registerExtra() {
 	builtins["ifconfig"] = func(c *cmd) result { return cmdIP(&cmd{args: []string{"addr"}, eff: c.eff, shell: c.shell}) }
 	builtins["ping"] = cmdPing
 	builtins["groups"] = cmdGroups
+	builtins["service"] = cmdService
+	builtins["tr"] = cmdTr
+	builtins["export"] = cmdExport
 }
 
 func cmdType(c *cmd) result {

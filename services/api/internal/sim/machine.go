@@ -16,6 +16,7 @@ type User struct {
 	Shell  string
 	Groups []string // supplementary groups
 	Home   bool
+	Locked bool // password locked with usermod -L or passwd -l
 }
 
 // Machine is the whole virtual computer. Every change goes through commands, so replay from seed plus log is exact.

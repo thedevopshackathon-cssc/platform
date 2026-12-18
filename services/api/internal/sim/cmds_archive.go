@@ -87,27 +87,36 @@ func cmdTar(c *cmd) result {
 		return result{out: fmt.Sprintf("tar (child): %s: Cannot open: Permission denied\n", archive), status: 2}
 	}
 	created := []ArchiveMember{}
+	warning := ""
 	for _, member := range members {
 		source := path.Join(directory, member)
+		if strings.HasPrefix(member, "/") {
+			source = path.Clean(member)
+		}
 		if !machine.FS.Exists(source) {
 			return result{out: fmt.Sprintf("tar: %s: Cannot stat: No such file or directory\n", member), status: 2}
 		}
 		for _, name := range machine.FS.Under(source) {
-			node := machine.FS.Get(name)
-			if node.Dir {
+			node := machine.FS.Lstat(name)
+			if node == nil || node.Dir || node.Link != "" {
 				continue
 			}
 			if !machine.access(c.eff, name, 4) {
 				return result{out: fmt.Sprintf("tar: %s: Cannot open: Permission denied\n", name), status: 2}
 			}
-			created = append(created, ArchiveMember{Name: strings.TrimPrefix(name, strings.TrimSuffix(directory, "/")+"/"), Content: node.Content})
+			stored := strings.TrimPrefix(name, strings.TrimSuffix(directory, "/")+"/")
+			if strings.HasPrefix(member, "/") {
+				stored = strings.TrimPrefix(name, "/")
+				warning = "tar: Removing leading `/' from member names\n"
+			}
+			created = append(created, ArchiveMember{Name: stored, Content: node.Content})
 		}
 	}
 	if err := machine.FS.Put(archive, &Node{Archive: created, Owner: c.eff, Group: c.eff, Mode: 0o644, MTime: machine.Now, ExtraKB: 1}); err != nil {
 		return result{out: "tar: " + err.Error() + "\n", status: 2}
 	}
 
-	return result{}
+	return result{out: warning}
 }
 
 // nearestDir returns the closest existing ancestor folder, so extraction can check where files would first be created.
@@ -156,7 +165,10 @@ func cmdFind(c *cmd) result {
 	names := machine.FS.Under(root)
 	for position := len(names) - 1; position >= 0; position-- {
 		name := names[position]
-		node := machine.FS.Get(name)
+		node := machine.FS.Lstat(name)
+		if node == nil {
+			continue
+		}
 		if (kind == "f" && node.Dir) || (kind == "d" && !node.Dir) {
 			continue
 		}
@@ -193,7 +205,7 @@ func cmdFind(c *cmd) result {
 
 // cmdSed supports s/a/b/[g], /pattern/d, -i, -e and a file or stdin.
 func cmdSed(c *cmd) result {
-	inPlace := false
+	inPlace, extended := false, false
 	scripts := []string{}
 	files := []string{}
 	for index := 0; index < len(c.args); index++ {
@@ -201,7 +213,9 @@ func cmdSed(c *cmd) result {
 		switch {
 		case arg == "-i":
 			inPlace = true
-		case arg == "-n" || arg == "-E" || arg == "-r":
+		case arg == "-E" || arg == "-r":
+			extended = true
+		case arg == "-n":
 		case arg == "-e" && index+1 < len(c.args):
 			index++
 			scripts = append(scripts, c.args[index])
@@ -218,7 +232,7 @@ func cmdSed(c *cmd) result {
 	transform := func(text string) (string, string) {
 		for _, script := range scripts {
 			var problem string
-			text, problem = applySed(text, script)
+			text, problem = applySed(text, script, extended)
 			if problem != "" {
 				return "", problem
 			}
@@ -296,9 +310,16 @@ func parseSubstitute(script string) (string, string, string, bool) {
 	return parts[0], parts[1], parts[2], true
 }
 
-func applySed(text string, script string) (string, string) {
+func applySed(text string, script string, extended bool) (string, string) {
+	convert := func(pattern string) string {
+		if extended {
+			return pattern
+		}
+
+		return breToGo(pattern)
+	}
 	if pattern, replacementText, flags, ok := parseSubstitute(script); ok {
-		expression, err := regexp.Compile(pattern)
+		expression, err := regexp.Compile(convert(pattern))
 		if err != nil {
 			return "", "-e expression #1, char 0: invalid regular expression"
 		}
@@ -315,7 +336,7 @@ func applySed(text string, script string) (string, string) {
 		return strings.Join(lines, "\n"), ""
 	}
 	if strings.HasPrefix(script, "/") && strings.HasSuffix(script, "/d") {
-		expression, err := regexp.Compile(strings.TrimSuffix(strings.TrimPrefix(script, "/"), "/d"))
+		expression, err := regexp.Compile(convert(strings.TrimSuffix(strings.TrimPrefix(script, "/"), "/d")))
 		if err != nil {
 			return "", "-e expression #1, char 0: invalid regular expression"
 		}
@@ -335,4 +356,40 @@ func applySed(text string, script string) (string, string) {
 	}
 
 	return "", "-e expression #1, char 1: unknown command: `" + script[:min(1, len(script))] + "'"
+}
+
+// breToGo turns a POSIX basic regular expression (what grep and sed use by default) into Go syntax.
+// In basic syntax \( \) \{ \} \| \? \+ are operators and the bare characters are literal.
+func breToGo(pattern string) string {
+	out := strings.Builder{}
+	inBracket := false
+	runes := []rune(pattern)
+	for index := 0; index < len(runes); index++ {
+		character := runes[index]
+		switch {
+		case inBracket:
+			out.WriteRune(character)
+			if character == ']' {
+				inBracket = false
+			}
+		case character == '[':
+			inBracket = true
+			out.WriteRune(character)
+		case character == '\\' && index+1 < len(runes):
+			index++
+			if strings.ContainsRune("(){}|?+", runes[index]) {
+				out.WriteRune(runes[index])
+			} else {
+				out.WriteRune(character)
+				out.WriteRune(runes[index])
+			}
+		case strings.ContainsRune("(){}|?+", character):
+			out.WriteRune('\\')
+			out.WriteRune(character)
+		default:
+			out.WriteRune(character)
+		}
+	}
+
+	return out.String()
 }

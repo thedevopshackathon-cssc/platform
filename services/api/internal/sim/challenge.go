@@ -161,6 +161,10 @@ type Step struct {
 
 // LoadChallenge reads one challenge file from a directory of challenge files.
 func LoadChallenge(directory string, id string) (*Challenge, error) {
+	// The id comes from a request, so it must be a plain challenge id and never a path.
+	if !challengeIDPattern.MatchString(id) {
+		return nil, fmt.Errorf("sim: invalid challenge id %q", id)
+	}
 	data, err := os.ReadFile(filepath.Join(directory, id+".yaml"))
 	if err != nil {
 		return nil, fmt.Errorf("sim: read challenge %s: %w", id, err)
@@ -190,6 +194,8 @@ func LoadVocab(themeFile string) (map[string]string, error) {
 
 	return theme.Vocab, nil
 }
+
+var challengeIDPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 var placeholderPattern = regexp.MustCompile(`\{\{\s*([a-z_.0-9]+)\s*\}\}`)
 

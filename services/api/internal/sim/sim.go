@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -57,6 +58,10 @@ type liveSession struct {
 	points    int
 	log       []terminal.LoggedInput
 	editor    *Editor
+
+	// internalErrors counts recovered panics; the tests require it to stay zero.
+	internalErrors int
+	lastPanic      string
 }
 
 // Kind reports the backend name.
@@ -159,8 +164,13 @@ func (sim *Sim) Input(ctx context.Context, sessionID string, data []byte) ([]byt
 
 	live.log = append(live.log, terminal.LoggedInput{Sequence: len(live.log) + 1, Data: append([]byte(nil), data...), At: time.Now()})
 
+	// Input is bounded: a paste of megabytes is refused rather than processed.
+	if len(data) > maxInput {
+		return []byte("bash: input too long\n" + live.prompt()), nil
+	}
+
 	out := strings.Builder{}
-	live.process(data, &out)
+	live.guardedProcess(data, &out)
 
 	// Output is bounded so one command cannot flood the stream.
 	const limit = 64 * 1024
@@ -376,4 +386,21 @@ func (sim *Sim) InEditor(sessionID string) bool {
 	defer live.mu.Unlock()
 
 	return live.editor != nil
+}
+
+// maxInput is the most bytes one Input call accepts.
+const maxInput = 16 * 1024
+
+// guardedProcess runs process and turns an unexpected panic into an error line, so one bad input can never stop the server.
+func (live *liveSession) guardedProcess(data []byte, out *strings.Builder) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			live.editor = nil
+			live.shell.pending = nil
+			out.WriteString(fmt.Sprintf("\x1b[?1049lbash: internal error: %v\n%s", recovered, live.prompt()))
+			live.internalErrors++
+			live.lastPanic = fmt.Sprintf("%v\n%s", recovered, debug.Stack())
+		}
+	}()
+	live.process(data, out)
 }

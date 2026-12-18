@@ -102,7 +102,7 @@ func cmdSystemctl(c *cmd) result {
 		case "cat":
 			content, _ := machine.ReadFile(service.unitFile())
 			out.WriteString("# " + service.unitFile() + "\n" + content)
-		case "start", "stop", "restart", "reload", "enable", "disable":
+		case "start", "stop", "restart", "reload", "enable", "disable", "mask", "unmask":
 			if c.eff != "root" {
 				return authRequired(verb, unit)
 			}
@@ -152,6 +152,11 @@ func (machine *Machine) serviceVerb(service *Service, verb string, now bool) str
 				}
 			}
 		}
+	case "mask":
+		service.Masked, service.Enabled = true, false
+		machine.stopService(service)
+	case "unmask":
+		service.Masked = false
 	case "enable":
 		service.Enabled = true
 		if now && machine.startService(service) != "" {
@@ -791,3 +796,45 @@ func cmdCrontab(c *cmd) result {
 
 var _ = path.Base
 var _ = time.Second
+
+// cmdService is the old SysV style wrapper: service NAME start|stop|restart|reload|status.
+func cmdService(c *cmd) result {
+	if len(c.args) != 2 {
+		return result{out: "Usage: service < option > | --status-all | [ service_name [ command | --full-restart ] ]\n", status: 1}
+	}
+	if c.args[1] == "status" {
+		return cmdSystemctl(&cmd{args: []string{"status", c.args[0]}, eff: c.eff, shell: c.shell})
+	}
+	if c.eff != "root" {
+		return result{out: "service: Interactive authentication required.\n", status: 1}
+	}
+
+	return cmdSystemctl(&cmd{args: []string{c.args[1], c.args[0]}, eff: c.eff, shell: c.shell})
+}
+
+// cmdTr supports tr -d CHARS, which is how \r is stripped from a file.
+func cmdTr(c *cmd) result {
+	if len(c.args) == 2 && c.args[0] == "-d" {
+		set := strings.NewReplacer(`\r`, "\r", `\n`, "\n", `\t`, "\t").Replace(c.args[1])
+		return result{out: strings.Map(func(character rune) rune {
+			if strings.ContainsRune(set, character) {
+				return -1
+			}
+
+			return character
+		}, c.stdin)}
+	}
+
+	return result{out: "tr: only tr -d SET is supported in this lab\n", status: 1}
+}
+
+// cmdExport sets an environment variable for the rest of the session: export NAME=value.
+func cmdExport(c *cmd) result {
+	for _, arg := range c.args {
+		if name, value, found := strings.Cut(arg, "="); found {
+			c.shell.env[name] = value
+		}
+	}
+
+	return result{}
+}

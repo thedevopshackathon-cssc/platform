@@ -247,7 +247,9 @@ func (live *liveSession) answerValue(step Step) (string, error) {
 		for _, child := range machine.FS.Children(argument) {
 			size := 0
 			for _, name := range machine.FS.Under(argument + "/" + child) {
-				size += machine.FS.Get(name).SizeKB()
+				if node := machine.FS.Lstat(name); node != nil {
+					size += node.SizeKB()
+				}
 			}
 			if node := machine.FS.Get(argument + "/" + child); node != nil && node.Dir && size > bestSize {
 				best, bestSize = child, size
@@ -258,7 +260,7 @@ func (live *liveSession) answerValue(step Step) (string, error) {
 	case "file_count":
 		count := 0
 		for _, name := range machine.FS.Under(argument) {
-			if node := machine.FS.Get(name); node != nil && !node.Dir {
+			if node := machine.FS.Lstat(name); node != nil && !node.Dir && node.Link == "" {
 				count++
 			}
 		}

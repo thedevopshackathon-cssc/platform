@@ -97,7 +97,7 @@ func (shell *Shell) tokenize(line string) ([]token, error) {
 			quote, inWord, wasQuoted = character, true, true
 		case character == ' ' || character == '\t':
 			flush()
-		case character == ';' || character == '|' || character == '>':
+		case character == ';' || character == '|' || character == '>' || character == '<':
 			flush()
 			text := string(character)
 			if character == '>' && index+1 < len(runes) && runes[index+1] == '>' {
@@ -171,12 +171,19 @@ func (shell *Shell) pipeline(words []token) result {
 	stdin := ""
 	last := result{}
 	for index, command := range commands {
-		args, redirect, appendMode := shell.splitRedirect(command)
+		args, redirect, appendMode, inputFile := shell.splitRedirect(command)
 		if len(args) == 0 && redirect == "" {
 			return result{out: "bash: syntax error near unexpected token `|'\n", status: 2}
 		}
 		if len(args) == 0 {
 			args = []string{":"}
+		}
+		if inputFile != "" {
+			content, problem := (&cmd{eff: shell.user, shell: shell}).read(inputFile)
+			if problem != "" {
+				return result{out: "bash: " + problem + "\n", status: 1}
+			}
+			stdin = content
 		}
 		last = shell.run(args, stdin, shell.user)
 		stdin = last.out
@@ -193,12 +200,17 @@ func (shell *Shell) pipeline(words []token) result {
 }
 
 // splitRedirect separates arguments from a trailing > or >> and expands wildcards in unquoted words.
-func (shell *Shell) splitRedirect(command []token) ([]string, string, bool) {
+func (shell *Shell) splitRedirect(command []token) ([]string, string, bool, string) {
 	args := []string{}
-	target := ""
+	target, inputFile := "", ""
 	appendMode := false
 	for index := 0; index < len(command); index++ {
 		word := command[index]
+		if word.isOp && word.text == "<" && index+1 < len(command) {
+			inputFile = command[index+1].text
+			index++
+			continue
+		}
 		if word.isOp && (word.text == ">" || word.text == ">>") && index+1 < len(command) {
 			target, appendMode = command[index+1].text, word.text == ">>"
 			index++
@@ -213,7 +225,7 @@ func (shell *Shell) splitRedirect(command []token) ([]string, string, bool) {
 		args = append(args, word.text)
 	}
 
-	return args, target, appendMode
+	return args, target, appendMode, inputFile
 }
 
 // glob expands a wildcard in the last path component.

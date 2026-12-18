@@ -142,6 +142,9 @@ func (live *liveSession) leaf(name string, argument any) (bool, error) {
 		// A full filesystem, or one out of inodes, refuses new files too.
 		usedKB, capKB, usedInodes, capInodes, _ := machine.DiskUsage(directory)
 		return usedKB < capKB && usedInodes < capInodes, nil
+	case "user_locked":
+		user := machine.FindUser(live.text(argument))
+		return user != nil && user.Locked, nil
 	case "user_sudo_none":
 		return len(machine.rulesFor(live.text(argument))) == 0, nil
 	case "disk_free":

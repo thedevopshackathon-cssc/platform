@@ -27,11 +27,12 @@ func init() {
 		"fuser": cmdFuser, "curl": cmdCurl, "dig": cmdDig, "ufw": cmdUfw, "ssh": cmdSsh, "sshd": cmdSshd,
 		"nginx": cmdNginx, "crontab": cmdCrontab,
 	}
-	for _, name := range []string{"useradd", "usermod", "userdel", "deluser", "gpasswd", "groupadd"} {
+	for _, name := range []string{"useradd", "usermod", "userdel", "deluser", "gpasswd", "groupadd", "adduser"} {
 		program := name
 		builtins[program] = func(c *cmd) result { return accounts(c, program) }
 	}
 	registerExtra()
+	builtins["passwd"] = cmdPasswd
 }
 
 // abs makes a path absolute against the shell's folder.
@@ -105,6 +106,9 @@ func cmdCat(c *cmd) result {
 }
 
 func modeString(node *Node) string {
+	if node == nil {
+		return "----------"
+	}
 	kind := "-"
 	if node.Dir {
 		kind = "d"
@@ -133,6 +137,10 @@ func cmdLs(c *cmd) result {
 	out, status := strings.Builder{}, 0
 	for _, target := range targets {
 		full := c.abs(target)
+		if listing, handled := procFdListing(machine, c.eff, full, flags['l'] != ""); handled {
+			out.WriteString(listing)
+			continue
+		}
 		node := machine.FS.Lstat(full)
 		if node == nil {
 			out.WriteString(fmt.Sprintf("ls: cannot access '%s': No such file or directory\n", target))
@@ -246,6 +254,9 @@ func cmdRm(c *cmd) result {
 	recursive := flags['r'] != "" || flags['R'] != ""
 	for _, target := range targets {
 		full := c.abs(target)
+		if full == "/" {
+			return result{out: "rm: it is dangerous to operate recursively on '/'\nrm: use --no-preserve-root to override this failsafe\n", status: 1}
+		}
 		node := machine.FS.Lstat(full)
 		if node == nil {
 			if flags['f'] == "" {
@@ -361,10 +372,10 @@ func cmdLn(c *cmd) result {
 	return result{}
 }
 
-var symbolicMode = regexp.MustCompile(`^([ugoa]*)([+\-=])([rwx]*)$`)
+var symbolicMode = regexp.MustCompile(`^([ugoa]*)([+\-=])([rwxX]*)$`)
 
 // applyMode returns the new permission bits after an octal or symbolic mode string.
-func applyMode(current int, spec string) (int, bool) {
+func applyMode(current int, spec string, isDir bool) (int, bool) {
 	if number, err := strconv.ParseInt(spec, 8, 32); err == nil {
 		return int(number), true
 	}
@@ -380,6 +391,13 @@ func applyMode(current int, spec string) (int, bool) {
 		}
 		bits := 0
 		for _, perm := range perms {
+			if perm == 'X' {
+				if isDir || current&0o111 != 0 {
+					bits |= 1
+				}
+
+				continue
+			}
 			bits |= map[rune]int{'r': 4, 'w': 2, 'x': 1}[perm]
 		}
 		for _, target := range who {
@@ -414,11 +432,14 @@ func cmdChmod(c *cmd) result {
 			names = machine.FS.Under(full)
 		}
 		for _, name := range names {
-			node := machine.FS.Get(name)
+			node := machine.FS.Lstat(name)
+			if node == nil || node.Link != "" {
+				continue
+			}
 			if c.eff != "root" && node.Owner != c.eff {
 				return fail("chmod", "changing permissions of '"+target+"'", "Operation not permitted")
 			}
-			mode, ok := applyMode(node.Mode, rest[0])
+			mode, ok := applyMode(node.Mode, rest[0], node.Dir)
 			if !ok {
 				return result{out: "chmod: invalid mode: '" + rest[0] + "'\n", status: 1}
 			}
@@ -464,7 +485,10 @@ func chownCommon(c *cmd, name string, owner string, group string) result {
 			names = machine.FS.Under(full)
 		}
 		for _, entry := range names {
-			node := machine.FS.Get(entry)
+			node := machine.FS.Lstat(entry)
+			if node == nil {
+				continue
+			}
 			if owner != "" {
 				node.Owner = owner
 			}
@@ -520,6 +544,9 @@ func cmdNamei(c *cmd) result {
 	out.WriteString("f: " + full + "\n")
 	current := ""
 	root := machine.FS.Get("/")
+	if root == nil {
+		root = &Node{Owner: "?", Group: "?"}
+	}
 	out.WriteString(fmt.Sprintf(" %s %-5s %-5s /\n", modeString(root), root.Owner, root.Group))
 	for _, part := range strings.Split(strings.Trim(full, "/"), "/") {
 		current += "/" + part
@@ -561,7 +588,9 @@ func cmdDu(c *cmd) result {
 		}
 		total := 0
 		for _, name := range machine.FS.Under(full) {
-			total += machine.FS.Get(name).SizeKB()
+			if node := machine.FS.Lstat(name); node != nil {
+				total += node.SizeKB()
+			}
 		}
 		if flags['h'] != "" {
 			out.WriteString(fmt.Sprintf("%s\t%s\n", humanKB(max(total, 4)), target))
@@ -813,29 +842,49 @@ func cmdWc(c *cmd) result {
 }
 
 func headTail(c *cmd, head bool) result {
-	count := 10
+	name := map[bool]string{true: "head", false: "tail"}[head]
+	count, fromStart, negative := 10, false, false
 	args := c.args
 	if len(args) >= 2 && args[0] == "-n" {
-		count, args = atoi(args[1]), args[2:]
+		spec := args[1]
+		args = args[2:]
+		switch {
+		case strings.HasPrefix(spec, "+"):
+			fromStart, spec = true, spec[1:]
+		case strings.HasPrefix(spec, "-"):
+			negative, spec = true, spec[1:]
+		}
+		number, err := strconv.Atoi(spec)
+		if err != nil || number < 0 {
+			return result{out: fmt.Sprintf("%s: invalid number of lines: '%s'\n", name, spec), status: 1}
+		}
+		count = number
 	}
 	text := c.stdin
 	if len(args) > 0 {
 		content, problem := c.read(args[0])
 		if problem != "" {
-			return result{out: map[bool]string{true: "head", false: "tail"}[head] + ": cannot open '" + args[0] + "' for reading: " + strings.SplitN(problem, ": ", 2)[1] + "\n", status: 1}
+			return result{out: name + ": cannot open '" + args[0] + "' for reading: " + strings.SplitN(problem, ": ", 2)[len(strings.SplitN(problem, ": ", 2))-1] + "\n", status: 1}
 		}
 		text = content
 	}
-	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 	if text == "" {
 		return result{}
 	}
-	if len(lines) > count {
-		if head {
-			lines = lines[:count]
-		} else {
-			lines = lines[len(lines)-count:]
-		}
+	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	total := len(lines)
+	switch {
+	case head && negative:
+		lines = lines[:max(0, total-count)]
+	case head:
+		lines = lines[:min(count, total)]
+	case fromStart:
+		lines = lines[min(max(count-1, 0), total):]
+	default:
+		lines = lines[max(0, total-count):]
+	}
+	if len(lines) == 0 {
+		return result{}
 	}
 
 	return result{out: strings.Join(lines, "\n") + "\n"}
@@ -845,7 +894,7 @@ func cmdHead(c *cmd) result { return headTail(c, true) }
 func cmdTail(c *cmd) result { return headTail(c, false) }
 
 func cmdGrep(c *cmd) result {
-	quiet, count, ignoreCase, invert, recursive := false, false, false, false, false
+	quiet, count, ignoreCase, invert, recursive, extended := false, false, false, false, false, false
 	positional := []string{}
 	for _, arg := range c.args {
 		if strings.HasPrefix(arg, "-") && len(positional) == 0 && len(arg) > 1 {
@@ -859,7 +908,9 @@ func cmdGrep(c *cmd) result {
 					ignoreCase = true
 				case 'v':
 					invert = true
-				case 'r', 'R', 'E', 'n', 'w', 'H':
+				case 'E':
+					extended = true
+				case 'r', 'R', 'n', 'w', 'H':
 					recursive = recursive || flag == 'r' || flag == 'R'
 				default:
 					return result{out: fmt.Sprintf("grep: invalid option -- '%c'\n", flag), status: 2}
@@ -874,6 +925,9 @@ func cmdGrep(c *cmd) result {
 		return result{out: "Usage: grep [OPTION]... PATTERNS [FILE]...\n", status: 2}
 	}
 	pattern := positional[0]
+	if !extended {
+		pattern = breToGo(pattern)
+	}
 	if ignoreCase {
 		pattern = "(?i)" + pattern
 	}
@@ -960,4 +1014,41 @@ func entrySize(node *Node) int {
 	}
 
 	return len(node.Content) + node.ExtraKB*1024
+}
+
+var procFdPattern = regexp.MustCompile(`^/proc/(\d+)/fd/?$`)
+
+// procFdListing shows /proc/PID/fd, which is how a learner finds the number of a deleted file a process still holds.
+func procFdListing(machine *Machine, user string, full string, long bool) (string, bool) {
+	match := procFdPattern.FindStringSubmatch(full)
+	if match == nil {
+		return "", false
+	}
+	proc := machine.ProcByPID(atoi(match[1]))
+	if proc == nil {
+		return fmt.Sprintf("ls: cannot access '%s': No such file or directory\n", full), true
+	}
+	if user != "root" && proc.User != user {
+		return fmt.Sprintf("ls: cannot open directory '%s': Permission denied\n", full), true
+	}
+	type entry struct{ fd, target string }
+	entries := []entry{{"0", "/dev/null"}, {"1", "/dev/null"}, {"2", "/dev/null"}}
+	next := 3
+	for _, held := range proc.HoldsOpen {
+		entries = append(entries, entry{strconv.Itoa(next), held})
+		next++
+	}
+	if proc.HoldsDeleted != nil {
+		entries = append(entries, entry{strconv.Itoa(next), proc.HoldsDeleted.Path + " (deleted)"})
+	}
+	out := strings.Builder{}
+	for _, item := range entries {
+		if long {
+			out.WriteString(fmt.Sprintf("lrwx------ 1 %-8s %-8s 64 Dec 18 21:00 %s -> %s\n", proc.User, proc.User, item.fd, item.target))
+		} else {
+			out.WriteString(item.fd + "\n")
+		}
+	}
+
+	return out.String(), true
 }
