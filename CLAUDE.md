@@ -18,6 +18,12 @@ Commands (from the repository root):
 - `pnpm run ci` (same as `make ci`): lint, typecheck and build only. This is all GitHub CI runs; no tests there
 - `HACKATHON_THEME=_template pnpm --filter @hackathon/site build` builds with another theme
 
+Run the system (see `infra/README.md`):
+
+- `docker compose -f infra/docker-compose.dev.yml up -d` for the database, then `pnpm dev:api`, `pnpm dev:portal`, `pnpm dev:leaderboard`, `pnpm dev:admin`
+- Go: `cd services/api; go vet ./...; go test ./...` (flow tests need `TEST_DATABASE_URL` and the private challenge repository next to this one)
+- Api settings are `HK_*` environment variables. After changing `api/openapi.yaml` run `pnpm generate:client`
+
 Layout: `apps/` deployables, `packages/` shared code, `themes/` theme packs, `config/` event settings,
 `services/` Go services (later phases), `content/` challenge files, `infra/` deployment, `docs/` notes.
 Solutions never go in this public repository: they live in `challenges-private`.

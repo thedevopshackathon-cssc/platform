@@ -971,6 +971,50 @@ Open (use the default until the human decides):
 
 ## 19. Build log (update at the end of every phase)
 
+### Phase 3: walking skeleton (19 December 2026)
+
+Built and tested: register a team, organiser approval, login, release a challenge, a real terminal in the browser, Verify,
+score recorded, leaderboard updating live, all running in containers. Unlike the plan ("a terminal with fake output") it uses
+the real simulator and all 12 Linux challenges.
+
+What exists:
+- `services/api` (Go): teams, argon2id logins with database-backed sessions (cookie `hk_team` or `hk_admin`, httpOnly, same
+  site), CSRF token derived from the session, Origin checks, rate limits on login, registration, Verify and terminal input;
+  challenge catalog loaded from the private challenge folder into PostgreSQL; releases (one way, idempotent, audit logged);
+  round start, pause, resume, end and freeze flag; per team machines built lazily on first open; every terminal input written to
+  `command_log` before the machine sees it, so after a restart a machine is rebuilt by replay (proved in a test and in a browser);
+  Verify with an idempotent score ledger (unique award per team, challenge, step); leaderboard and per team events over
+  server-sent events; the terminal over a WebSocket with a server-side line editor (echo, backspace, arrows, history, Tab
+  completion, Ctrl+C, Ctrl+U/W/L) that passes raw keys through while nano is open, and redraws nano if the page reloads.
+- `apps/portal`: login, register (up to 4 members), challenge list that updates when something is released, challenge page
+  with seeded story, steps that unlock in order, shuffled answer options, Verify buttons and an xterm.js terminal fitted to
+  the pane. `apps/leaderboard`: live standings, projector mode with `?tv=1`. `apps/admin`: approve, reject or disqualify
+  teams, release challenges behind a confirmation dialog, start, pause and end the round.
+- `packages/api-client` (types generated from `api/openapi.yaml`, with a CI check that they are fresh) and `packages/app-kit`
+  (theme plugin for Vite, shared components and styles). A Go test keeps the served routes and `openapi.yaml` in step.
+- `infra`: api image (distroless), web image (Caddy plus the three apps), compose files, GitHub Actions: CI builds the api and
+  both images; "Deploy stack" pushes images to ghcr.io and updates a server over SSH when the `HK_DEPLOY_*` secrets exist.
+
+Decisions taken (change them if wrong):
+- Every app talks to the api at `/api/v1` on its own origin; Caddy forwards only the paths that app needs (the portal host has
+  no admin paths, the leaderboard host is read only). So cookies are never cross origin.
+- All api settings use the `HK_` prefix (`HK_DATABASE_URL` and so on) so another project's variables on a machine cannot leak in.
+- A team's seed is HMAC(session secret, team, challenge). Changing `HK_SESSION_SECRET` changes every machine; set it once.
+- The terminal is 80 by 24 and the portal shrinks the font to fit it, because nano draws for that size.
+- Browsers treat Ctrl+X as cut, so the portal terminal sends it explicitly; Ctrl+C copies only when text is selected.
+- Verify is limited to about 2 a second per team (burst 6). Steps unlock in order in the screen only; the api accepts any step.
+- Hosting is still open. The images and compose file run on any Linux server with Docker.
+
+Not built yet (planned for Phase 4 and later): hints and skips (the api answers 501), first solver bonus and decay, announcements,
+password reset and team reset, audit log viewer, health page, the countdown display page, the freeze behaviour (the flag is
+stored but the board does not hide changes), the other challenge tracks, backups, and the load test.
+
+Tested: Go integration tests against PostgreSQL 16 (registration, approval, login, release idempotency, play, restart recovery,
+security rules, live stream, route list against the spec) and a full pass in a real browser: registration form, approval,
+challenge release and round start in the admin app, login, terminal commands, nano with Ctrl+O and Ctrl+X, a server restart
+with a page reload in the middle of nano, answer and do steps, live leaderboard, then the same through the container stack
+behind Caddy.
+
 ### Phase 2, part 1: contracts (18 December 2026)
 
 Written and checked (lint, typecheck, 24 tests, Go vet all pass; `pnpm run ci` passes):

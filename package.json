@@ -16,7 +16,15 @@
     "ci": "pnpm lint && pnpm typecheck && pnpm build",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm verify && pnpm check:themes",
     "dev:site": "pnpm --filter @hackathon/site dev",
-    "check:themes": "node scripts/check-themes.mjs"
+    "check:themes": "node scripts/check-themes.mjs",
+    "dev:api": "node scripts/dev-api.mjs",
+    "dev:portal": "pnpm --filter @hackathon/portal dev",
+    "dev:leaderboard": "pnpm --filter @hackathon/leaderboard dev",
+    "dev:admin": "pnpm --filter @hackathon/admin dev",
+    "generate:client": "pnpm --filter @hackathon/api-client generate",
+    "stack:up": "docker compose -f infra/docker-compose.yml --env-file infra/.env up --build -d",
+    "stack:down": "docker compose -f infra/docker-compose.yml --env-file infra/.env down",
+    "stack:logs": "docker compose -f infra/docker-compose.yml --env-file infra/.env logs -f --tail 50"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
