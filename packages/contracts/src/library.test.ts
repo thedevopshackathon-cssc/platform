@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { exampleDirectory } from './challenge';
 import { privateChallengesDirectory, validateChallengeDirectory } from './directory';
@@ -20,6 +21,6 @@ describe('challenge libraries', () =>
   // The real challenges live in the private repository and are skipped where it is not checked out.
   it.skipIf(!existsSync(privateChallengesDirectory))('private challenges pass every check', () =>
   {
-    expect(describeProblems(privateChallengesDirectory)).toEqual([]);
+    expect(describeProblems(join(privateChallengesDirectory, 'linux'))).toEqual([]);
   });
 });

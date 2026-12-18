@@ -380,6 +380,7 @@
               "items": { "type": "string" }
             },
             "shuffle_options": { "type": "boolean", "default": true },
+            "freeze": { "description": "Take the answer from the starting machine instead of the live one, for facts the learner changes later.", "type": "boolean" },
             "answer_from": {
               "description": "Answer template and its arguments, for example service_state(evidence-api). Generated from machine state, so authors do not type the answer.",
               "type": "string",
@@ -481,6 +482,7 @@
           "user_in_group",
           "user_has_sudo",
           "user_sudo_limited",
+          "user_sudo_none",
           "path_executable",
           "path_absent",
           "line_endings",

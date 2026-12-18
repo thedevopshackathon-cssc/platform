@@ -43,6 +43,7 @@ Rules for every check:
 | `user_in_group` | `{ user, group }` | the user is a member of the group |
 | `user_has_sudo` | name | the user can run any command through sudo |
 | `user_sudo_limited` | `{ user, command }` | the user may run only that command through sudo |
+| `user_sudo_none` | name | no sudo rule at all applies to the user, directly or through a group |
 | `sudoers_valid` | true | `visudo -c` passes |
 | `path_executable` | path | the file has the execute bit |
 | `path_absent` | path | nothing exists at the path |
@@ -69,6 +70,9 @@ Rules for every check:
 Token `$pid(name)` in a literal answer expands to the live process id.
 
 ### Answer templates
+
+An answer step reads the live machine when it is verified. Add `freeze: true` to read the starting machine instead, for facts the learner
+changes later (for example how full a disk was before cleaning it).
 
 When an answer step has `options` and the template reads a yes or no fact (`service_state`, `service_enabled`,
 `firewall_state`), the simulator returns yes or no so the options match. Otherwise it returns the real value, for
