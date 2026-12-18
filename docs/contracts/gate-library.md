@@ -44,6 +44,7 @@ Rules for every check:
 | `user_has_sudo` | name | the user can run any command through sudo |
 | `user_sudo_limited` | `{ user, command }` | the user may run only that command through sudo |
 | `user_sudo_none` | name | no sudo rule at all applies to the user, directly or through a group |
+| `user_locked` | name | the password is locked (usermod -L or passwd -l) |
 | `sudoers_valid` | true | `visudo -c` passes |
 | `path_executable` | path | the file has the execute bit |
 | `path_absent` | path | nothing exists at the path |

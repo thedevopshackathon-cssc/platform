@@ -1042,6 +1042,10 @@ Findings: answers must be frozen from the starting machine (done here); Verify u
 should be parsed once and cached. Next for this spike: run a second, harder challenge (`web-server-wont-start`) to test the
 service, process and nginx models before Phase 5 is committed to.
 
+Full test pass (19 December 2026): see `docs/reports/2026-12-19-simulator-test-report.md`. All checks pass; it found and fixed 6 groups of problems (including
+`usermod -a -G`, three crash bugs found by random input, and about 20 commands a learner would reasonably try). The simulator is ready to be
+wired into the API in Phase 3. Not covered: anything through a browser, nano in a real Windows console, human playtesting.
+
 Not started: spikes (b) and (c) and the rest of (a) (Docker plus Sysbox memory and k3d start time on a
 real server; 150 simultaneous connections), the go or change decisions, and the generated `packages/api-client`.
 

@@ -483,6 +483,7 @@
           "user_has_sudo",
           "user_sudo_limited",
           "user_sudo_none",
+          "user_locked",
           "path_executable",
           "path_absent",
           "line_endings",
