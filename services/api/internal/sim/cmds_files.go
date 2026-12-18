@@ -36,7 +36,13 @@ func init() {
 }
 
 // abs makes a path absolute against the shell's folder.
-func (c *cmd) abs(name string) string { return Clean(c.shell.cwd, name) }
+func (c *cmd) abs(name string) string {
+	if name == "~" || strings.HasPrefix(name, "~/") {
+		name = homeOf(c.shell.user) + strings.TrimPrefix(name, "~")
+	}
+
+	return Clean(c.shell.cwd, name)
+}
 
 func (c *cmd) machine() *Machine { return c.shell.machine }
 
@@ -126,57 +132,6 @@ func modeString(node *Node) string {
 	}
 
 	return string(out)
-}
-
-func cmdLs(c *cmd) result {
-	flags, targets := splitFlags(c.args, "")
-	if len(targets) == 0 {
-		targets = []string{"."}
-	}
-	machine := c.machine()
-	out, status := strings.Builder{}, 0
-	for _, target := range targets {
-		full := c.abs(target)
-		if listing, handled := procFdListing(machine, c.eff, full, flags['l'] != ""); handled {
-			out.WriteString(listing)
-			continue
-		}
-		node := machine.FS.Lstat(full)
-		if node == nil {
-			out.WriteString(fmt.Sprintf("ls: cannot access '%s': No such file or directory\n", target))
-			status = 2
-			continue
-		}
-		names := []string{path.Base(full)}
-		base := pathDir(full)
-		if node.Dir && flags['d'] == "" {
-			if !machine.access(c.eff, full, 4) {
-				out.WriteString(fmt.Sprintf("ls: cannot open directory '%s': Permission denied\n", target))
-				status = 2
-				continue
-			}
-			names, base = machine.FS.Children(full), full
-			if len(targets) > 1 {
-				out.WriteString(target + ":\n")
-			}
-		}
-		for _, name := range names {
-			if strings.HasPrefix(name, ".") && flags['a'] == "" {
-				continue
-			}
-			child := machine.FS.Lstat(strings.TrimSuffix(base, "/") + "/" + name)
-			if child == nil {
-				continue
-			}
-			if flags['l'] != "" {
-				out.WriteString(fmt.Sprintf("%s 1 %-8s %-8s %8d %s %s\n", modeString(child), child.Owner, child.Group, entrySize(child), child.MTime.Format("Jan _2 15:04"), name))
-			} else {
-				out.WriteString(name + "\n")
-			}
-		}
-	}
-
-	return result{out: out.String(), status: status}
 }
 
 func cmdCd(c *cmd) result {
@@ -822,148 +777,18 @@ func cmdSh(c *cmd) result {
 		return result{out: sub.Exec(c.args[1])}
 	}
 
-	return result{out: "bash: interactive shells are not available here\n", status: 1}
-}
+	// A bare bash or sh starts a nested shell, as sudo bash does for root. exit comes back.
+	if len(c.args) == 0 && c.shell.depth == 0 {
+		c.shell.switchUser(c.eff, false)
 
-func cmdWc(c *cmd) result {
-	text := c.stdin
-	if len(c.args) > 1 {
-		content, problem := c.read(c.args[len(c.args)-1])
-		if problem != "" {
-			return result{out: "wc: " + problem + "\n", status: 1}
-		}
-		text = content
-	}
-	if len(c.args) > 0 && c.args[0] == "-l" {
-		return result{out: fmt.Sprintf("%d\n", strings.Count(text, "\n"))}
-	}
-
-	return result{out: "wc: only wc -l is supported in this lab\n", status: 1}
-}
-
-func headTail(c *cmd, head bool) result {
-	name := map[bool]string{true: "head", false: "tail"}[head]
-	count, fromStart, negative := 10, false, false
-	args := c.args
-	if len(args) >= 2 && args[0] == "-n" {
-		spec := args[1]
-		args = args[2:]
-		switch {
-		case strings.HasPrefix(spec, "+"):
-			fromStart, spec = true, spec[1:]
-		case strings.HasPrefix(spec, "-"):
-			negative, spec = true, spec[1:]
-		}
-		number, err := strconv.Atoi(spec)
-		if err != nil || number < 0 {
-			return result{out: fmt.Sprintf("%s: invalid number of lines: '%s'\n", name, spec), status: 1}
-		}
-		count = number
-	}
-	text := c.stdin
-	if len(args) > 0 {
-		content, problem := c.read(args[0])
-		if problem != "" {
-			return result{out: name + ": cannot open '" + args[0] + "' for reading: " + strings.SplitN(problem, ": ", 2)[len(strings.SplitN(problem, ": ", 2))-1] + "\n", status: 1}
-		}
-		text = content
-	}
-	if text == "" {
-		return result{}
-	}
-	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-	total := len(lines)
-	switch {
-	case head && negative:
-		lines = lines[:max(0, total-count)]
-	case head:
-		lines = lines[:min(count, total)]
-	case fromStart:
-		lines = lines[min(max(count-1, 0), total):]
-	default:
-		lines = lines[max(0, total-count):]
-	}
-	if len(lines) == 0 {
 		return result{}
 	}
 
-	return result{out: strings.Join(lines, "\n") + "\n"}
+	return result{out: "bash: " + strings.Join(c.args, " ") + ": this lab terminal cannot run scripts that way\n", status: 1}
 }
 
 func cmdHead(c *cmd) result { return headTail(c, true) }
 func cmdTail(c *cmd) result { return headTail(c, false) }
-
-func cmdGrep(c *cmd) result {
-	quiet, count, ignoreCase, invert, recursive, extended := false, false, false, false, false, false
-	positional := []string{}
-	for _, arg := range c.args {
-		if strings.HasPrefix(arg, "-") && len(positional) == 0 && len(arg) > 1 {
-			for _, flag := range arg[1:] {
-				switch flag {
-				case 'q':
-					quiet = true
-				case 'c':
-					count = true
-				case 'i':
-					ignoreCase = true
-				case 'v':
-					invert = true
-				case 'E':
-					extended = true
-				case 'r', 'R', 'n', 'w', 'H':
-					recursive = recursive || flag == 'r' || flag == 'R'
-				default:
-					return result{out: fmt.Sprintf("grep: invalid option -- '%c'\n", flag), status: 2}
-				}
-			}
-			continue
-		}
-		positional = append(positional, arg)
-	}
-	_ = recursive
-	if len(positional) == 0 {
-		return result{out: "Usage: grep [OPTION]... PATTERNS [FILE]...\n", status: 2}
-	}
-	pattern := positional[0]
-	if !extended {
-		pattern = breToGo(pattern)
-	}
-	if ignoreCase {
-		pattern = "(?i)" + pattern
-	}
-	expression, err := regexp.Compile(pattern)
-	if err != nil {
-		return result{out: "grep: Invalid regular expression\n", status: 2}
-	}
-	text := c.stdin
-	if len(positional) > 1 {
-		content, problem := c.read(positional[1])
-		if problem != "" {
-			return result{out: "grep: " + problem + "\n", status: 2}
-		}
-		text = content
-	}
-	matches := []string{}
-	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
-		if line != "" && expression.MatchString(line) != invert {
-			matches = append(matches, line)
-		}
-	}
-	status := 1
-	if len(matches) > 0 {
-		status = 0
-	}
-	switch {
-	case quiet:
-		return result{status: status}
-	case count:
-		return result{out: fmt.Sprintf("%d\n", len(matches)), status: status}
-	case len(matches) == 0:
-		return result{status: status}
-	}
-
-	return result{out: strings.Join(matches, "\n") + "\n"}
-}
 
 func cmdTee(c *cmd) result {
 	flags, targets := splitFlags(c.args, "")

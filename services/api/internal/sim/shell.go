@@ -3,9 +3,12 @@ package sim
 import (
 	"fmt"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 )
+
+var assignmentPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 
 // Shell runs typed command lines against a machine.
 type Shell struct {
@@ -16,6 +19,19 @@ type Shell struct {
 	inCron  bool
 	depth   int
 	pending *Editor // set by nano; the session switches to the editor after the line finishes
+
+	aliases    map[string]string
+	history    []string
+	userStack  []userFrame // who to return to when an "su" or "sudo -i" shell exits
+	lastStatus int
+	heredoc    string // body of a here-document for the next command's input
+	ttyOut     bool   // the command now running writes to the screen, not into a pipe or a file
+}
+
+// userFrame remembers a shell that was left when switching user.
+type userFrame struct {
+	user string
+	cwd  string
 }
 
 type result struct {
@@ -49,7 +65,12 @@ func (shell *Shell) tokenize(line string) ([]token, error) {
 	var quote rune
 	flush := func() {
 		if inWord {
-			tokens = append(tokens, token{text: current.String(), quoted: wasQuoted})
+			word := current.String()
+			// An unquoted ~ at the start of a word is the home folder of whoever is logged in.
+			if !wasQuoted && (word == "~" || strings.HasPrefix(word, "~/")) {
+				word = homeOf(shell.user) + strings.TrimPrefix(word, "~")
+			}
+			tokens = append(tokens, token{text: word, quoted: wasQuoted})
 			current.Reset()
 			inWord, wasQuoted = false, false
 		}
@@ -79,12 +100,24 @@ func (shell *Shell) tokenize(line string) ([]token, error) {
 			}
 			inWord = true
 			index = end - 1
-		case character == '$' && quote != '\'' && index+1 < len(runes) && (runes[index+1] == '_' || runes[index+1] >= 'A' && runes[index+1] <= 'Z'):
-			end := index + 1
-			for end < len(runes) && (runes[end] == '_' || runes[end] >= 'A' && runes[end] <= 'Z') {
+		case character == '$' && quote != '\'' && index+1 < len(runes) && runes[index+1] == '{':
+			end := index + 2
+			for end < len(runes) && runes[end] != '}' {
 				end++
 			}
-			current.WriteString(shell.env[string(runes[index+1:end])])
+			current.WriteString(shell.variable(string(runes[index+2 : min(end, len(runes))])))
+			inWord = true
+			index = min(end, len(runes)-1)
+		case character == '$' && quote != '\'' && index+1 < len(runes) && (runes[index+1] == '?' || runes[index+1] == '$'):
+			current.WriteString(shell.variable(string(runes[index+1])))
+			inWord = true
+			index++
+		case character == '$' && quote != '\'' && index+1 < len(runes) && (runes[index+1] == '_' || runes[index+1] >= 'A' && runes[index+1] <= 'Z' || runes[index+1] >= 'a' && runes[index+1] <= 'z'):
+			end := index + 1
+			for end < len(runes) && (runes[end] == '_' || runes[end] >= 'A' && runes[end] <= 'Z' || runes[end] >= 'a' && runes[end] <= 'z' || runes[end] >= '0' && runes[end] <= '9') {
+				end++
+			}
+			current.WriteString(shell.variable(string(runes[index+1 : end])))
 			inWord = true
 			index = end - 1
 		case quote != 0:
@@ -128,6 +161,23 @@ func (shell *Shell) tokenize(line string) ([]token, error) {
 
 // Exec runs one typed line and returns its output.
 func (shell *Shell) Exec(line string) string {
+	// History expansion: "!!" repeats the last command, and sudo !! repeats it with sudo.
+	prefix := ""
+	if strings.Contains(line, "!!") && len(shell.history) > 0 {
+		last := shell.history[len(shell.history)-1]
+		line = strings.ReplaceAll(line, "!!", last)
+		prefix = line + "\n"
+	}
+	// Keep the line for the history command, the way bash does for a login shell.
+	if shell.depth == 0 && strings.TrimSpace(line) != "" {
+		shell.history = append(shell.history, strings.TrimSpace(strings.TrimPrefix(line, prefix)))
+		if len(shell.history) > 1000 {
+			shell.history = shell.history[1:]
+		}
+	}
+	if text, handled := shell.compound(line); handled {
+		return prefix + text
+	}
 	words, err := shell.tokenize(line)
 	if err != nil {
 		return "bash: " + err.Error() + "\n"
@@ -154,8 +204,23 @@ func (shell *Shell) Exec(line string) string {
 		segment = append(segment, word)
 	}
 	flush(";")
+	shell.lastStatus = status
 
-	return output.String()
+	return prefix + output.String()
+}
+
+// variable returns the value of a shell variable, or of the special parameters $? and $$.
+func (shell *Shell) variable(name string) string {
+	switch name {
+	case "?":
+		return strconv.Itoa(shell.lastStatus)
+	case "$":
+		return "1234"
+	case "PWD":
+		return shell.cwd
+	}
+
+	return shell.env[name]
 }
 
 func (shell *Shell) pipeline(words []token) result {
@@ -185,6 +250,10 @@ func (shell *Shell) pipeline(words []token) result {
 			}
 			stdin = content
 		}
+		if index == 0 && shell.heredoc != "" {
+			stdin, shell.heredoc = shell.heredoc, ""
+		}
+		shell.ttyOut = index == len(commands)-1 && redirect == "" && shell.depth == 0 && !shell.inCron
 		last = shell.run(args, stdin, shell.user)
 		stdin = last.out
 
@@ -288,9 +357,30 @@ func (shell *Shell) run(args []string, stdin string, eff string) result {
 	if args[0] == "sudo" {
 		return shell.sudo(args[1:], stdin)
 	}
+	// A line like NAME=value sets a shell variable.
+	if len(args) == 1 && assignmentPattern.MatchString(args[0]) {
+		name, value, _ := strings.Cut(args[0], "=")
+		shell.env[name] = value
+
+		return result{}
+	}
+	// Aliases (ll, la, l and the ones the learner adds) replace the first word, once.
+	if expansion, found := shell.alias(args[0]); found {
+		words, _ := shell.tokenize(expansion)
+		replaced := []string{}
+		for _, word := range words {
+			replaced = append(replaced, word.text)
+		}
+		args = append(replaced, args[1:]...)
+	}
 	name := args[0]
 	call := &cmd{args: args[1:], stdin: stdin, eff: eff, shell: shell}
 
+	if len(args) == 2 && (args[1] == "--help") {
+		if text, found := helpText(name); found {
+			return result{out: text}
+		}
+	}
 	if handler, found := builtins[name]; found && !strings.Contains(name, "/") {
 		return handler(call)
 	}
@@ -303,6 +393,10 @@ func (shell *Shell) run(args []string, stdin string, eff string) result {
 		if file := dir + "/" + name; shell.machine.FS.Exists(file) {
 			return shell.runFile(file, name, call)
 		}
+	}
+
+	if suggestion, known := notInstalled[name]; known {
+		return result{out: suggestion, status: 127}
 	}
 
 	return result{out: "bash: " + name + ": command not found\n", status: 127}
@@ -345,13 +439,30 @@ func (shell *Shell) runFile(file string, shown string, call *cmd) result {
 func (shell *Shell) sudo(args []string, stdin string) result {
 	machine := shell.machine
 	target := "root"
+	login, interactive := false, false
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
-		if args[0] == "-u" && len(args) > 1 {
-			target = args[1]
-			args = args[2:]
-			continue
+		switch args[0] {
+		case "-u":
+			if len(args) > 1 {
+				target = args[1]
+				args = args[2:]
+				continue
+			}
+		case "-i":
+			login = true
+		case "-s":
+			interactive = true
 		}
 		args = args[1:]
+	}
+	// sudo -i and sudo -s start a root shell, as sudo su does.
+	if len(args) == 0 && (login || interactive) {
+		if !machine.hasSudo(shell.user, []string{"bash"}) {
+			return result{out: fmt.Sprintf("%s is not in the sudoers file.  This incident will be reported.\n", shell.user), status: 1}
+		}
+		shell.switchUser(target, login)
+
+		return result{}
 	}
 	if len(args) == 0 {
 		return result{out: "usage: sudo -h | -K | -k | -V\n", status: 1}
@@ -380,4 +491,93 @@ func commandPath(args []string) string {
 func atoi(text string) int {
 	number, _ := strconv.Atoi(text)
 	return number
+}
+
+// alias returns what an alias stands for. ll, la and l exist from the start, as on Ubuntu.
+func (shell *Shell) alias(name string) (string, bool) {
+	if value, found := shell.aliases[name]; found {
+		return value, true
+	}
+	switch name {
+	case "ll":
+		return "ls -alF", true
+	case "la":
+		return "ls -A", true
+	case "l":
+		return "ls -CF", true
+	}
+
+	return "", false
+}
+
+// homeOf is a user's home folder.
+func homeOf(user string) string {
+	if user == "root" {
+		return "/root"
+	}
+
+	return "/home/" + user
+}
+
+// switchUser starts a shell for another user, as su or sudo -i does. exit returns to the earlier one.
+func (shell *Shell) switchUser(target string, login bool) {
+	shell.userStack = append(shell.userStack, userFrame{user: shell.user, cwd: shell.cwd})
+	shell.user = target
+	if login {
+		shell.cwd = homeOf(target)
+	}
+	shell.env["HOME"], shell.env["USER"] = homeOf(target), target
+}
+
+var (
+	forLoop   = regexp.MustCompile(`^\s*for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(.+?)\s*;\s*do\s+(.+?)\s*;\s*done\s*$`)
+	ifBlock   = regexp.MustCompile(`^\s*if\s+(.+?)\s*;\s*then\s+(.+?)\s*(?:;\s*else\s+(.+?)\s*)?;\s*fi\s*$`)
+	blockWord = regexp.MustCompile(`^\s*(for|if|while|until|case|do|done|then|fi|function)\b`)
+)
+
+// compound runs the one-line for and if forms learners type at a prompt.
+func (shell *Shell) compound(line string) (string, bool) {
+	if match := forLoop.FindStringSubmatch(line); match != nil {
+		list, err := shell.tokenize(match[2])
+		if err != nil {
+			return "bash: " + err.Error() + "\n", true
+		}
+		items := []string{}
+		for _, word := range list {
+			switch {
+			case !word.quoted && strings.ContainsAny(word.text, "*?["):
+				items = append(items, shell.glob(word.text)...)
+			case !word.quoted:
+				items = append(items, strings.Fields(word.text)...)
+			default:
+				items = append(items, word.text)
+			}
+		}
+		out := strings.Builder{}
+		for index, item := range items {
+			if index >= 200 {
+				break
+			}
+			shell.env[match[1]] = item
+			out.WriteString(shell.Exec(match[3]))
+		}
+
+		return out.String(), true
+	}
+	if match := ifBlock.FindStringSubmatch(line); match != nil {
+		out := strings.Builder{}
+		out.WriteString(shell.Exec(match[1]))
+		if shell.lastStatus == 0 {
+			out.WriteString(shell.Exec(match[2]))
+		} else if match[3] != "" {
+			out.WriteString(shell.Exec(match[3]))
+		}
+
+		return out.String(), true
+	}
+	if blockWord.MatchString(line) {
+		return "bash: this lab terminal runs loops and conditions written on one line,\nfor example: for f in *.log; do echo $f; done\n", true
+	}
+
+	return "", false
 }

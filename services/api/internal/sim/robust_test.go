@@ -20,7 +20,7 @@ import (
 // soup builds one random, often nonsensical, line of input from real command names, real paths and shell punctuation.
 func soup(random *rand.Rand, paths []string, names []string) string {
 	flags := []string{"-l", "-a", "-r", "-f", "-R", "-9", "-15", "-s", "-i", "-n", "-t", "-c", "-x", "-z", "-p", "-v", "-u", "-e", "-d", "--now", "-aG", "-m", "-I", "+L1", "-bn1", "-tulpn", "-ef", "aux"}
-	punctuation := []string{"|", ";", "&&", "||", ">", ">>", "$(", ")", "$HOME", "'", "\"", "*", "?", "~", "\\", "{{x}}", "`", "&", "<", "\t", "\x00", "\x7f", "é", "日本", "\r"}
+	punctuation := []string{"|", ";", "&&", "||", ">", ">>", "$(", ")", "$HOME", "'", "\"", "*", "?", "~", "\\", "{{x}}", "`", "&", "<", "\t", "\x00", "\x7f", "é", "日本", "\r", "!!", "${HOME}", "$?", "for x in 1 2; do echo $x; done", "if true; then echo a; fi", "~root", "su", "-", "--help", "-A1", "-o"}
 	words := []string{"nginx", "root", "learner", "80", "22", "0", "-1", "99999", "localhost", "/", ".", "..", "x", "sudo", "ufw", "allow", "start", "stop", "status", "enable", "reload"}
 	pick := func(list []string) string { return list[random.Intn(len(list))] }
 

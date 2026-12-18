@@ -187,6 +187,11 @@ func (machine *Machine) baseImage() {
 		group   string
 		mode    int
 	}{
+		"/home/learner/.bashrc":              {skelBashrc, "learner", "learner", 0o644},
+		"/home/learner/.profile":             {skelProfile, "learner", "learner", 0o644},
+		"/home/learner/.bash_logout":         {"# ~/.bash_logout: executed by bash(1) when login shell exits.\n", "learner", "learner", 0o644},
+		"/root/.bashrc":                      {skelBashrc, "root", "root", 0o644},
+		"/root/.profile":                     {skelProfile, "root", "root", 0o644},
 		"/etc/nginx/nginx.conf":              {baseNginxConf, "root", "root", 0o644},
 		"/etc/nginx/sites-available/default": {"server { listen 80 default_server; root /var/www/html; index index.html; }\n", "root", "root", 0o644},
 		"/var/www/html/index.html":           {"<h1>Welcome to nginx!</h1>\n", "root", "root", 0o644},
@@ -421,3 +426,7 @@ func (machine *Machine) generateLog(path string) string {
 
 	return strings.Join(lines, "\n") + "\n"
 }
+
+const skelBashrc = "# ~/.bashrc: executed by bash(1) for non-login shells.\n\n# If not running interactively, don't do anything\ncase $- in\n    *i*) ;;\n      *) return;;\nesac\n\nHISTCONTROL=ignoreboth\nHISTSIZE=1000\nHISTFILESIZE=2000\n\nalias ll='ls -alF'\nalias la='ls -A'\nalias l='ls -CF'\n"
+
+const skelProfile = "# ~/.profile: executed by the command interpreter for login shells.\n\nif [ -n \"$BASH_VERSION\" ]; then\n    if [ -f \"$HOME/.bashrc\" ]; then\n\t. \"$HOME/.bashrc\"\n    fi\nfi\n"

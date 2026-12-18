@@ -135,12 +135,20 @@ func (sim *Sim) describe(live *liveSession) terminal.Session {
 }
 
 func (live *liveSession) prompt() string {
+	user := live.shell.user
+	home := homeOf(user)
 	folder := live.shell.cwd
-	if folder == "/home/learner" {
+	if folder == home {
 		folder = "~"
+	} else if strings.HasPrefix(folder, home+"/") {
+		folder = "~" + strings.TrimPrefix(folder, home)
+	}
+	sign := "$"
+	if user == "root" {
+		sign = "#"
 	}
 
-	return "learner@" + live.machine.Hostname + ":" + folder + "$ "
+	return user + "@" + live.machine.Hostname + ":" + folder + sign + " "
 }
 
 func (sim *Sim) find(sessionID string) (*liveSession, error) {

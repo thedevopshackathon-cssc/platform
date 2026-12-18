@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"path"
 	"regexp"
-	"strconv"
 	"strings"
 )
 
@@ -128,84 +127,9 @@ func nearestDir(machine *Machine, name string) string {
 	return name
 }
 
-func cmdFind(c *cmd) result {
-	machine := c.machine()
-	if len(c.args) == 0 {
-		c.args = []string{"."}
-	}
-	root := c.abs(c.args[0])
-	if !machine.FS.Exists(root) {
-		return result{out: fmt.Sprintf("find: '%s': No such file or directory\n", c.args[0]), status: 1}
-	}
-	kind, namePattern, mtime, perm := "", "", 0, ""
-	del := false
-	for index := 1; index < len(c.args); index++ {
-		switch c.args[index] {
-		case "-type":
-			index++
-			kind = c.args[index]
-		case "-name":
-			index++
-			namePattern = c.args[index]
-		case "-mtime":
-			index++
-			mtime, _ = strconv.Atoi(strings.TrimPrefix(c.args[index], "+"))
-		case "-perm":
-			index++
-			perm = c.args[index]
-		case "-delete":
-			del = true
-		case "-print":
-		default:
-			return result{out: fmt.Sprintf("find: unknown predicate `%s'\n", c.args[index]), status: 1}
-		}
-	}
-
-	out := strings.Builder{}
-	names := machine.FS.Under(root)
-	for position := len(names) - 1; position >= 0; position-- {
-		name := names[position]
-		node := machine.FS.Lstat(name)
-		if node == nil {
-			continue
-		}
-		if (kind == "f" && node.Dir) || (kind == "d" && !node.Dir) {
-			continue
-		}
-		if namePattern != "" {
-			if ok, _ := path.Match(namePattern, path.Base(name)); !ok {
-				continue
-			}
-		}
-		if mtime > 0 && machine.Now.Sub(node.MTime).Hours()/24 < float64(mtime) {
-			continue
-		}
-		if strings.HasPrefix(perm, "-") {
-			want, _ := strconv.ParseInt(strings.TrimPrefix(perm, "-"), 8, 32)
-			if node.Mode&int(want) != int(want) {
-				continue
-			}
-		}
-		if del {
-			if name == root {
-				continue
-			}
-			if !machine.canCreateIn(c.eff, pathDir(name)) {
-				out.WriteString(fmt.Sprintf("find: cannot delete '%s': Permission denied\n", name))
-				continue
-			}
-			machine.deleteNode(name)
-			continue
-		}
-		out.WriteString(name + "\n")
-	}
-
-	return result{out: out.String()}
-}
-
 // cmdSed supports s/a/b/[g], /pattern/d, -i, -e and a file or stdin.
 func cmdSed(c *cmd) result {
-	inPlace, extended := false, false
+	inPlace, extended, quiet := false, false, false
 	scripts := []string{}
 	files := []string{}
 	for index := 0; index < len(c.args); index++ {
@@ -215,7 +139,9 @@ func cmdSed(c *cmd) result {
 			inPlace = true
 		case arg == "-E" || arg == "-r":
 			extended = true
-		case arg == "-n":
+		case arg == "-n" || arg == "--quiet" || arg == "--silent":
+			quiet = true
+		case arg == "-s" || arg == "--regexp-extended" && false:
 		case arg == "-e" && index+1 < len(c.args):
 			index++
 			scripts = append(scripts, c.args[index])
@@ -230,15 +156,7 @@ func cmdSed(c *cmd) result {
 	}
 	machine := c.machine()
 	transform := func(text string) (string, string) {
-		for _, script := range scripts {
-			var problem string
-			text, problem = applySed(text, script, extended)
-			if problem != "" {
-				return "", problem
-			}
-		}
-
-		return text, ""
+		return sedRun(text, scripts, quiet, extended)
 	}
 
 	if len(files) == 0 {
