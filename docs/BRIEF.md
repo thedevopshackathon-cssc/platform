@@ -1010,7 +1010,25 @@ gate, template and machine section used, and each challenge still needs its solu
 `challenges-private` (Phase 6). Several labs were lightly renamed (for example lab 11's wait for cron now uses a virtual
 clock), and the original lab 16 and 17 checks that ran from a second container become `reachable_from_outside`.
 
-Not started: the three risk spikes (simulator with about 15 commands; Docker plus Sysbox memory and k3d start time on a
+Spike (a), the simulator, first result (18 December 2026). `services/api/internal/sim` is a working round 1 simulator for
+`night-shift-onboarding` behind the `terminal.Backend` interface, with a playable terminal (`go run ./cmd/simplay -seed 7`
+from `services/api`). It has 17 commands (hostname, whoami, pwd, uname, echo, id, cat, ls, grep, wc, getent, visudo,
+sudo, useradd, usermod, userdel, plus pipes, `;`, `&&`, `>` and `>>`), 8 gate checks and 3 answer templates, about 1,100
+lines of Go with tests. Measured: all 8 steps solve to 25 of 25 points using only shell output for the facts; every do step
+fails on the starting machine; shortcuts (root group instead of sudo, userdel without -r) are rejected; commands without
+sudo are denied and a redirect into /etc fails even with sudo, as on a real server; unsupported commands and flags print
+realistic errors. Replay from seed plus command log rebuilt the machine exactly after a simulated restart. 150 teams at
+once: 1.1 ms and about 20 KB per session to start (mostly parsing the challenge file, which should be cached), 15 ms to run
+about 15 commands and 8 verifies for all 150, and the Go race detector (run in Docker, because the local compiler has no
+64-bit cgo) found nothing. Decision: GO for the simulator approach, with one caveat. This was the simplest challenge
+(accounts and files only). Services and systemd, processes and cron on a virtual clock, nginx config checks, mounts and
+disk usage, ufw, DNS and SSH are not tried yet, and those carry the real cost: 12 Linux challenges use about 25 gate
+checks, 45 answer templates and 8 machine sections. Rough estimate for the full simulator: 4,000 to 8,000 lines of Go.
+Findings: answers must be frozen from the starting machine (done here); Verify uses 1-based step numbers; challenge files
+should be parsed once and cached. Next for this spike: run a second, harder challenge (`web-server-wont-start`) to test the
+service, process and nginx models before Phase 5 is committed to.
+
+Not started: spikes (b) and (c) and the rest of (a) (Docker plus Sysbox memory and k3d start time on a
 real server; 150 simultaneous connections), the go or change decisions, and the generated `packages/api-client`.
 
 ### End of day, 16 December 2026: Phase 1 status
