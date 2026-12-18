@@ -1,0 +1,67 @@
+.lb-live {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-warning);
+}
+
+.lb-live::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.lb-live--on {
+  color: var(--color-success);
+}
+
+.lb-number {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-rank {
+  width: 4.5rem;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.4rem;
+}
+
+.lb-team {
+  font-weight: 650;
+}
+
+.lb-points {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.25rem;
+  color: var(--color-accent);
+}
+
+.lb-time {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.lb-row--1 .lb-rank { color: var(--color-rank-gold); }
+.lb-row--2 .lb-rank { color: var(--color-rank-silver); }
+.lb-row--3 .lb-rank { color: var(--color-rank-bronze); }
+
+.lb--tv {
+  font-size: 1.45rem;
+}
+
+.lb--tv .ak-table th,
+.lb--tv .ak-table td {
+  padding: 1rem 1.25rem;
+}
+
+.lb--tv .lb-rank {
+  font-size: 2.2rem;
+}

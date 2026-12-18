@@ -1,0 +1,201 @@
+import { useEffect, useRef, useState } from 'react';
+import { Terminal } from '@xterm/xterm';
+
+type Status = 'connecting' | 'open' | 'reconnecting' | 'lost';
+
+const encoder = new TextEncoder();
+const maxAttempts = 8;
+
+// Reads a CSS variable set by the theme.
+function cssVariable(name: string): string
+{
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+type TerminalViewProps = {
+  // Path of the WebSocket for this machine, from opening the challenge.
+  streamUrl: string;
+};
+
+// The team's machine in the browser. Keystrokes go to the server, which edits the line and runs the commands. The screen is
+// fixed at 80 by 24 because that is the size nano draws for.
+export function TerminalView({ streamUrl }: TerminalViewProps)
+{
+  const container = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<Status>('connecting');
+
+  useEffect(() =>
+  {
+    const element = container.current;
+
+    if (!element)
+    {
+      return undefined;
+    }
+
+    // Step 1: the screen, coloured from the theme.
+    const screen = new Terminal({
+      cols: 80,
+      rows: 24,
+      cursorBlink: true,
+      fontFamily: cssVariable('--font-mono') || 'monospace',
+      fontSize: 14,
+      scrollback: 2000,
+      theme: {
+        background: cssVariable('--color-terminal-bg'),
+        foreground: cssVariable('--color-terminal-text'),
+        cursor: cssVariable('--color-accent'),
+        green: cssVariable('--color-terminal-prompt'),
+        red: cssVariable('--color-terminal-error'),
+        blue: cssVariable('--color-terminal-path'),
+      },
+    });
+
+    screen.open(element);
+
+    // Make the 80 columns fit the pane by adjusting the font size, now and whenever the pane changes size.
+    const fitFont = () =>
+    {
+      const grid = element.querySelector<HTMLElement>('.xterm-screen');
+
+      if (!grid || grid.offsetWidth === 0)
+      {
+        return;
+      }
+
+      const current = screen.options.fontSize ?? 14;
+      const available = element.clientWidth - 24;
+      const target = Math.max(9, Math.min(16, Math.floor(((current * available) / grid.offsetWidth) * 10) / 10));
+
+      if (Math.abs(target - current) > 0.2)
+      {
+        screen.options.fontSize = target;
+      }
+    };
+    const observer = new ResizeObserver(fitFont);
+
+    observer.observe(element);
+    void document.fonts.ready.then(fitFont);
+
+    // Step 2: the connection, which comes back by itself if it drops.
+    let socket: WebSocket | null = null;
+    let attempts = 0;
+    let stopped = false;
+    let timer: number | undefined;
+
+    const connect = () =>
+    {
+      const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+
+      socket = new WebSocket(`${scheme}//${window.location.host}${streamUrl}`);
+      socket.binaryType = 'arraybuffer';
+
+      socket.onopen = () =>
+      {
+        attempts = 0;
+        setStatus('open');
+        screen.focus();
+      };
+
+      socket.onmessage = (message: MessageEvent<ArrayBuffer>) =>
+      {
+        screen.write(new Uint8Array(message.data));
+      };
+
+      socket.onclose = () =>
+      {
+        if (stopped)
+        {
+          return;
+        }
+
+        attempts += 1;
+
+        if (attempts > maxAttempts)
+        {
+          setStatus('lost');
+
+          return;
+        }
+
+        setStatus('reconnecting');
+        timer = window.setTimeout(connect, Math.min(500 * 2 ** attempts, 8000));
+      };
+    };
+
+    // Step 3: keystrokes out, in pieces small enough for the server's limit (a paste can be long).
+    const keys = screen.onData((data) =>
+    {
+      if (socket?.readyState !== WebSocket.OPEN)
+      {
+        return;
+      }
+
+      const bytes = encoder.encode(data);
+
+      for (let start = 0; start < bytes.length; start += 4096)
+      {
+        socket.send(bytes.slice(start, start + 4096));
+      }
+    });
+
+    // Browsers treat Ctrl+X as "cut" and Ctrl+C as "copy", so the terminal library may not send them on. nano needs Ctrl+X
+    // to exit and the shell needs Ctrl+C to cancel, so always send them, except Ctrl+C with text selected (that copies).
+    const sendRaw = (text: string) =>
+    {
+      if (socket?.readyState === WebSocket.OPEN)
+      {
+        socket.send(encoder.encode(text));
+      }
+    };
+
+    screen.attachCustomKeyEventHandler((event) =>
+    {
+      const plainControl = event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey;
+
+      if (event.type !== 'keydown' || !plainControl)
+      {
+        return true;
+      }
+      if (event.key.toLowerCase() === 'x')
+      {
+        event.preventDefault();
+        sendRaw('\x18');
+
+        return false;
+      }
+      if (event.key.toLowerCase() === 'c' && screen.hasSelection())
+      {
+        void navigator.clipboard?.writeText(screen.getSelection());
+
+        return false;
+      }
+
+      return true;
+    });
+
+    connect();
+
+    return () =>
+    {
+      stopped = true;
+      window.clearTimeout(timer);
+      keys.dispose();
+      observer.disconnect();
+      socket?.close();
+      screen.dispose();
+    };
+  }, [streamUrl]);
+
+  return (
+    <div className="portal-terminal">
+      <div className="portal-terminal__bar">
+        <span className={`portal-terminal__dot portal-terminal__dot--${status}`} aria-hidden="true" />
+        <span role="status">
+          {status === 'open' ? 'Connected' : status === 'connecting' ? 'Connecting' : status === 'reconnecting' ? 'Connection lost, reconnecting' : 'Disconnected. Reload the page.'}
+        </span>
+      </div>
+      <div ref={container} className="portal-terminal__screen" aria-label="Terminal" />
+    </div>
+  );
+}

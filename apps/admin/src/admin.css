@@ -1,0 +1,47 @@
+.admin-narrow {
+  max-width: 28rem;
+  margin: 3rem auto;
+}
+
+.admin-who,
+.admin-muted {
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.admin-actions--second {
+  margin-top: 0.75rem;
+}
+
+.admin-members,
+.admin-history {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.admin-history li {
+  margin-bottom: 0.4rem;
+}
+
+.admin-release-controls {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.admin-label {
+  width: 14rem;
+}
+
+.admin-state {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
