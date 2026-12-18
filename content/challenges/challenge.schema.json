@@ -1,0 +1,517 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thedevopshackathon-cssc.github.io/platform/schemas/challenge.schema.json",
+  "title": "Challenge file",
+  "description": "One challenge: a short guided story of steps. Technical core (machine, faults, steps, gates) never changes with the theme. Narrative text may use {{vocab.key}} placeholders filled from the active theme pack and {{seed_var}} placeholders filled per team. See docs/BRIEF.md section 10.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "track", "difficulty", "points", "rounds", "backend", "steps", "tests"],
+  "properties": {
+    "id": {
+      "description": "Stable identifier, also the file name without .yaml. Never reused for a different challenge.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "title": { "$ref": "#/$defs/text" },
+    "story": {
+      "description": "Narrative skin shown above the first step. Placeholders allowed.",
+      "$ref": "#/$defs/text"
+    },
+    "track": {
+      "description": "Label so committees can reweight tracks. Matches tracks in config/event.yaml.",
+      "enum": ["linux", "docker", "kubernetes", "cicd", "networking", "incident"]
+    },
+    "difficulty": { "enum": ["easy", "medium", "hard"] },
+    "points": {
+      "description": "Base points. Step weights must add up to this number (checked by the semantic validator).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "rounds": {
+      "description": "Rounds this challenge may appear in.",
+      "type": "array",
+      "items": { "enum": [1, 2] },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "backend": {
+      "description": "Which terminal backend serves the machine. 'none' is for incident triage, which has no terminal.",
+      "enum": ["simulator", "runner", "none"]
+    },
+    "machine": {
+      "description": "Initial machine state. Required unless backend is 'none'.",
+      "$ref": "#/$defs/machine"
+    },
+    "seed_vars": {
+      "description": "Per-team seeded values. Derived from the team seed, so replay gives the same values.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "additionalProperties": { "$ref": "#/$defs/seedVar" }
+    },
+    "evidence": {
+      "description": "Seeded alerts, log excerpts and metric snapshots for incident triage (backend none). Each item is a text template.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "body"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "kind": { "enum": ["alert", "log", "metrics", "deploy", "note"] },
+          "title": { "$ref": "#/$defs/text" },
+          "body": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "steps": {
+      "description": "10 to 15 steps (6 to 8 allowed for the easiest early Linux challenges, so the schema allows 6 to 15 and the semantic validator enforces the rest).",
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 15,
+      "items": { "$ref": "#/$defs/step" }
+    },
+    "tests": {
+      "description": "Every challenge has an automated test: the check fails at the start, passes after the reference fix, and rejects known shortcuts. Solutions live in the private repository, never here.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference_solution", "shortcuts"],
+      "properties": {
+        "reference_solution": {
+          "description": "Id of the solution script in challenges-private.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "shortcuts": {
+          "description": "Ids of lazy-fix scripts in challenges-private that the gates must reject (kill the process, chmod 777, run as root, and so on). May be empty only for answer-only challenges.",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "uniqueItems": true
+        }
+      }
+    },
+    "design": {
+      "description": "Authoring notes kept in the same file: which labs were combined, how it was hardened, the reference fix and known pitfalls. Never shown to teams. Only files in the private repository may fill reference_fix.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_labs", "combined", "hardening", "reference_fix"],
+      "properties": {
+        "source_labs": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 20 }, "minItems": 1 },
+        "combined": { "description": "How the labs were merged into one story.", "type": "string" },
+        "hardening": { "description": "What was added beyond the original labs (seeding, chained steps, noise, rejected shortcuts).", "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "reference_fix": { "description": "The intended fix, step by step, in plain words.", "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "pitfalls": { "description": "Known issues to test (self-matching checks, container limits, bypasses).", "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "authors": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "pack_version": {
+      "description": "Bumped on any change after release so the api can detect drift.",
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "backend": { "const": "none" } } },
+      "then": { "required": ["evidence"], "not": { "required": ["machine"] } },
+      "else": { "required": ["machine"] }
+    }
+  ],
+
+  "$defs": {
+    "text": {
+      "description": "Display text. Plain text with optional {{placeholders}}. No em dashes in visible copy.",
+      "type": "string",
+      "minLength": 1,
+      "not": { "pattern": "—" }
+    },
+
+    "seedVar": {
+      "oneOf": [
+        {
+          "description": "One value picked from a list.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pick"],
+          "properties": {
+            "pick": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "type": ["string", "integer"] }
+            }
+          }
+        },
+        {
+          "description": "An integer in an inclusive range.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["range"],
+          "properties": {
+            "range": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "integer" }
+            }
+          }
+        },
+        {
+          "description": "A random hex token of a given length.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["hex"],
+          "properties": {
+            "hex": { "type": "integer", "minimum": 4, "maximum": 64 }
+          }
+        }
+      ]
+    },
+
+    "machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image"],
+      "properties": {
+        "image": {
+          "description": "Named machine image. For the simulator this selects a starting virtual filesystem and process table; for the runner it selects a container image.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "hostname": { "description": "Machine hostname. May be a seed placeholder.", "type": "string" },
+        "files": {
+          "description": "Files to create. Keys are absolute paths.",
+          "type": "object",
+          "propertyNames": { "pattern": "^(/|\\{\\{)" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "content": { "type": "string" },
+              "owner": { "type": "string" },
+              "group": { "type": "string" },
+              "mode": { "type": "string", "pattern": "^[0-7]{3,4}$" },
+              "dir": { "description": "Create a directory instead of a file.", "type": "boolean" },
+              "size_mb": { "description": "Fill the file with this many megabytes of filler. May be a seed placeholder.", "type": ["integer", "string"] }
+            }
+          }
+        },
+        "users": {
+          "description": "Accounts that exist at the start. The learner account always exists with passwordless sudo.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "shell": { "type": "string" },
+              "groups": { "type": "array", "items": { "type": "string" } },
+              "home": { "type": "boolean", "default": true },
+              "repeat": { "description": "Create this many copies, with {{i}} in the name replaced by 1, 2, 3 and so on. May be a seed placeholder.", "type": ["integer", "string"] }
+            }
+          }
+        },
+        "groups": {
+          "description": "Extra groups to create (groups named in users are created automatically).",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "mounts": {
+          "description": "Small separate filesystems (tmpfs style) with a size and optionally a limited inode count.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "size_mb"],
+            "properties": {
+              "path": { "type": "string", "pattern": "^(/|\\{\\{)" },
+              "size_mb": { "type": "integer", "minimum": 1 },
+              "inodes": { "type": "integer", "minimum": 100 }
+            }
+          }
+        },
+        "fill": {
+          "description": "Fill a directory with filler so a mount or disk starts nearly full.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+              "path": { "type": "string", "pattern": "^(/|\\{\\{)" },
+              "size_mb": { "type": "integer", "minimum": 1 },
+              "files": { "description": "Number of empty files (uses inodes, not space).", "type": "integer", "minimum": 1 },
+              "name_pattern": { "type": "string" }
+            }
+          }
+        },
+        "archives": {
+          "description": "tar.gz archives to create. Members map archive paths to content.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "members"],
+            "properties": {
+              "path": { "type": "string", "pattern": "^(/|\\{\\{)" },
+              "members": { "type": "object", "additionalProperties": { "type": "string" } },
+              "mtime_days_ago": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "firewall": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tool": { "enum": ["ufw"] },
+            "active": { "type": "boolean" },
+            "default_incoming": { "enum": ["allow", "deny"] },
+            "allow": { "type": "array", "items": { "type": ["string", "integer"] } }
+          }
+        },
+        "resolver": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "nameservers": { "description": "Contents of /etc/resolv.conf.", "type": "array", "items": { "type": "string" } },
+            "local_dns": {
+              "description": "A working DNS server on this machine and the records it serves.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["listen", "records"],
+              "properties": {
+                "listen": { "type": "string" },
+                "records": { "type": "object", "additionalProperties": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "ssh_keypair": {
+          "description": "Create a key pair for a user; the public key is installed in authorized_keys.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["user", "private_key"],
+          "properties": {
+            "user": { "type": "string" },
+            "private_key": { "type": "string", "pattern": "^(/|\\{\\{)" }
+          }
+        },
+        "services": {
+          "description": "systemd style services and their starting state.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": { "enum": ["active", "inactive", "failed", "activating"] },
+              "exec": { "type": "string" },
+              "listens": { "type": ["string", "integer"] },
+              "user": { "type": "string" },
+              "fault": { "type": "string" },
+              "enabled": { "description": "Starts at boot.", "type": "boolean" },
+              "restart": { "enum": ["no", "on-failure", "always"] },
+              "description": { "type": "string" },
+              "dies_after_seconds": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "processes": {
+          "description": "Background processes that exist at the start.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "user": { "type": "string" },
+              "listens": { "type": ["string", "integer"] },
+              "cpu_percent": { "type": "integer", "minimum": 1, "maximum": 100 },
+              "ignores": { "description": "Signals the process ignores.", "type": "array", "items": { "enum": ["TERM", "INT", "HUP"] } },
+              "zombie_children": { "type": "integer", "minimum": 1 },
+              "holds_deleted": {
+                "description": "The process holds an open file that was already deleted.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path", "size_mb"],
+                "properties": { "path": { "type": "string" }, "size_mb": { "type": ["integer", "string"] } }
+              },
+              "holds_open": { "description": "Files the process keeps open for writing. Deleting such a file does not free its space.", "type": "array", "items": { "type": "string" } },
+              "respawned_by": { "description": "Path of the cron file or unit that starts it again if it dies.", "type": "string" },
+              "unit": { "description": "Service that started it, if any.", "type": "string" }
+            }
+          }
+        },
+        "faults": {
+          "description": "Faults present from the start (more can be injected by on_pass).",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+
+    "step": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["n", "kind", "weight", "prompt"],
+      "properties": {
+        "n": { "description": "1-based position. Consecutive, checked by the semantic validator.", "type": "integer", "minimum": 1, "maximum": 15 },
+        "kind": { "enum": ["answer", "do"] },
+        "weight": { "type": "integer", "minimum": 1 },
+        "prompt": { "$ref": "#/$defs/text" },
+        "hint": {
+          "description": "Revealed on request. Costs points (config/event.yaml scoring.hintCostPercent).",
+          "$ref": "#/$defs/text"
+        }
+      },
+      "oneOf": [
+        {
+          "description": "Answer step: a multiple-choice or typed answer found by looking at the team's own machine.",
+          "properties": {
+            "kind": { "const": "answer" },
+            "options": {
+              "description": "Multiple-choice options. Omit for a typed answer. Shuffled per team unless shuffle_options is false.",
+              "type": "array",
+              "minItems": 2,
+              "uniqueItems": true,
+              "items": { "type": "string" }
+            },
+            "shuffle_options": { "type": "boolean", "default": true },
+            "answer_from": {
+              "description": "Answer template and its arguments, for example service_state(evidence-api). Generated from machine state, so authors do not type the answer.",
+              "type": "string",
+              "pattern": "^[a-z_]+\\(.*\\)$"
+            },
+            "answer": {
+              "description": "A literal answer, for steps (such as incident triage) that are not derived from machine state. May use seed placeholders.",
+              "type": "string"
+            },
+            "accept": {
+              "description": "How a typed answer is compared.",
+              "enum": ["exact", "trimmed", "case_insensitive", "number"],
+              "default": "trimmed"
+            }
+          },
+          "required": ["kind"],
+          "oneOf": [
+            { "required": ["answer_from"] },
+            { "required": ["answer"] }
+          ],
+          "not": { "anyOf": [{ "required": ["gate"] }, { "required": ["on_pass"] }] }
+        },
+        {
+          "description": "Do step: the team changes the machine and Verify checks the resulting state.",
+          "properties": {
+            "kind": { "const": "do" },
+            "gate": { "$ref": "#/$defs/gate" },
+            "on_pass": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "inject_fault": {
+                  "description": "A new fault revealed when this step passes.",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": ["kind", "gate"],
+          "not": {
+            "anyOf": [
+              { "required": ["options"] },
+              { "required": ["answer_from"] },
+              { "required": ["answer"] }
+            ]
+          }
+        }
+      ]
+    },
+
+    "gate": {
+      "description": "The rule deciding whether a do step passed. Checks look at results or evidence, never at 'typed the expected command'. Composed with all, any and not from leaf checks in the gate library.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["all"],
+          "properties": { "all": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/gate" } } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["any"],
+          "properties": { "any": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/gate" } } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["not"],
+          "properties": { "not": { "$ref": "#/$defs/gate" } }
+        },
+        { "$ref": "#/$defs/gateLeaf" }
+      ]
+    },
+
+    "gateLeaf": {
+      "description": "Exactly one check from the gate library. The key is the check name and the value its argument. The library is documented in docs/contracts/gate-library.md and implemented in the simulator and the runner check script.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "propertyNames": {
+        "enum": [
+          "service_active",
+          "service_enabled",
+          "stays_active_for",
+          "port_owner",
+          "port_listening",
+          "file_contains",
+          "file_absent",
+          "file_exists",
+          "path_owner",
+          "path_mode",
+          "process_alive",
+          "process_absent",
+          "process_user",
+          "no_zombies",
+          "user_exists",
+          "user_absent",
+          "user_in_group",
+          "user_has_sudo",
+          "user_sudo_limited",
+          "path_executable",
+          "path_absent",
+          "line_endings",
+          "command_on_path",
+          "command_output",
+          "no_world_writable",
+          "file_unchanged",
+          "archive_contains",
+          "disk_free",
+          "inodes_free",
+          "can_create_file",
+          "cron_ran_within",
+          "firewall_active",
+          "firewall_allows",
+          "ssh_login_works",
+          "name_resolves",
+          "listens_on",
+          "reachable_from_outside",
+          "sudoers_valid",
+          "container_running",
+          "container_healthy",
+          "image_tag",
+          "pod_ready",
+          "deployment_available",
+          "pipeline_green",
+          "http_status",
+          "dns_answer",
+          "cert_valid_for",
+          "config_valid"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,106 @@
+# Worked example of the challenge file format (docs/BRIEF.md section 10).
+# Files in _example/ are validated by the contracts tests but never released.
+id: gcpd-evidence-api-down
+title: "The {{vocab.evidence_api}} is down"
+story: "The {{vocab.authority}} lost access to the {{vocab.evidence_api}} an hour ago. Find out why and bring it back without breaking the {{squatter_name}}."
+track: linux
+difficulty: medium
+points: 25
+rounds: [1]
+backend: simulator
+
+machine:
+  image: ubuntu-24-basic
+  services:
+    evidence-api:
+      state: failed
+      exec: "/opt/evidence/bin/api --port {{api_port}}"
+      listens: "{{api_port}}"
+      user: evidence
+  processes:
+    - { name: "{{squatter_name}}", user: root, listens: "{{api_port}}" }
+  files:
+    /var/log/evidence/api.log:
+      content: ""
+      owner: root
+      group: root
+      mode: "640"
+
+seed_vars:
+  api_port: { pick: [8081, 8082, 8090, 9001] }
+  squatter_name: { pick: ["{{vocab.sync_service}}", "{{vocab.report_service}}"] }
+
+steps:
+  - n: 1
+    kind: answer
+    weight: 1
+    prompt: "The {{vocab.evidence_api}} is down. What state does systemd report?"
+    options: [failed, inactive, activating, active]
+    answer_from: service_state(evidence-api)
+  - n: 2
+    kind: answer
+    weight: 2
+    prompt: "Which port was the service configured to listen on?"
+    answer_from: service_port(evidence-api)
+    accept: number
+  - n: 3
+    kind: answer
+    weight: 2
+    prompt: "Which process already listens on that port?"
+    answer_from: port_owner(api_port)
+    hint: "Look for listening sockets and the process that owns each one."
+  - n: 4
+    kind: answer
+    weight: 2
+    prompt: "Which user does that process run as?"
+    options: [root, evidence, www-data, nobody]
+    answer_from: process_user(squatter_name)
+  - n: 5
+    kind: answer
+    weight: 2
+    prompt: "What does the last error line in the service log say?"
+    options: ["address already in use", "permission denied", "no such file", "out of memory"]
+    answer_from: log_last_error(evidence-api)
+  - n: 6
+    kind: do
+    weight: 4
+    prompt: "Keep that process running. Get the API up on another port."
+    gate:
+      all:
+        - { service_active: evidence-api }
+        - { process_alive: "{{squatter_name}}" }
+    on_pass:
+      inject_fault: "evidence-api dies after 10s: permission denied on its log file"
+  - n: 7
+    kind: answer
+    weight: 2
+    prompt: "Which file does the service say it cannot write?"
+    answer_from: log_file_in_error(evidence-api)
+  - n: 8
+    kind: answer
+    weight: 2
+    prompt: "Who owns that file right now?"
+    options: [root, evidence, syslog, nobody]
+    answer_from: path_owner(/var/log/evidence/api.log)
+  - n: 9
+    kind: do
+    weight: 4
+    prompt: "Let the service write its log without making the file world writable."
+    gate:
+      all:
+        - { path_owner: { path: /var/log/evidence/api.log, owner: evidence } }
+        - { not: { path_mode: { path: /var/log/evidence/api.log, mode: "777" } } }
+  - n: 10
+    kind: do
+    weight: 4
+    prompt: "Confirm the API stays healthy."
+    gate:
+      all:
+        - { service_active: evidence-api }
+        - { stays_active_for: { service: evidence-api, seconds: 20 } }
+
+tests:
+  reference_solution: gcpd-evidence-api-down
+  shortcuts:
+    - gcpd-evidence-api-down-kill-squatter
+    - gcpd-evidence-api-down-chmod-777

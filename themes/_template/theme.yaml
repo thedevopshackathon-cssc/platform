@@ -75,6 +75,10 @@ vocab:
   evidence_service: records-api
   sync_service: sync-agent
   operation: Template Edition
+  news_site: Metro Gazette
+  archive_service: records-archive
+  report_service: city-report
+  market_site: Metro Market
 
 assets:
   logo: logo.svg

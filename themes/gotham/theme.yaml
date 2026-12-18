@@ -88,6 +88,10 @@ vocab:
   evidence_service: evidence-api
   sync_service: sync-agent
   operation: Operation Gotham
+  news_site: Gotham Gazette
+  archive_service: case-archive
+  report_service: crime-report
+  market_site: Gotham Market
 
 assets:
   logo: logo.webp
