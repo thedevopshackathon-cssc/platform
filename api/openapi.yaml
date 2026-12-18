@@ -13,7 +13,7 @@ info:
       `X-CSRF-Token` header (value from `GET /me` or `GET /admin/me`).
     - Releases are admin actions only. No endpoint or timer opens a challenge by itself.
 servers:
-  - url: /v1
+  - url: /api/v1
 tags:
   - { name: public, description: No login. Cacheable. }
   - { name: auth, description: Team and admin login. }
