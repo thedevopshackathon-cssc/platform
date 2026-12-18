@@ -1,0 +1,1054 @@
+openapi: 3.1.0
+info:
+  title: The DevOps Hackathon API
+  version: 0.1.0
+  description: |
+    One Go service owning auth, teams, challenges, release, scoring and admin actions.
+    Front-end clients (packages/api-client) are generated from this file. See docs/BRIEF.md sections 8, 9, 11 and 15.
+
+    Conventions:
+    - Times are RFC 3339 and come from the server clock.
+    - Errors use the `Problem` body (RFC 9457 style) with a stable `code`.
+    - Team and admin sessions are httpOnly, secure, same-site cookies. Every state-changing request also sends the
+      `X-CSRF-Token` header (value from `GET /me` or `GET /admin/me`).
+    - Releases are admin actions only. No endpoint or timer opens a challenge by itself.
+servers:
+  - url: /v1
+tags:
+  - { name: public, description: No login. Cacheable. }
+  - { name: auth, description: Team and admin login. }
+  - { name: portal, description: Team only. }
+  - { name: admin, description: Organiser only. }
+
+paths:
+  /event:
+    get:
+      tags: [public]
+      summary: Public event facts (names, dates, tracks, round status)
+      operationId: getEvent
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicEvent' }
+
+  /leaderboard:
+    get:
+      tags: [public]
+      summary: Current leaderboard (respects the freeze)
+      operationId: getLeaderboard
+      parameters:
+        - { name: round, in: query, schema: { type: integer, enum: [1, 2], default: 1 } }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control: { schema: { type: string }, description: Short public cache. }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Leaderboard' }
+
+  /leaderboard/stream:
+    get:
+      tags: [public]
+      summary: Server-Sent Events with leaderboard changes
+      operationId: streamLeaderboard
+      description: Events are `leaderboard` (full snapshot, at most once per second), and `freeze` (frozen or revealed).
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Team leader registers a team (status starts as pending)
+      operationId: registerTeam
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterTeam' }
+      responses:
+        '201':
+          description: Registered, awaiting approval
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamSummary' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Team login
+      operationId: loginTeam
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Login' }
+      responses:
+        '200':
+          description: Logged in; session cookie set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Team is pending, rejected or disqualified (`code` says which)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      security: [{ teamCookie: [] }, { adminCookie: [] }]
+      responses:
+        '204': { description: Logged out }
+
+  /auth/change-password:
+    post:
+      tags: [auth]
+      summary: Change password (required after an organiser reset)
+      operationId: changePassword
+      security: [{ teamCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, format: password }
+                newPassword: { type: string, format: password, minLength: 10 }
+      responses:
+        '204': { description: Changed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /me:
+    get:
+      tags: [portal]
+      summary: The logged-in team, its members and its CSRF token
+      operationId: getMe
+      security: [{ teamCookie: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /events:
+    get:
+      tags: [portal]
+      summary: Server-Sent Events for the team
+      operationId: streamTeamEvents
+      security: [{ teamCookie: [] }]
+      description: |
+        Events: `release` (challenge ids now open, with released_at), `announcement`, `round` (start, pause,
+        resume, end), `score` (this team's new total). Clients reconnect with `Last-Event-ID`.
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+
+  /challenges:
+    get:
+      tags: [portal]
+      summary: Released challenges only, with this team's progress
+      operationId: listChallenges
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { name: track, in: query, schema: { $ref: '#/components/schemas/Track' } }
+        - { name: difficulty, in: query, schema: { $ref: '#/components/schemas/Difficulty' } }
+        - { name: q, in: query, description: Search in title, schema: { type: string, maxLength: 80 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ChallengeSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /challenges/{challengeId}:
+    get:
+      tags: [portal]
+      summary: One released challenge with step prompts (no answers, no gates)
+      operationId: getChallenge
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ChallengeId' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChallengeDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /challenges/{challengeId}/open:
+    post:
+      tags: [portal]
+      summary: Start (or return) this team's machine for the challenge
+      operationId: openChallenge
+      description: Idempotent. Builds the machine lazily the first time. Not released or round paused gives 409.
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ChallengeId' }
+      responses:
+        '200':
+          description: Session ready
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionInfo' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/BackendBusy' }
+
+  /sessions/{sessionId}/input:
+    post:
+      tags: [portal]
+      summary: Send typed bytes, get terminal output (fallback when the stream is not available)
+      operationId: sendInput
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/SessionId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data: { type: string, description: Base64 of the raw bytes, maxLength: 8192 }
+      responses:
+        '200':
+          description: Output produced (bounded; may end with a truncation notice)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: string, description: Base64 }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /sessions/{sessionId}/stream:
+    get:
+      tags: [portal]
+      summary: WebSocket for the terminal (xterm.js)
+      operationId: terminalStream
+      description: |
+        Upgrade to WebSocket. Binary frames carry terminal bytes in both directions. A text frame `{"resize":[cols,rows]}`
+        resizes. The server applies back-pressure and bounds each output frame. Reconnect resumes the same session.
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/SessionId' }
+      responses:
+        '101': { description: Switching protocols }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /challenges/{challengeId}/steps/{stepNumber}/verify:
+    post:
+      tags: [portal]
+      summary: Check a step (idempotent, rate limited)
+      operationId: verifyStep
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ChallengeId' }
+        - { $ref: '#/components/parameters/StepNumber' }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                answer: { type: string, maxLength: 500, description: Answer steps only. }
+      responses:
+        '200':
+          description: Checked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerifyOutcome' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /challenges/{challengeId}/steps/{stepNumber}/hint:
+    post:
+      tags: [portal]
+      summary: Reveal the hint (costs points, charged once)
+      operationId: useHint
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ChallengeId' }
+        - { $ref: '#/components/parameters/StepNumber' }
+      responses:
+        '200':
+          description: Hint text and the cost charged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hint, cost]
+                properties:
+                  hint: { type: string }
+                  cost: { type: integer, minimum: 0 }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /challenges/{challengeId}/steps/{stepNumber}/skip:
+    post:
+      tags: [portal]
+      summary: Skip an answer step (forfeits that step's points; do steps cannot be skipped)
+      operationId: skipStep
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ChallengeId' }
+        - { $ref: '#/components/parameters/StepNumber' }
+      responses:
+        '200':
+          description: Skipped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StepState' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /announcements:
+    get:
+      tags: [portal]
+      operationId: listAnnouncements
+      security: [{ teamCookie: [] }]
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Announcement' }
+
+  # ------------------------------------------------------------------ admin
+  /admin/auth/login:
+    post:
+      tags: [admin]
+      summary: Admin login (separate surface, stricter rate limit)
+      operationId: loginAdmin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Login' }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMe' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /admin/me:
+    get:
+      tags: [admin]
+      operationId: getAdminMe
+      security: [{ adminCookie: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMe' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /admin/teams:
+    get:
+      tags: [admin]
+      operationId: adminListTeams
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/TeamStatus' } }
+      responses:
+        '200':
+          description: Teams with member details
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AdminTeam' }
+
+  /admin/teams/{teamId}/{action}:
+    post:
+      tags: [admin]
+      summary: approve, reject, disqualify, reinstate, reset-password or reset-progress
+      operationId: adminTeamAction
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: teamId, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [approve, reject, disqualify, reinstate, reset-password, reset-progress] }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Done. For reset-password the body holds the one-time temporary password.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  team: { $ref: '#/components/schemas/AdminTeam' }
+                  temporaryPassword: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/challenges:
+    get:
+      tags: [admin]
+      summary: Every challenge in the pack with its release state
+      operationId: adminListChallenges
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: round, in: query, schema: { type: integer, enum: [1, 2], default: 1 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AdminChallenge' }
+
+  /admin/releases:
+    get:
+      tags: [admin]
+      operationId: adminListReleases
+      security: [{ adminCookie: [] }]
+      responses:
+        '200':
+          description: Release actions, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Release' }
+    post:
+      tags: [admin]
+      summary: Release a wave or selected challenges now
+      operationId: adminCreateRelease
+      description: |
+        One-way and idempotent. Repeating the same `Idempotency-Key` returns the original release. Already
+        released challenges in the request give 409. `released_at` is the server clock and starts the bonus window.
+        Writes an audit log row and pushes a `release` event to every team.
+      security: [{ adminCookie: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 80 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [round, challengeIds, confirm]
+              properties:
+                round: { type: integer, enum: [1, 2] }
+                challengeIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 24
+                  uniqueItems: true
+                  items: { type: string }
+                label: { type: string, maxLength: 60, examples: ['Wave 3'] }
+                confirm: { type: boolean, const: true, description: The confirmation step in the admin UI. }
+      responses:
+        '201':
+          description: Released
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+        '200':
+          description: Same idempotency key seen before; the original release
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/rounds/{round}/{action}:
+    post:
+      tags: [admin]
+      summary: start, pause, resume, end, freeze or unfreeze a round
+      operationId: adminRoundAction
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: round, in: path, required: true, schema: { type: integer, enum: [1, 2] } }
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [start, pause, resume, end, freeze, unfreeze] }
+      responses:
+        '200':
+          description: New round state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoundState' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/rounds/{round}/note:
+    put:
+      tags: [admin]
+      summary: Set the informational "next release planned" note
+      operationId: adminSetNextReleaseNote
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: round, in: path, required: true, schema: { type: integer, enum: [1, 2] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: [string, 'null'], maxLength: 120 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoundState' }
+
+  /admin/announcements:
+    post:
+      tags: [admin]
+      operationId: adminCreateAnnouncement
+      security: [{ adminCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '201':
+          description: Created and pushed to every team
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Announcement' }
+
+  /admin/score-corrections:
+    post:
+      tags: [admin]
+      summary: Append a correction row to the ledger (never edits history)
+      operationId: adminCreateScoreCorrection
+      security: [{ adminCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [teamId, points, reason]
+              properties:
+                teamId: { type: string, format: uuid }
+                points: { type: integer }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '201':
+          description: Appended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScoreEntry' }
+
+  /admin/review/attempts:
+    get:
+      tags: [admin]
+      summary: Verify attempts, newest first, with flags for suspiciously fast and perfect teams
+      operationId: adminListAttempts
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: teamId, in: query, schema: { type: string, format: uuid } }
+        - { name: flagged, in: query, schema: { type: boolean } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Attempt' }
+
+  /admin/audit-log:
+    get:
+      tags: [admin]
+      operationId: adminAuditLog
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: before, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AuditEntry' }
+
+  /admin/health:
+    get:
+      tags: [admin]
+      summary: Backend health for the admin page (database, simulator load, runners, error counts)
+      operationId: adminHealth
+      security: [{ adminCookie: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
+  /healthz:
+    get:
+      tags: [public]
+      summary: Liveness for the uptime monitor
+      operationId: healthz
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+
+components:
+  securitySchemes:
+    teamCookie:
+      type: apiKey
+      in: cookie
+      name: hk_team
+    adminCookie:
+      type: apiKey
+      in: cookie
+      name: hk_admin
+
+  parameters:
+    ChallengeId:
+      name: challengeId
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    StepNumber:
+      name: stepNumber
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1, maximum: 15 }
+
+  responses:
+    Unauthorized:
+      description: Not logged in
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Unknown, or not released yet (the two look the same on purpose)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: State does not allow this (already released, round paused, step already done, and so on)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Invalid:
+      description: Input failed validation
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After: { schema: { type: integer }, description: Seconds. }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    BackendBusy:
+      description: The terminal backend is at capacity or unreachable; retry
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Problem:
+      type: object
+      required: [code, title, status]
+      properties:
+        code:
+          type: string
+          description: Stable machine code such as team_pending, not_released, round_paused, rate_limited.
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        fields:
+          type: object
+          description: Field name to message, for validation errors.
+          additionalProperties: { type: string }
+
+    Track:
+      type: string
+      enum: [linux, docker, kubernetes, cicd, networking, incident]
+    Difficulty:
+      type: string
+      enum: [easy, medium, hard]
+    TeamStatus:
+      type: string
+      enum: [pending, approved, rejected, disqualified]
+    StepKind:
+      type: string
+      enum: [answer, do]
+    StepStateName:
+      type: string
+      enum: [open, passed, skipped]
+
+    PublicEvent:
+      type: object
+      required: [name, edition, rounds]
+      properties:
+        name: { type: string }
+        edition: { type: integer }
+        rounds:
+          type: array
+          items: { $ref: '#/components/schemas/RoundState' }
+        serverTime: { type: string, format: date-time }
+
+    RoundState:
+      type: object
+      required: [round, status, frozen]
+      properties:
+        round: { type: integer, enum: [1, 2] }
+        status: { type: string, enum: [not_started, running, paused, ended] }
+        startedAt: { type: [string, 'null'], format: date-time }
+        endedAt: { type: [string, 'null'], format: date-time }
+        frozen: { type: boolean }
+        nextReleaseNote: { type: [string, 'null'] }
+
+    Login:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+
+    RegisterTeam:
+      type: object
+      required: [teamName, email, password, members]
+      properties:
+        teamName: { type: string, minLength: 2, maxLength: 60 }
+        email: { type: string, format: email, description: Leader email, used to log in. }
+        password: { type: string, format: password, minLength: 10 }
+        members:
+          type: array
+          minItems: 1
+          maxItems: 4
+          description: The first member is the leader. Maximum comes from config/event.yaml teams.maxSize.
+          items: { $ref: '#/components/schemas/MemberInput' }
+
+    MemberInput:
+      type: object
+      required: [name, email, university, year]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email }
+        university: { type: string, minLength: 1, maxLength: 120 }
+        year: { type: integer, minimum: 1, maximum: 8 }
+        phone: { type: string, maxLength: 30 }
+
+    Member:
+      allOf:
+        - { $ref: '#/components/schemas/MemberInput' }
+        - type: object
+          required: [id, isLeader]
+          properties:
+            id: { type: string, format: uuid }
+            isLeader: { type: boolean }
+
+    TeamSummary:
+      type: object
+      required: [id, name, status]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/TeamStatus' }
+
+    Me:
+      type: object
+      required: [team, members, csrfToken, mustChangePassword]
+      properties:
+        team: { $ref: '#/components/schemas/TeamSummary' }
+        members: { type: array, items: { $ref: '#/components/schemas/Member' } }
+        csrfToken: { type: string }
+        mustChangePassword: { type: boolean }
+        totalPoints: { type: integer }
+        rank: { type: [integer, 'null'] }
+
+    AdminMe:
+      type: object
+      required: [id, email, role, csrfToken]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { type: string, enum: [owner, organiser, viewer] }
+        csrfToken: { type: string }
+
+    AdminTeam:
+      allOf:
+        - { $ref: '#/components/schemas/TeamSummary' }
+        - type: object
+          required: [leaderEmail, members, createdAt, round2Eligible]
+          properties:
+            leaderEmail: { type: string, format: email }
+            members: { type: array, items: { $ref: '#/components/schemas/Member' } }
+            round2Eligible: { type: boolean }
+            assignedRunnerId: { type: [string, 'null'] }
+            createdAt: { type: string, format: date-time }
+            totalPoints: { type: integer }
+
+    LeaderboardRow:
+      type: object
+      required: [rank, teamName, points]
+      properties:
+        rank: { type: integer }
+        teamName: { type: string }
+        points: { type: integer }
+        reachedAt: { type: string, format: date-time }
+        solved: { type: integer, description: Challenges fully solved. }
+
+    Leaderboard:
+      type: object
+      required: [round, frozen, generatedAt, rows]
+      properties:
+        round: { type: integer }
+        frozen: { type: boolean, description: When true, rows show standings at the moment of the freeze. }
+        generatedAt: { type: string, format: date-time }
+        rows: { type: array, items: { $ref: '#/components/schemas/LeaderboardRow' } }
+
+    ChallengeSummary:
+      type: object
+      required: [id, title, track, difficulty, points, stepCount, releasedAt, stepsPassed]
+      properties:
+        id: { type: string }
+        title: { type: string, description: Placeholders already filled. }
+        track: { $ref: '#/components/schemas/Track' }
+        difficulty: { $ref: '#/components/schemas/Difficulty' }
+        points: { type: integer }
+        stepCount: { type: integer }
+        stepsPassed: { type: integer }
+        pointsEarned: { type: integer }
+        releasedAt: { type: string, format: date-time }
+        firstSolverBonusOpen: { type: boolean }
+
+    StepView:
+      type: object
+      required: [n, kind, prompt, weight, state, hintAvailable, hintUsed]
+      properties:
+        n: { type: integer }
+        kind: { $ref: '#/components/schemas/StepKind' }
+        prompt: { type: string, description: Seeded for this team. }
+        weight: { type: integer }
+        options:
+          type: array
+          description: Answer steps with choices, already shuffled for this team.
+          items: { type: string }
+        state: { $ref: '#/components/schemas/StepStateName' }
+        hintAvailable: { type: boolean }
+        hintUsed: { type: boolean }
+        hint: { type: string, description: Present only after the hint was used. }
+        skippable: { type: boolean }
+
+    ChallengeDetail:
+      allOf:
+        - { $ref: '#/components/schemas/ChallengeSummary' }
+        - type: object
+          required: [steps, hasTerminal]
+          properties:
+            story: { type: string }
+            hasTerminal: { type: boolean, description: False for incident triage. }
+            steps: { type: array, items: { $ref: '#/components/schemas/StepView' } }
+            evidence:
+              type: array
+              description: Incident triage material, seeded per team.
+              items:
+                type: object
+                required: [id, kind, body]
+                properties:
+                  id: { type: string }
+                  kind: { type: string, enum: [alert, log, metrics, deploy, note] }
+                  title: { type: string }
+                  body: { type: string }
+
+    SessionInfo:
+      type: object
+      required: [sessionId, streamUrl]
+      properties:
+        sessionId: { type: string, format: uuid }
+        streamUrl: { type: string, description: Relative WebSocket path for the terminal. }
+        initialOutput: { type: string, description: Base64 banner and prompt. }
+
+    StepState:
+      type: object
+      required: [n, state, pointsAwarded]
+      properties:
+        n: { type: integer }
+        state: { $ref: '#/components/schemas/StepStateName' }
+        pointsAwarded: { type: integer }
+
+    VerifyOutcome:
+      type: object
+      required: [passed, step]
+      properties:
+        passed: { type: boolean }
+        message: { type: string, description: Safe to show; never reveals the answer. }
+        step: { $ref: '#/components/schemas/StepState' }
+        challengeComplete: { type: boolean }
+        firstSolverBonus: { type: integer, description: Points of the first-solver bonus if this team just won it. }
+        revealedFault: { type: string, description: Shown when passing the step injected a new fault. }
+        totalPoints: { type: integer }
+
+    Announcement:
+      type: object
+      required: [id, body, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    AdminChallenge:
+      type: object
+      required: [id, title, track, difficulty, points, stepCount, released]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        track: { $ref: '#/components/schemas/Track' }
+        difficulty: { $ref: '#/components/schemas/Difficulty' }
+        points: { type: integer }
+        stepCount: { type: integer }
+        wave: { type: [integer, 'null'] }
+        released: { type: boolean }
+        releasedAt: { type: [string, 'null'], format: date-time }
+        teamsOpened: { type: integer }
+        teamsSolved: { type: integer }
+
+    Release:
+      type: object
+      required: [id, round, challengeIds, releasedAt, releasedBy]
+      properties:
+        id: { type: string, format: uuid }
+        round: { type: integer, enum: [1, 2] }
+        label: { type: [string, 'null'] }
+        challengeIds: { type: array, items: { type: string } }
+        releasedAt: { type: string, format: date-time }
+        releasedBy: { type: string, format: email }
+
+    ScoreEntry:
+      type: object
+      required: [id, teamId, kind, points, reason, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        teamId: { type: string, format: uuid }
+        challengeId: { type: [string, 'null'] }
+        stepNumber: { type: [integer, 'null'] }
+        kind: { type: string, enum: [step_award, first_solver_bonus, hint_cost, skip_forfeit, correction] }
+        points: { type: integer }
+        reason: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    Attempt:
+      type: object
+      required: [id, teamId, challengeId, stepNumber, passed, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        teamId: { type: string, format: uuid }
+        teamName: { type: string }
+        challengeId: { type: string }
+        stepNumber: { type: integer }
+        passed: { type: boolean }
+        answer: { type: [string, 'null'] }
+        evidence: { type: [string, 'null'] }
+        flags:
+          type: array
+          items: { type: string, enum: [too_fast, perfect_streak, burst_of_attempts] }
+        createdAt: { type: string, format: date-time }
+
+    AuditEntry:
+      type: object
+      required: [id, action, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        adminEmail: { type: [string, 'null'] }
+        action: { type: string }
+        target: { type: [string, 'null'] }
+        detail: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+
+    Health:
+      type: object
+      required: [database, simulator, runners]
+      properties:
+        database: { type: object, properties: { ok: { type: boolean }, latencyMs: { type: number } } }
+        simulator:
+          type: object
+          properties:
+            liveSessions: { type: integer }
+            queueDepth: { type: integer }
+            memoryMb: { type: number }
+        runners:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              ok: { type: boolean }
+              sessions: { type: integer }
+        errorsByTeam:
+          type: object
+          additionalProperties: { type: integer }
