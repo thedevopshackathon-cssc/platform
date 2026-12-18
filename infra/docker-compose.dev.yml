@@ -1,0 +1,13 @@
+# Only the database, for working on the api and the apps with `pnpm dev`.
+#   docker compose -f infra/docker-compose.dev.yml up -d
+# scripts/dev-api.mjs connects to it on port 55432.
+name: hackathon-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: x
+      POSTGRES_DB: hk_dev
+    ports:
+      - "55432:5432"

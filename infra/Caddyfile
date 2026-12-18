@@ -1,0 +1,67 @@
+# One address per app. Locally use http://portal.localhost and so on (no HTTPS); in production use real host names and
+# Caddy gets certificates by itself. The api is never exposed directly: each host forwards only the paths it needs.
+
+{
+	# Local addresses are plain http, so skip certificates entirely when HK_LOCAL is set to "off".
+	auto_https {$HK_AUTO_HTTPS:on}
+}
+
+(security) {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		-Server
+	}
+	encode zstd gzip
+}
+
+(single_page_app) {
+	handle {
+		root * /srv/{args[0]}
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$HK_PORTAL_ADDR:http://portal.localhost} {
+	import security
+	# Team routes only. Admin paths do not exist on this host.
+	@team path /api/v1/auth/* /api/v1/me /api/v1/events /api/v1/challenges /api/v1/challenges/* /api/v1/sessions/* /api/v1/event /api/v1/leaderboard /api/v1/healthz
+	handle @team {
+		reverse_proxy api:8080 {
+			flush_interval -1
+		}
+	}
+	handle /api/* {
+		respond "Not found" 404
+	}
+	import single_page_app portal
+}
+
+{$HK_LEADERBOARD_ADDR:http://leaderboard.localhost} {
+	import security
+	# Read only: the standings and the event state.
+	@public path /api/v1/leaderboard /api/v1/leaderboard/stream /api/v1/event
+	handle @public {
+		reverse_proxy api:8080 {
+			flush_interval -1
+		}
+	}
+	handle /api/* {
+		respond "Not found" 404
+	}
+	import single_page_app leaderboard
+}
+
+{$HK_ADMIN_ADDR:http://admin.localhost} {
+	import security
+	@admin path /api/v1/admin/* /api/v1/auth/logout /api/v1/event
+	handle @admin {
+		reverse_proxy api:8080
+	}
+	handle /api/* {
+		respond "Not found" 404
+	}
+	import single_page_app admin
+}

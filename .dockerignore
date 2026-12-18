@@ -1,0 +1,8 @@
+.git
+**/node_modules
+**/dist
+**/dist-ssr
+**/dist-dev
+CSSC_PHOTOS
+.playwright-mcp
+services/api/*.exe

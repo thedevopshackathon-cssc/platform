@@ -1,0 +1,72 @@
+# The whole stack: database, api, and Caddy serving the three apps.
+# Local try-out:  cp infra/.env.example infra/.env   then   docker compose -f infra/docker-compose.yml --env-file infra/.env up --build
+# Then open http://portal.localhost, http://leaderboard.localhost and http://admin.localhost.
+name: hackathon
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hackathon
+      POSTGRES_PASSWORD: ${HK_DB_PASSWORD:?set HK_DB_PASSWORD in infra/.env}
+      POSTGRES_DB: hackathon
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hackathon -d hackathon"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    # With HK_IMAGE_TAG set (a deploy from CI) the prebuilt image is pulled; without it the image is built here.
+    image: ghcr.io/${HK_REPOSITORY:-thedevopshackathon-cssc/platform}/api:${HK_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HK_DATABASE_URL: postgres://hackathon:${HK_DB_PASSWORD}@db:5432/hackathon?sslmode=disable
+      HK_SESSION_SECRET: ${HK_SESSION_SECRET:?set HK_SESSION_SECRET (32+ random characters) in infra/.env}
+      HK_ADMIN_EMAIL: ${HK_ADMIN_EMAIL:?set HK_ADMIN_EMAIL in infra/.env}
+      HK_ADMIN_PASSWORD: ${HK_ADMIN_PASSWORD:?set HK_ADMIN_PASSWORD in infra/.env}
+      HK_COOKIE_SECURE: ${HK_COOKIE_SECURE:-false}
+      HK_TRUST_PROXY: "true"
+    volumes:
+      # The private challenge repository, checked out on the server. Read only.
+      - ${HK_CHALLENGES_PATH:?set HK_CHALLENGES_PATH to the challenges-private checkout}:/data/challenges:ro
+    healthcheck:
+      test: ["CMD", "/app/api", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  web:
+    image: ghcr.io/${HK_REPOSITORY:-thedevopshackathon-cssc/platform}/web:${HK_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: infra/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      HK_PORTAL_ADDR: ${HK_PORTAL_ADDR:-http://portal.localhost}
+      HK_LEADERBOARD_ADDR: ${HK_LEADERBOARD_ADDR:-http://leaderboard.localhost}
+      HK_ADMIN_ADDR: ${HK_ADMIN_ADDR:-http://admin.localhost}
+      HK_AUTO_HTTPS: ${HK_AUTO_HTTPS:-off}
+    ports:
+      - "${HK_HTTP_PORT:-80}:80"
+      - "${HK_HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:
