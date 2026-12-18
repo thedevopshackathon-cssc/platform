@@ -85,10 +85,11 @@ type Backend interface {
 	// and never block (back-pressure, brief section 16).
 	Input(ctx context.Context, sessionID string, data []byte) ([]byte, error)
 
-	// Verify checks one step. For answer steps, answer holds the team's
+	// Verify checks one step, identified by its 1-based step number (the same number the API and database use).
+	// For answer steps, answer holds the team's
 	// answer; for do steps, answer is nil and the gate inspects the machine.
 	// Verify is idempotent: verifying a step already passed returns Passed.
-	Verify(ctx context.Context, sessionID string, stepIndex int, answer *string) (VerifyResult, error)
+	Verify(ctx context.Context, sessionID string, stepNumber int, answer *string) (VerifyResult, error)
 
 	// Destroy frees the machine. Destroying an unknown session is not an error.
 	Destroy(ctx context.Context, sessionID string) error

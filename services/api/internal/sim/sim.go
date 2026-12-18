@@ -1,0 +1,325 @@
+package sim
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/terminal"
+)
+
+// Config says where challenge files and the theme vocabulary live.
+type Config struct {
+	ChallengeDir string
+	ThemeFile    string
+}
+
+// Sim implements terminal.Backend and terminal.Replayer with the in-process simulator.
+type Sim struct {
+	config   Config
+	vocab    map[string]string
+	mu       sync.Mutex
+	sessions map[string]*liveSession
+	byTeam   map[string]string
+	counter  int
+}
+
+var (
+	_ terminal.Backend  = (*Sim)(nil)
+	_ terminal.Replayer = (*Sim)(nil)
+)
+
+// New creates a simulator.
+func New(config Config) (*Sim, error) {
+	vocab, err := LoadVocab(config.ThemeFile)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Sim{config: config, vocab: vocab, sessions: map[string]*liveSession{}, byTeam: map[string]string{}}, nil
+}
+
+// liveSession is one team's machine for one challenge. All access holds the mutex: one worker per team.
+type liveSession struct {
+	mu        sync.Mutex
+	id        string
+	request   terminal.StartRequest
+	challenge *Challenge
+	values    Values
+	machine   *Machine
+	shell     *Shell
+	expected  map[int]string // answers frozen at start, so later changes cannot move them
+	passed    map[int]bool
+	points    int
+	log       []terminal.LoggedInput
+}
+
+// Kind reports the backend name.
+func (sim *Sim) Kind() terminal.BackendKind { return terminal.BackendSimulator }
+
+// Start builds the machine the first time a team opens a challenge, and returns the live one after that.
+func (sim *Sim) Start(ctx context.Context, request terminal.StartRequest) (terminal.Session, error) {
+	sim.mu.Lock()
+	defer sim.mu.Unlock()
+
+	key := request.TeamID + "/" + request.ChallengeID
+	if existing, found := sim.byTeam[key]; found {
+		return sim.describe(sim.sessions[existing]), nil
+	}
+
+	challenge, err := LoadChallenge(sim.config.ChallengeDir, request.ChallengeID)
+	if err != nil {
+		return terminal.Session{}, err
+	}
+
+	values := ResolveSeeds(challenge, sim.vocab, request.Seed)
+	machine := NewMachine(challenge, values, request.Seed)
+
+	sim.counter++
+	live := &liveSession{
+		id:        fmt.Sprintf("sim-%d", sim.counter),
+		request:   request,
+		challenge: challenge,
+		values:    values,
+		machine:   machine,
+		shell:     &Shell{machine: machine},
+		expected:  map[int]string{},
+		passed:    map[int]bool{},
+	}
+
+	// Freeze each answer from the starting state.
+	for _, step := range challenge.Steps {
+		if step.Kind == "answer" {
+			answer, err := live.expectedAnswer(step)
+			if err != nil {
+				return terminal.Session{}, err
+			}
+			live.expected[step.N] = answer
+		}
+	}
+
+	sim.sessions[live.id] = live
+	sim.byTeam[key] = live.id
+
+	return sim.describe(live), nil
+}
+
+func (sim *Sim) describe(live *liveSession) terminal.Session {
+	seeded := map[string]string{}
+	for name := range live.challenge.SeedVars {
+		seeded[name] = live.values[name]
+	}
+
+	return terminal.Session{
+		ID:           live.id,
+		Backend:      terminal.BackendSimulator,
+		Prompt:       []byte(live.prompt()),
+		SeededValues: seeded,
+	}
+}
+
+func (live *liveSession) prompt() string {
+	return "learner@" + live.machine.Hostname + ":~$ "
+}
+
+func (sim *Sim) find(sessionID string) (*liveSession, error) {
+	sim.mu.Lock()
+	defer sim.mu.Unlock()
+
+	live, found := sim.sessions[sessionID]
+	if !found {
+		return nil, terminal.ErrSessionNotFound
+	}
+
+	return live, nil
+}
+
+// Input runs each typed line and returns the output followed by a fresh prompt. Every input is logged for replay.
+func (sim *Sim) Input(ctx context.Context, sessionID string, data []byte) ([]byte, error) {
+	live, err := sim.find(sessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	live.mu.Lock()
+	defer live.mu.Unlock()
+
+	live.log = append(live.log, terminal.LoggedInput{Sequence: len(live.log) + 1, Data: append([]byte(nil), data...), At: time.Now()})
+
+	out := strings.Builder{}
+	for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
+		if strings.TrimSpace(line) != "" {
+			out.WriteString(live.shell.Exec(line))
+		}
+		out.WriteString(live.prompt())
+	}
+
+	// Output is bounded so one command cannot flood the stream.
+	const limit = 64 * 1024
+	if out.Len() > limit {
+		return []byte(out.String()[:limit] + "\n[output truncated]\n"), nil
+	}
+
+	return []byte(out.String()), nil
+}
+
+// Verify checks one step by its 1-based number. Passing is sticky, so Verify is idempotent and awards points once.
+func (sim *Sim) Verify(ctx context.Context, sessionID string, stepNumber int, answer *string) (terminal.VerifyResult, error) {
+	live, err := sim.find(sessionID)
+	if err != nil {
+		return terminal.VerifyResult{}, err
+	}
+
+	live.mu.Lock()
+	defer live.mu.Unlock()
+
+	var step *Step
+	for index := range live.challenge.Steps {
+		if live.challenge.Steps[index].N == stepNumber {
+			step = &live.challenge.Steps[index]
+		}
+	}
+	if step == nil {
+		return terminal.VerifyResult{}, terminal.ErrInvalidStep
+	}
+	if live.passed[step.N] {
+		return terminal.VerifyResult{Passed: true, Message: "Already done."}, nil
+	}
+
+	passed := false
+	evidence := ""
+
+	if step.Kind == "answer" {
+		if answer == nil {
+			return terminal.VerifyResult{Message: "Type or choose an answer first."}, nil
+		}
+		passed = live.sameAnswer(*step, *answer)
+		evidence = "answer=" + *answer
+	} else {
+		passed, err = live.evalGate(step.Gate)
+		if err != nil {
+			return terminal.VerifyResult{}, err
+		}
+	}
+
+	if !passed {
+		return terminal.VerifyResult{Message: "Not yet.", Evidence: evidence}, nil
+	}
+
+	live.passed[step.N] = true
+	live.points += step.Weight
+
+	return terminal.VerifyResult{Passed: true, Message: "Correct.", Evidence: evidence}, nil
+}
+
+// Destroy frees the machine.
+func (sim *Sim) Destroy(ctx context.Context, sessionID string) error {
+	sim.mu.Lock()
+	defer sim.mu.Unlock()
+
+	if live, found := sim.sessions[sessionID]; found {
+		delete(sim.byTeam, live.request.TeamID+"/"+live.request.ChallengeID)
+		delete(sim.sessions, sessionID)
+	}
+
+	return nil
+}
+
+// Replay rebuilds a session from its seed and command log, as after a server restart.
+func (sim *Sim) Replay(ctx context.Context, request terminal.StartRequest, log []terminal.LoggedInput) (terminal.Session, error) {
+	session, err := sim.Start(ctx, request)
+	if err != nil {
+		return session, err
+	}
+
+	for _, entry := range log {
+		if _, err := sim.Input(ctx, session.ID, entry.Data); err != nil {
+			return session, err
+		}
+	}
+
+	return session, nil
+}
+
+// StepView is a step as the portal would show it, with placeholders filled for this team.
+type StepView struct {
+	N       int
+	Kind    string
+	Weight  int
+	Prompt  string
+	Options []string
+	Hint    string
+	Passed  bool
+}
+
+// Steps lists the team's steps and which are done.
+func (sim *Sim) Steps(sessionID string) ([]StepView, int, error) {
+	live, err := sim.find(sessionID)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	live.mu.Lock()
+	defer live.mu.Unlock()
+
+	views := make([]StepView, 0, len(live.challenge.Steps))
+	for _, step := range live.challenge.Steps {
+		options := make([]string, 0, len(step.Options))
+		for _, option := range step.Options {
+			options = append(options, live.values.Text(option))
+		}
+
+		views = append(views, StepView{N: step.N, Kind: step.Kind, Weight: step.Weight, Prompt: live.values.Text(step.Prompt), Options: options, Hint: live.values.Text(step.Hint), Passed: live.passed[step.N]})
+	}
+
+	return views, live.points, nil
+}
+
+// Story returns the filled title and story text.
+func (sim *Sim) Story(sessionID string) (string, string, error) {
+	live, err := sim.find(sessionID)
+	if err != nil {
+		return "", "", err
+	}
+
+	return live.values.Text(live.challenge.Title), live.values.Text(live.challenge.Story), nil
+}
+
+// expectedAnswer computes the correct answer for an answer step from the starting machine.
+func (live *liveSession) expectedAnswer(step Step) (string, error) {
+	if step.Answer != "" {
+		return live.values.Text(step.Answer), nil
+	}
+
+	name, argument, _ := strings.Cut(strings.TrimSuffix(step.AnswerFrom, ")"), "(")
+	switch name {
+	case "hostname":
+		return live.machine.Hostname, nil
+	case "os_version":
+		return "Ubuntu 22.04", nil
+	case "count_users_with_shell":
+		return strconv.Itoa(live.machine.UsersWithShell(live.values.Text(argument))), nil
+	}
+
+	return "", fmt.Errorf("answer template %q is not implemented in the spike (step %d)", name, step.N)
+}
+
+func (live *liveSession) sameAnswer(step Step, given string) bool {
+	want := live.expected[step.N]
+
+	switch step.Accept {
+	case "exact":
+		return given == want
+	case "case_insensitive":
+		return strings.EqualFold(strings.TrimSpace(given), strings.TrimSpace(want))
+	case "number":
+		givenNumber, errGiven := strconv.Atoi(strings.TrimSpace(given))
+		wantNumber, errWant := strconv.Atoi(strings.TrimSpace(want))
+		return errGiven == nil && errWant == nil && givenNumber == wantNumber
+	}
+
+	return strings.TrimSpace(given) == strings.TrimSpace(want)
+}
