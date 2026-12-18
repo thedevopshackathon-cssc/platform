@@ -985,8 +985,8 @@ Written and checked (lint, typecheck, 24 tests, Go vet all pass; `pnpm run ci` p
   with an `Idempotency-Key`; no timer endpoint exists and a test guards that.
 - Data model: `services/api/migrations/0001_init.sql`. Append-only ledger and audit log by trigger, one award per
   (team, challenge, step), one first-solver bonus per challenge, `releases` and `release_items` (one-way), `round_state`
-  for start, pause, end and freeze, a `leaderboard` view. Only syntax-checked so far (libpg-query, 37 statements); it has
-  not been run on a real PostgreSQL because the Docker engine was not running.
+  for start, pause, end and freeze, a `leaderboard` view. Run on PostgreSQL 16 (18 December 2026): all statements apply, the ledger
+  rejects updates and deletes, a duplicate award and a second first-solver bonus fail, and the leaderboard view ranks correctly.
 
 Decisions taken while writing (change them if wrong):
 - Incident triage is backend `none` and carries seeded `evidence` items instead of a machine.
@@ -1011,8 +1011,7 @@ gate, template and machine section used, and each challenge still needs its solu
 clock), and the original lab 16 and 17 checks that ran from a second container become `reachable_from_outside`.
 
 Not started: the three risk spikes (simulator with about 15 commands; Docker plus Sysbox memory and k3d start time on a
-real server; 150 simultaneous connections), the go or change decisions, the generated `packages/api-client`, and a run of
-the migration on a real PostgreSQL.
+real server; 150 simultaneous connections), the go or change decisions, and the generated `packages/api-client`.
 
 ### End of day, 16 December 2026: Phase 1 status
 
