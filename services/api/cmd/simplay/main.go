@@ -2,7 +2,7 @@
 //
 //	go run ./cmd/simplay -seed 7
 //
-// Type shell commands. Meta commands: :steps  :verify N [answer]  :hint N  :score  :quit
+// Type shell commands; nano opens full screen in a real terminal. Meta commands: :steps  :verify N [answer]  :hint N  :score  :quit
 package main
 
 import (
@@ -85,6 +85,9 @@ func main() {
 		default:
 			out, _ := simulator.Input(ctx, session.ID, []byte(line+"\n"))
 			fmt.Print(string(out))
+			if simulator.InEditor(session.ID) {
+				runEditor(ctx, simulator, session.ID)
+			}
 		}
 	}
 }

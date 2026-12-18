@@ -19,7 +19,7 @@ func init() {
 		"find": cmdFind, "sed": cmdSed, "tee": cmdTee, "dos2unix": cmdDos2unix, "head": cmdHead, "tail": cmdTail,
 		"grep": cmdGrep, "wc": cmdWc, "echo": cmdEcho, "printf": cmdPrintf, "date": cmdDate, "sleep": cmdSleep,
 		"true": cmdTrue, ":": cmdTrue, "false": cmdFalse, "which": cmdWhich, "command": cmdCommand, "less": cmdCat, "more": cmdCat,
-		"nano": cmdEditor, "vim": cmdEditor, "vi": cmdEditor, "sh": cmdSh, "bash": cmdSh,
+		"nano": cmdNano, "pico": cmdNano, "vim": cmdVi, "vi": cmdVi, "sh": cmdSh, "bash": cmdSh,
 		"hostname": cmdHostname, "whoami": cmdWhoami, "uname": cmdUname, "id": cmdID, "getent": cmdGetent,
 		"visudo":    cmdVisudo,
 		"systemctl": cmdSystemctl, "journalctl": cmdJournalctl, "ps": cmdPs, "top": cmdTop, "pgrep": cmdPgrep,
@@ -760,8 +760,27 @@ func cmdCommand(c *cmd) result {
 	return result{out: "command: usage: command -v name\n", status: 1}
 }
 
-func cmdEditor(c *cmd) result {
-	return result{out: "This lab terminal has no full screen editor. Use sed -i, tee, echo with > or >>, or printf to change files.\n", status: 1}
+func cmdNano(c *cmd) result {
+	if c.shell.depth > 0 || c.shell.inCron || c.stdin != "" {
+		return result{out: "Too many errors from stdin\n", status: 1}
+	}
+	name := ""
+	for _, arg := range c.args {
+		if !strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "+") {
+			name = arg
+		}
+	}
+	editor, problem := OpenEditor(c.machine(), c.eff, c.shell.cwd, name)
+	if editor == nil {
+		return result{out: problem, status: 1}
+	}
+	c.shell.pending = editor
+
+	return result{}
+}
+
+func cmdVi(c *cmd) result {
+	return result{out: "vim is not installed in this lab terminal. Use nano instead, for example: nano FILE\n", status: 1}
 }
 
 func cmdSh(c *cmd) result {

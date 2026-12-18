@@ -15,6 +15,7 @@ type Shell struct {
 	env     map[string]string
 	inCron  bool
 	depth   int
+	pending *Editor // set by nano; the session switches to the editor after the line finishes
 }
 
 type result struct {

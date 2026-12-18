@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strconv"
@@ -55,6 +56,7 @@ type liveSession struct {
 	passed    map[int]bool
 	points    int
 	log       []terminal.LoggedInput
+	editor    *Editor
 }
 
 // Kind reports the backend name.
@@ -158,13 +160,7 @@ func (sim *Sim) Input(ctx context.Context, sessionID string, data []byte) ([]byt
 	live.log = append(live.log, terminal.LoggedInput{Sequence: len(live.log) + 1, Data: append([]byte(nil), data...), At: time.Now()})
 
 	out := strings.Builder{}
-	for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
-		if strings.TrimSpace(line) != "" {
-			out.WriteString(live.shell.Exec(line))
-			live.machine.Advance(time.Second)
-		}
-		out.WriteString(live.prompt())
-	}
+	live.process(data, &out)
 
 	// Output is bounded so one command cannot flood the stream.
 	const limit = 64 * 1024
@@ -328,4 +324,56 @@ func (sim *Sim) Text(sessionID string, text string) (string, error) {
 	}
 
 	return live.values.Text(text), nil
+}
+
+// process runs input as shell lines, or as keystrokes while the editor is open, in the order the bytes arrive.
+func (live *liveSession) process(data []byte, out *strings.Builder) {
+	rest := data
+	for len(rest) > 0 {
+		if live.editor != nil {
+			screen, used, done := live.editor.Feed(rest)
+			out.WriteString(screen)
+			rest = rest[used:]
+			if done {
+				out.WriteString(live.editor.Exit())
+				live.editor = nil
+				out.WriteString(live.prompt())
+			}
+
+			continue
+		}
+
+		// One shell line: up to and including the next newline.
+		end := bytes.IndexByte(rest, '\n')
+		line := rest
+		if end >= 0 {
+			line, rest = rest[:end], rest[end+1:]
+		} else {
+			rest = nil
+		}
+		line = bytes.TrimSuffix(line, []byte("\r"))
+		if strings.TrimSpace(string(line)) != "" {
+			out.WriteString(live.shell.Exec(string(line)))
+			live.machine.Advance(time.Second)
+		}
+		if live.shell.pending != nil {
+			live.editor, live.shell.pending = live.shell.pending, nil
+			out.WriteString(live.editor.Enter())
+
+			continue
+		}
+		out.WriteString(live.prompt())
+	}
+}
+
+// InEditor reports whether the session is inside nano, so a client knows to send raw keystrokes.
+func (sim *Sim) InEditor(sessionID string) bool {
+	live, err := sim.find(sessionID)
+	if err != nil {
+		return false
+	}
+	live.mu.Lock()
+	defer live.mu.Unlock()
+
+	return live.editor != nil
 }
