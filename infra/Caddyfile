@@ -33,7 +33,7 @@
 {$HK_PORTAL_ADDR:http://portal.localhost} {
 	import security
 	# Team routes only. Admin paths do not exist on this host.
-	@team path /api/v1/auth/* /api/v1/me /api/v1/events /api/v1/challenges /api/v1/challenges/* /api/v1/sessions/* /api/v1/event /api/v1/leaderboard /api/v1/healthz
+	@team path /api/v1/auth/* /api/v1/me /api/v1/events /api/v1/challenges /api/v1/challenges/* /api/v1/announcements /api/v1/sessions/* /api/v1/event /api/v1/leaderboard /api/v1/healthz
 	handle @team {
 		reverse_proxy api:8080 {
 			flush_interval -1

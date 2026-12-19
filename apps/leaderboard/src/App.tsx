@@ -31,7 +31,7 @@ export function App()
       )}
     >
       <div className={projector ? 'lb lb--tv' : 'lb'}>
-        <PageHead title="Leaderboard" lead="Ranked by points. Ties go to the team that reached the score first." />
+        <PageHead title="Leaderboard" lead={board?.frozen ? 'The board is frozen. It shows the standings from when it froze, and the final results come at the end.' : 'Ranked by points. Ties go to the team that reached the score first.'} />
         {!board ? <Spinner /> : null}
         {board && board.rows.length === 0 ? <Notice>No points scored yet. The first team to solve a step will appear here.</Notice> : null}
         {board && board.rows.length > 0 ? (

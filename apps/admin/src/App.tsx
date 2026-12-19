@@ -2,17 +2,21 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError, unwrap, type Schemas } from '@hackathon/api-client';
 import { AppButton, Field, Notice, Panel, Shell, Spinner } from '@hackathon/app-kit';
 import { api } from './api.ts';
+import { AnnouncementsTab } from './AnnouncementsTab.tsx';
+import { AuditTab } from './AuditTab.tsx';
 import { ChallengesTab } from './ChallengesTab.tsx';
 import { RoundsTab } from './RoundsTab.tsx';
 import { TeamsTab } from './TeamsTab.tsx';
 
 type AdminMe = Schemas['AdminMe'];
-type Tab = 'teams' | 'challenges' | 'rounds';
+type Tab = 'teams' | 'challenges' | 'rounds' | 'announcements' | 'audit';
 
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: 'teams', label: 'Teams' },
   { id: 'challenges', label: 'Challenges' },
   { id: 'rounds', label: 'Round' },
+  { id: 'announcements', label: 'Announcements' },
+  { id: 'audit', label: 'Audit log' },
 ];
 
 function tabFromHash(): Tab
@@ -100,6 +104,8 @@ export function App()
       {tab === 'teams' ? <TeamsTab /> : null}
       {tab === 'challenges' ? <ChallengesTab /> : null}
       {tab === 'rounds' ? <RoundsTab /> : null}
+      {tab === 'announcements' ? <AnnouncementsTab /> : null}
+      {tab === 'audit' ? <AuditTab /> : null}
     </Shell>
   );
 }

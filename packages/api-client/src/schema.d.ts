@@ -401,7 +401,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** approve, reject, disqualify, reinstate, reset-password or reset-progress */
+        /** approve, reject, disqualify, reinstate, reset-password or reset-progress (fresh machines, points stay) */
         post: operations["adminTeamAction"];
         delete?: never;
         options?: never;
@@ -489,7 +489,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["adminListAnnouncements"];
         put?: never;
         post: operations["adminCreateAnnouncement"];
         delete?: never;
@@ -668,6 +668,8 @@ export interface components {
             members: components["schemas"]["Member"][];
             csrfToken: string;
             mustChangePassword: boolean;
+            /** @description The email the team logs in with (the leader's email). */
+            loginEmail?: string;
             totalPoints?: number;
             rank?: number | null;
         };
@@ -1649,6 +1651,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoundState"];
+                };
+            };
+        };
+    };
+    adminListAnnouncements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"][];
                 };
             };
         };

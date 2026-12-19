@@ -6,6 +6,8 @@ type ShellProps = {
   app: string;
   nav?: ReactNode;
   actions?: ReactNode;
+  // A strip between the header and the page, such as a message from the organisers.
+  banner?: ReactNode;
   wide?: boolean;
   children: ReactNode;
 };
@@ -15,6 +17,7 @@ export function Shell({
   app,
   nav,
   actions,
+  banner,
   wide = false,
   children,
 }: ShellProps)
@@ -33,6 +36,7 @@ export function Shell({
           <div className="ak-header__actions">{actions}</div>
         </div>
       </header>
+      {banner}
       <main className={wide ? 'ak-main ak-main--wide' : 'ak-main'}>{children}</main>
     </div>
   );

@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap, type Schemas } from '@hackathon/api-client';
 import { Badge, Notice, Panel, Spinner, openEventStream, useLoad } from '@hackathon/app-kit';
-import { useSession } from '../session.tsx';
 import { api } from '../api.ts';
 
 type Summary = Schemas['ChallengeSummary'];
@@ -18,7 +17,6 @@ const trackNames: Record<string, string> = {
 
 export function Challenges()
 {
-  const { me } = useSession();
   const list = useLoad(() => unwrap(api.client.GET('/challenges')), []);
   const event = useLoad(() => unwrap(api.client.GET('/event')), []);
 

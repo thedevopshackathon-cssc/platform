@@ -49,3 +49,22 @@
 .admin-narrow .ak-title {
   margin-bottom: 1.4rem;
 }
+
+.admin-textarea {
+  height: auto;
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+  resize: vertical;
+}
+
+.admin-secret {
+  margin-top: 0.6rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--ak-control);
+  background: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: 1.3rem;
+  letter-spacing: 0.06em;
+  user-select: all;
+}

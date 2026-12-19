@@ -779,3 +779,99 @@
   letter-spacing: -0.03em;
 }
 
+
+/* ---- profile ---- */
+
+.ak-main:has(> .portal-profile) {
+  max-width: 44rem;
+}
+
+.portal-profile .ak-panel {
+  margin-bottom: 1rem;
+}
+
+.portal-facts {
+  display: grid;
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+
+.portal-facts dt {
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.portal-facts dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.portal-people {
+  display: grid;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-people li + li {
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--ak-line);
+}
+
+.portal-people__name {
+  font-weight: 650;
+}
+
+.portal-people__tag {
+  margin-left: 0.6rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-raised);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.portal-people__line {
+  font-size: 0.92rem;
+  color: var(--color-text-secondary);
+}
+
+.portal-profile-link {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0 !important;
+}
+
+/* ---- announcements from the organisers ---- */
+
+.portal-announcement {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
+}
+
+.portal-announcement p {
+  margin: 0;
+  font-weight: 550;
+}
+
+.portal-announcement button {
+  flex: none;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--ak-line);
+  border-radius: var(--ak-control);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
