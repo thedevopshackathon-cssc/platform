@@ -497,3 +497,101 @@ func TestHandoverNotePasses(t *testing.T) {
 		t.Fatalf("the handover note should pass: host=%q address=%q count=%q body=%v", host, address, count, body)
 	}
 }
+
+// Ways a learner can go off the happy path: wrong answers, skipping and coming back, and a paused or ended round.
+func TestOffThePathBehaviour(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	team, _ := harness.approvedTeam(admin, "Alpha", "alpha@example.test")
+	status, body, _ := admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-0004")
+	expect(t, status, 201, body)
+
+	// Before the round starts nothing can be played or verified.
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	if status == 200 {
+		t.Fatalf("opening before the round starts should be refused: %v", body)
+	}
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": "x"})
+	if status == 200 {
+		t.Fatalf("verifying before the round starts should be refused: %v", body)
+	}
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	// A challenge that was never released is invisible.
+	status, body, _ = team.call("POST", "/challenges/capstone-intruder-aftermath/open", nil)
+	if status != 404 {
+		t.Fatalf("an unreleased challenge should be 404, got %d %v", status, body)
+	}
+
+	_, opened, _ := team.call("POST", "/challenges/"+challenge+"/open", nil)
+	term := team.openTerminal(opened["sessionId"].(string))
+	hostname := term.run("hostname")
+
+	// Many wrong answers in a row are slowed down, never accepted, and cost nothing.
+	limited := false
+	for attempt := 0; attempt < 12; attempt++ {
+		status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": "wrong-" + strings.Repeat("x", attempt)})
+		if status == 429 {
+			limited = true
+			break
+		}
+		expect(t, status, 200, body)
+		if body["passed"] == true {
+			t.Fatalf("a wrong answer must never pass: %v", body)
+		}
+	}
+	if !limited {
+		t.Fatal("twelve wrong answers in a row should hit the attempt limit")
+	}
+	time.Sleep(2 * time.Second)
+
+	// Skip a question, then come back and answer it for the points.
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/skip", nil)
+	expect(t, status, 200, body)
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
+	expect(t, status, 200, body)
+	if body["passed"] != true || body["totalPoints"].(float64) != 2 {
+		t.Fatalf("a skipped question can still be answered for its points: %v", body)
+	}
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/skip", nil)
+	if status != 409 {
+		t.Fatalf("a passed question cannot be skipped, got %d %v", status, body)
+	}
+
+	// Skipping a question that does not exist is a 404, and so is a nonsense step number.
+	status, _, _ = team.call("POST", "/challenges/"+challenge+"/steps/99/skip", nil)
+	if status != 404 {
+		t.Fatalf("an unknown step should be 404, got %d", status)
+	}
+	status, _, _ = team.call("POST", "/challenges/"+challenge+"/steps/abc/skip", nil)
+	if status != 404 {
+		t.Fatalf("a bad step number should be 404, got %d", status)
+	}
+
+	// A paused round stops verifying and typing; resuming brings both back.
+	admin.call("POST", "/admin/rounds/1/pause", nil)
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/2/verify", map[string]any{"answer": "5"})
+	if status == 200 {
+		t.Fatalf("verifying in a paused round should be refused: %v", body)
+	}
+	if got := term.sendKeys("hostname\r", "not running"); !strings.Contains(got, "round is not running") {
+		t.Fatalf("typing in a paused round should say so, got %q", got)
+	}
+	admin.call("POST", "/admin/rounds/1/resume", nil)
+	if got := term.run("hostname"); got != hostname {
+		t.Fatalf("the terminal should work again after resume, got %q", got)
+	}
+
+	// An ended round is final.
+	admin.call("POST", "/admin/rounds/1/end", nil)
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/2/verify", map[string]any{"answer": "5"})
+	if status == 200 {
+		t.Fatalf("verifying after the round ended should be refused: %v", body)
+	}
+	status, me, _ := team.call("GET", "/me", nil)
+	expect(t, status, 200, me)
+	if me["totalPoints"].(float64) != 2 {
+		t.Fatalf("only the one answered question should have scored: %v", me)
+	}
+}

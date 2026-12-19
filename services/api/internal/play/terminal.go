@@ -117,6 +117,10 @@ func (service *Service) Attach(ctx context.Context, teamID string, sessionID str
 
 // Handle passes keystrokes to the machine and returns what to draw. Each delivered input is logged first.
 func (attachment *Attachment) Handle(ctx context.Context, keys []byte) ([]byte, error) {
+	// Typing stops the moment the round is paused or ended, and nothing typed then is logged or run.
+	if !attachment.player.roundIsRunning(ctx) {
+		return nil, ErrRoundNotRunning
+	}
 	var logErr error
 	out, err := attachment.Line.Handle(ctx, keys, func(data []byte) {
 		if logErr == nil {
@@ -128,4 +132,30 @@ func (attachment *Attachment) Handle(ctx context.Context, keys []byte) ([]byte, 
 	}
 
 	return out, err
+}
+
+// roundIsRunning reports whether round 1 is running, from a one second cache.
+func (service *Service) roundIsRunning(ctx context.Context) bool {
+	service.roundMu.Lock()
+	defer service.roundMu.Unlock()
+
+	if time.Since(service.roundCheckAt) < time.Second {
+		return service.roundRunning
+	}
+	var status string
+	if err := service.Store.Pool.QueryRow(ctx, `SELECT status FROM round_state WHERE round = 1`).Scan(&status); err != nil {
+		// If the status cannot be read, do not lock everyone out of their machines.
+		return true
+	}
+	service.roundRunning = status == "running"
+	service.roundCheckAt = time.Now()
+
+	return service.roundRunning
+}
+
+// forgetRoundStatus drops the cached round status after an organiser changes it.
+func (service *Service) forgetRoundStatus() {
+	service.roundMu.Lock()
+	service.roundCheckAt = time.Time{}
+	service.roundMu.Unlock()
 }

@@ -29,6 +29,11 @@ type Service struct {
 
 	verifyLimiter *auth.Limiter
 
+	// The round status is read for every keystroke, so it is kept for a second (and dropped when an organiser changes it).
+	roundMu      sync.Mutex
+	roundRunning bool
+	roundCheckAt time.Time
+
 	mu    sync.Mutex
 	live  map[string]*liveTerminal
 	locks map[string]*sync.Mutex

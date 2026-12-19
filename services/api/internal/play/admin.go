@@ -354,6 +354,7 @@ func (service *Service) RoundAction(ctx context.Context, adminID string, round i
 			return nil, ErrConflict
 		}
 	}
+	service.forgetRoundStatus()
 	service.Audit(ctx, adminID, "round."+action, itoa(round), nil)
 	states, err := service.RoundStates(ctx)
 	if err != nil {
