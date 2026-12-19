@@ -118,7 +118,7 @@ copy:
   sections:
     competition:
       title: The competition
-      intro: "Organised by {{event.event.committee.name}}, this is the first university-level hackathon built around DevOps. Teams get broken systems and race to fix them, with a live leaderboard. {{event.event.year}} is where it all starts."
+      intro: "Organised by {{event.event.committee.name}}, this is the first university-level hackathon built around DevOps. Teams get broken systems and race to fix them, with a live leaderboard. The first edition runs in {{event.event.year}}."
     tracks:
       title: The tracks
       intro: Each challenge belongs to a track. Harder tracks are worth more points.
@@ -133,7 +133,7 @@ copy:
       intro: The leaderboard decides. Ties go to the team that reached the score first.
     partners:
       title: Partners
-      intro: The organisations that make {{vocab.operation}} possible.
+      intro: The organisations backing {{vocab.operation}}.
       openSlot: Open slot
       cta: Become a partner
     about:
@@ -208,7 +208,7 @@ copy:
     waitingAlt: A clock inside a frame
     notReleased:
       title: Not released yet
-      body: The next challenge has not been released yet. Stay on this page.
+      body: The next challenge has not been released yet. It will appear here by itself.
     frozen:
       title: The board is frozen
       body: Scores are hidden until the organisers reveal the final results.

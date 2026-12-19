@@ -10,9 +10,9 @@ event:
     name: CSSC
     email: contact@devopshackathon.example # TODO: real contact address
     about: |
-      CSSC is the student community for Computer Science at SLIIT, run by students in the Faculty of Computing. It builds a place where learning by doing comes first: hands-on workshops, coding contests and sessions with people from industry, so members graduate ready to work.
+      CSSC is the student community for Computer Science at SLIIT, run by students in the Faculty of Computing. It puts learning by doing first, with hands-on workshops, coding contests and sessions with people from industry.
 
-      MiniAlgothon is one of its flagship events, a competitive programming contest that rewards sharp thinking, teamwork and new ideas.
+      MiniAlgothon is one of its main events, a competitive programming contest.
     logo: cssc.webp
     logoAspect: 2.215
 

@@ -95,7 +95,7 @@ export function ChallengePage()
   const challenge = detail.data;
   const roundStatus = event.data?.rounds.find((item) => item.round === 1)?.status ?? 'running';
   const closedReason = roundStatus === 'not_started'
-    ? 'The round has not started yet. The organisers start it from the admin app. Come back when it begins.'
+    ? 'The round has not started yet. The organisers will start it, and this page opens when they do.'
     : roundStatus === 'paused'
       ? 'The round is paused. Wait for the organisers to resume it.'
       : roundStatus === 'ended'
