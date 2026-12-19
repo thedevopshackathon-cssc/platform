@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 var assignmentPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
@@ -403,7 +404,13 @@ func (shell *Shell) run(args []string, stdin string, eff string) result {
 		return result{out: suggestion, status: 127}
 	}
 
-	return result{out: "bash: " + name + ": command not found\n", status: 127}
+	// A name with an invisible character in it is shown escaped, so the learner can see why it is not found.
+	shown := name
+	if strings.IndexFunc(name, func(character rune) bool { return !unicode.IsPrint(character) }) >= 0 {
+		shown = strconv.QuoteToASCII(name)
+	}
+
+	return result{out: "bash: " + shown + ": command not found\n", status: 127}
 }
 
 // runFile runs a script file. Checks happen in the order the real shell reports them.

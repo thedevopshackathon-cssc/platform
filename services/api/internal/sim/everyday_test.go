@@ -203,3 +203,33 @@ func TestClearSendsTheScreenClearCodes(t *testing.T) {
 		t.Fatalf("clear should send the clear codes, got %q (%v)", out, err)
 	}
 }
+
+// Invisible characters must not change what a typed command means.
+func TestInvisibleCharactersAreIgnoredWhileTyping(t *testing.T) {
+	_, _, line := newTerminal(t)
+	for _, typed := range []string{"ls\u200b /etc\r", "su\u00addo whoami\r", "sudo\u00a0whoami\r", "\u200dsudo whoami\r"} {
+		out, delivered := typeKeys(t, line, typed)
+		if strings.Contains(out, "command not found") {
+			t.Fatalf("%q should run, got %q (delivered %q)", typed, out, delivered)
+		}
+	}
+}
+
+// A command name that cannot be found is shown escaped when it hides an invisible character.
+func TestHiddenCharactersShowInNotFound(t *testing.T) {
+	sim := newSim(t)
+	session := start(t, sim, "hidden", 7)
+	out := send(t, sim, session, "ls\u200b /etc\n")
+	if !strings.Contains(out, "ls\\u200b") {
+		t.Fatalf("the hidden character should be visible in the message, got %q", out)
+	}
+}
+
+// Pressing Escape must not eat the next key.
+func TestEscapeDoesNotEatTheNextKey(t *testing.T) {
+	_, _, line := newTerminal(t)
+	out, delivered := typeKeys(t, line, "\x1bls /etc\r")
+	if len(delivered) != 1 || delivered[0] != "ls /etc\n" || strings.Contains(out, "command not found") {
+		t.Fatalf("Escape then ls should run ls, got %q delivered %q", out, delivered)
+	}
+}

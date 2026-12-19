@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -58,6 +59,12 @@ func (terminal *Terminal) Handle(ctx context.Context, data []byte, before func([
 
 		// An escape sequence may arrive in pieces.
 		if len(terminal.escape) > 0 || data[index] == 0x1b {
+			// A lone Escape followed by an ordinary key (Escape alone, or Alt with a letter) must not swallow that key.
+			if len(terminal.escape) == 1 && data[index] != '[' && data[index] != 'O' {
+				terminal.escape = nil
+
+				continue
+			}
 			terminal.escape = append(terminal.escape, data[index])
 			index++
 			if done, key := escapeKey(terminal.escape); done {
@@ -256,6 +263,14 @@ func (terminal *Terminal) key(ctx context.Context, character rune, before func([
 		return terminal.complete(), nil
 	}
 	if character < 0x20 {
+		return "", nil
+	}
+	// Invisible characters (zero-width marks, soft hyphens, odd spaces) can sneak in from an input method or a paste. They
+	// would silently turn "ls" into a different word, so spaces of any kind become a plain space and the rest are dropped.
+	switch {
+	case unicode.IsSpace(character):
+		character = ' '
+	case unicode.Is(unicode.Cf, character) || unicode.IsControl(character) || character == 0x2028 || character == 0x2029:
 		return "", nil
 	}
 	if len(terminal.line) >= 2048 {
