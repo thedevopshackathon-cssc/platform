@@ -134,6 +134,9 @@ var everyday = []struct {
 		{"dpkg -l", "nginx"},
 		{"ls --help", "Usage: ls"},
 		{"which ls", "/usr/bin/ls"},
+		{"which sudo", "/usr/bin/sudo"},
+		{"type sudo", "sudo is /usr/bin/sudo"},
+		{"command -v sudo", "/usr/bin/sudo"},
 		{"type cd", ""},
 	}},
 	{"files", []struct{ line, want string }{

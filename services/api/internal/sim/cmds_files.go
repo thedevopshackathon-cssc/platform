@@ -711,6 +711,10 @@ func cmdFalse(c *cmd) result { return result{status: 1} }
 
 // lookup finds a command on the shell's PATH.
 func (shell *Shell) lookup(name string) (string, bool) {
+	// sudo is handled by the shell itself, but it is a real program as far as which and type are concerned.
+	if name == "sudo" {
+		return "/usr/bin/sudo", true
+	}
 	if _, found := builtins[name]; found {
 		return "/usr/bin/" + name, true
 	}
