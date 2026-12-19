@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -426,5 +427,73 @@ func TestLeaderboardStreamPushesChanges(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatal("no update was pushed after a score change")
+	}
+}
+
+// A file written with nano must still be there after the api restarts and replays the machine from its log.
+func TestNanoFileSurvivesARestart(t *testing.T) {
+	database := newDatabase(t)
+	first := start(t, database)
+	admin := first.loginAdmin()
+	team, _ := first.approvedTeam(admin, "Alpha", "alpha@example.test")
+	admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-0002")
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	_, opened, _ := team.call("POST", "/challenges/"+challenge+"/open", nil)
+	term := team.openTerminal(opened["sessionId"].(string))
+	term.sendKeys("nano handover.txt\r", "Go To Line")
+	term.sendKeys("hello from nano", "hello from nano")
+	term.sendKeys("\x0f", "File Name to Write")
+	term.sendKeys("\r", "Wrote 1 line")
+	term.sendKeys("\x18", "$ ")
+	if got := term.run("cat handover.txt"); got != "hello from nano" {
+		t.Fatalf("the nano file should exist before the restart, got %q", got)
+	}
+
+	second := start(t, database)
+	again := second.newClient()
+	status, body, _ := again.call("POST", "/auth/login", map[string]any{"email": "alpha@example.test", "password": "a long enough password"})
+	expect(t, status, 200, body)
+	again.csrf = body["csrfToken"].(string)
+	status, opened, _ = again.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 200, opened)
+	term = again.openTerminal(opened["sessionId"].(string))
+	if got := term.run("cat handover.txt"); got != "hello from nano" {
+		t.Fatalf("the nano file should survive a restart, got %q", got)
+	}
+}
+
+// The handover note step must pass when the note is written the way a learner would, including with nano.
+func TestHandoverNotePasses(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	team, _ := harness.approvedTeam(admin, "Alpha", "alpha@example.test")
+	admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-0003")
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	_, opened, _ := team.call("POST", "/challenges/"+challenge+"/open", nil)
+	term := team.openTerminal(opened["sessionId"].(string))
+	status, detail, _ := team.call("GET", "/challenges/"+challenge, nil)
+	expect(t, status, 200, detail)
+	steps := detail["steps"].([]any)
+	developer := regexp5.FindStringSubmatch(steps[4].(map[string]any)["prompt"].(string))[1]
+	leaver := regexp.MustCompile(`^(\S+) has left`).FindStringSubmatch(steps[6].(map[string]any)["prompt"].(string))[1]
+	term.run("sudo useradd -m -s /bin/bash " + developer)
+	term.run("sudo userdel -r " + leaver)
+
+	host := term.run("hostname")
+	address := strings.TrimSpace(term.run("hostname -I"))
+	count := term.run("grep -c /bin/bash /etc/passwd")
+	term.sendKeys("nano /home/learner/server-info.txt\r", "Go To Line")
+	term.sendKeys("hostname :"+host+"\rip:"+address+"\rbashusers:"+count, "bashusers:"+count)
+	term.sendKeys("\x0f", "File Name to Write")
+	term.sendKeys("\r", "Wrote 3 lines")
+	term.sendKeys("\x18", "$ ")
+
+	status, body, _ := team.call("POST", "/challenges/"+challenge+"/steps/8/verify", nil)
+	expect(t, status, 200, body)
+	if body["passed"] != true {
+		t.Fatalf("the handover note should pass: host=%q address=%q count=%q body=%v", host, address, count, body)
 	}
 }

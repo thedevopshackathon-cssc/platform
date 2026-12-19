@@ -262,6 +262,27 @@ func (term *terminal) run(command string) string {
 	return strings.TrimSpace(out)
 }
 
+// sendKeys types raw keystrokes and waits until the screen contains the wanted text.
+func (term *terminal) sendKeys(keys string, wanted string) string {
+	term.t.Helper()
+	if err := term.conn.Write(term.ctx, websocket.MessageBinary, []byte(keys)); err != nil {
+		term.t.Fatal(err)
+	}
+	out := strings.Builder{}
+	for {
+		readCtx, cancel := context.WithTimeout(term.ctx, 10*time.Second)
+		_, data, err := term.conn.Read(readCtx)
+		cancel()
+		if err != nil {
+			term.t.Fatalf("terminal read: %v (so far %q)", err, out.String())
+		}
+		out.Write(data)
+		if strings.Contains(out.String(), wanted) {
+			return out.String()
+		}
+	}
+}
+
 var _ = bufio.NewReader
 var _ = regexp.MustCompile
 
