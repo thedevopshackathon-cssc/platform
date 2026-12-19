@@ -50,6 +50,9 @@ services:
     build:
       context: ..
       dockerfile: infra/web.Dockerfile
+      args:
+        HK_URL_PORTAL: ${HK_PORTAL_URL:-}
+        HK_URL_LEADERBOARD: ${HK_LEADERBOARD_URL:-}
     restart: unless-stopped
     depends_on:
       api:

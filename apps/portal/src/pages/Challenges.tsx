@@ -42,7 +42,12 @@ export function Challenges()
   }, []);
 
   const round = event.data?.rounds.find((item) => item.round === 1);
-  const challenges = list.data ?? [];
+  // Easy ones first, then medium and hard, each group by title.
+  const order = { easy: 0, medium: 1, hard: 2 } as const;
+  const challenges = [...(list.data ?? [])].sort((
+    left,
+    right,
+  ) => order[left.difficulty] - order[right.difficulty] || left.title.localeCompare(right.title));
   const solved = challenges.filter((item) => item.stepsPassed >= item.stepCount).length;
   const stepsDone = challenges.reduce((
     sum,
@@ -84,7 +89,7 @@ export function Challenges()
       ) : null}
 
       <div className="portal-cards">
-        {(list.data ?? []).map((challenge) => (
+        {challenges.map((challenge) => (
           <ChallengeCard key={challenge.id} challenge={challenge} />
         ))}
       </div>

@@ -87,7 +87,12 @@ export function appKitPlugin(options: Options): Plugin
         mesh: theme.assets.mesh,
         logo: theme.assets.logo,
         logoAspect: theme.assets.logoAspect,
-        urls: { site: event.urls.site, portal: event.urls.portal, leaderboard: event.urls.leaderboard },
+        // The addresses in config/event.yaml are placeholders until the event is real: a stack can set its own at build time.
+        urls: {
+          site: process.env.HK_URL_SITE || event.urls.site,
+          portal: process.env.HK_URL_PORTAL || event.urls.portal,
+          leaderboard: process.env.HK_URL_LEADERBOARD || event.urls.leaderboard,
+        },
       };
 
       return `export default ${JSON.stringify(data)};`;
