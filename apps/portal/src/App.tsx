@@ -1,6 +1,6 @@
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import theme from 'virtual:app-theme';
-import { AppButton, Shell, Spinner } from '@hackathon/app-kit';
+import { Shell, Spinner } from '@hackathon/app-kit';
 import { ChallengePage } from './pages/ChallengePage.tsx';
 import { Challenges } from './pages/Challenges.tsx';
 import { Login } from './pages/Login.tsx';
@@ -32,19 +32,12 @@ export function App()
           <a href={theme.urls.leaderboard} target="_blank" rel="noreferrer">
             Leaderboard
           </a>
+          <button type="button" onClick={() => void logOut()}>
+            Log out
+          </button>
         </>
       ) : null}
-      actions={authed ? (
-        <>
-          <span className="portal-team">{me.team.name}</span>
-          <span className="portal-chip">
-            <strong>{me.totalPoints}</strong> pts{me.rank ? <span className="portal-chip__rank">#{me.rank}</span> : null}
-          </span>
-          <AppButton variant="ghost" className="ak-btn--small" onClick={() => void logOut()}>
-            Log out
-          </AppButton>
-        </>
-      ) : (
+      actions={authed ? null : (
         <>
           <Link className="portal-link" to="/login">
             Log in

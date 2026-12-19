@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap, type Schemas } from '@hackathon/api-client';
-import { Badge, Notice, PageHead, Panel, Spinner, openEventStream, useLoad } from '@hackathon/app-kit';
+import { Badge, Notice, Panel, Spinner, openEventStream, useLoad } from '@hackathon/app-kit';
 import { useSession } from '../session.tsx';
 import { api } from '../api.ts';
 
@@ -48,20 +48,16 @@ export function Challenges()
     left,
     right,
   ) => order[left.difficulty] - order[right.difficulty] || left.title.localeCompare(right.title));
-  const solved = challenges.filter((item) => item.stepsPassed >= item.stepCount).length;
 
   return (
     <>
-      <PageHead
-        title="Challenges"
-        lead="Fix each broken server. Only released challenges are listed, and new ones appear here by themselves."
-      />
-
-      <p className="portal-summary">
-        <strong>{me?.totalPoints ?? 0}</strong> points
-        {me?.rank ? <> · rank <strong>#{me.rank}</strong></> : null}
-        {challenges.length > 0 ? <> · <strong>{solved}</strong> of {challenges.length} challenges solved</> : null}
-      </p>
+      <h1 className="portal-heading">
+        <span>Challenges</span>
+        <span className="portal-heading__dot" aria-hidden="true" />
+        <span>{me?.team.name}</span>
+        <span className="portal-heading__dot" aria-hidden="true" />
+        <span className="portal-heading__points">{me?.totalPoints ?? 0} pts</span>
+      </h1>
 
       {round && round.status !== 'running' ? (
         <Notice kind="info">

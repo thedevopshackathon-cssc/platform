@@ -56,23 +56,27 @@ body {
 }
 
 .ak-brand__app {
-  padding: 0.18rem 0.55rem;
-  border: 1px solid var(--ak-line);
-  border-radius: var(--ak-control);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  /* A solid block as tall as the logo, so the two read as one mark. */
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 0.7rem;
+  border-radius: 4px;
+  background: var(--color-accent);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--color-text-secondary);
+  color: var(--color-text);
 }
 
 .ak-nav {
   display: flex;
   gap: 0.15rem;
-  flex: 1;
 }
 
-.ak-nav a {
+.ak-nav a,
+.ak-nav button {
   padding: 0.4rem 0.8rem;
   border-radius: var(--ak-control);
   color: var(--color-text-secondary);
@@ -82,7 +86,17 @@ body {
   transition: color 0.12s, background 0.12s;
 }
 
-.ak-nav a:hover {
+.ak-nav button {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ak-nav a:hover,
+.ak-nav button:hover {
   color: var(--color-text);
 }
 
@@ -234,7 +248,8 @@ body {
 }
 
 .ak-btn:focus-visible,
-.ak-nav a:focus-visible {
+.ak-nav a:focus-visible,
+.ak-nav button:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -578,8 +593,7 @@ body {
 }
 
 @media (max-width: 480px) {
-  .ak-brand__app,
-  .portal-team {
+  .ak-brand__app {
     display: none;
   }
 }

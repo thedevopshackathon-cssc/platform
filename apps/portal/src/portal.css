@@ -28,39 +28,6 @@
   margin-bottom: 1.6rem;
 }
 
-.portal-team {
-  font-size: 0.88rem;
-  color: var(--color-text-secondary);
-}
-
-.portal-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.4rem;
-  padding: 0.28rem 0.7rem;
-  border: 1px solid var(--ak-line);
-  border-radius: var(--ak-control);
-  background: var(--color-surface);
-  font-size: 0.82rem;
-  color: var(--color-text-secondary);
-}
-
-.portal-chip strong {
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 750;
-  color: var(--color-accent);
-  font-variant-numeric: tabular-nums;
-}
-
-.portal-chip__rank {
-  padding-left: 0.5rem;
-  margin-left: 0.1rem;
-  border-left: 1px solid var(--ak-line);
-  color: var(--color-text);
-  font-weight: 600;
-}
-
 .portal-actions {
   display: flex;
   gap: 0.75rem;
@@ -797,12 +764,29 @@
   font-weight: 650;
 }
 
-.portal-summary {
-  margin: -0.6rem 0 1.8rem;
-  color: var(--color-text-secondary);
+
+/* The page title carries the team and its score, all one size. */
+.portal-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.1rem;
+  margin-bottom: 2rem;
+  font-family: var(--font-display);
+  font-size: 2.1rem;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
 
-.portal-summary strong {
-  color: var(--color-text);
-  font-weight: 650;
+.portal-heading__dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+
+.portal-heading__points {
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
 }
