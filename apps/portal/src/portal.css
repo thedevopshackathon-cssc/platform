@@ -171,18 +171,6 @@
 
 /* ---- one challenge ---- */
 
-.portal-challenge {
-  display: grid;
-  grid-template-columns: minmax(21rem, 26rem) minmax(0, 1fr);
-  gap: 2.25rem;
-  align-items: start;
-}
-
-.portal-challenge__terminal {
-  position: sticky;
-  top: 4.75rem;
-}
-
 .portal-back {
   display: inline-block;
   margin-bottom: 1rem;
@@ -194,18 +182,6 @@
 
 .portal-back::before {
   content: '← ';
-}
-
-.portal-challenge__title {
-  font-size: 1.9rem;
-}
-
-.portal-meta {
-  display: flex;
-  gap: 0.9rem;
-  align-items: center;
-  margin-bottom: 1.1rem;
-  color: var(--color-text-secondary);
 }
 
 .portal-meta__score strong {
@@ -234,12 +210,8 @@
   margin-top: 0.6rem;
 }
 
-/* One question at a time, as a card. */
 .portal-question {
-  padding: 1.6rem 1.6rem 1.4rem;
-  background: var(--color-surface);
-  border: 1px solid var(--ak-line);
-  border-radius: var(--ak-card);
+  padding: 0.5rem 0.25rem 0;
 }
 
 .portal-question__count {
@@ -451,12 +423,206 @@
   border-radius: 4px;
 }
 
-@media (max-width: 900px) {
-  .portal-challenge {
-    grid-template-columns: 1fr;
+
+/* ---- the challenge screen: a task panel and a terminal panel, side by side and full height ---- */
+
+.ak-main:has(> .portal-stage) {
+  max-width: none;
+  padding: 0;
+}
+
+.portal-stage {
+  display: grid;
+  grid-template-columns: minmax(22rem, 0.8fr) minmax(0, 1.5fr);
+  gap: 0.9rem;
+  height: calc(100vh - 3.5rem - 1px);
+  padding: 0.9rem;
+}
+
+.portal-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--ak-line);
+  border-radius: var(--ak-card);
+  overflow: hidden;
+}
+
+.portal-panel__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--ak-line);
+}
+
+.portal-tabs {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.portal-tabs button {
+  padding: 0.4rem 0.8rem;
+  border: 0;
+  border-radius: var(--ak-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.portal-tabs button.is-on {
+  background: var(--color-raised);
+  color: var(--color-text);
+}
+
+.portal-meta__score {
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.portal-meta__score strong {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--color-accent);
+}
+
+.portal-task__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.4rem 1.5rem;
+}
+
+.portal-task__title {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 1.6rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--color-text-secondary);
+}
+
+.portal-task__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1.1rem;
+  border-top: 1px solid var(--ak-line);
+}
+
+.portal-task__foot .portal-back {
+  margin: 0;
+}
+
+.portal-task__solved {
+  font-size: 0.82rem;
+  color: var(--color-success);
+}
+
+.portal-story {
+  line-height: 1.65;
+  color: var(--color-text);
+  font-size: 1.02rem;
+}
+
+.portal-machine .portal-terminal {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.portal-machine .portal-terminal__screen {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: start;
+}
+
+.portal-machine > .ak-notice {
+  margin: 1rem;
+}
+
+/* The answer was right: say so, then wait a moment before Next works. */
+.portal-correct {
+  margin-bottom: 0.4rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--color-success) 45%, transparent);
+  border-radius: var(--ak-control);
+  background: color-mix(in srgb, var(--color-success) 9%, var(--color-bg));
+}
+
+.portal-correct--old {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0.9rem;
+}
+
+.portal-correct__title {
+  margin: 0 0 0.8rem;
+  font-weight: 650;
+  color: var(--color-success);
+}
+
+.portal-correct--old .portal-correct__title {
+  margin: 0;
+}
+
+.portal-correct__row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.portal-correct__wait {
+  flex: 1;
+  height: 0.25rem;
+  border-radius: 2px;
+  background: var(--color-raised);
+  position: relative;
+  overflow: hidden;
+}
+
+.portal-correct__wait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-success);
+  transform-origin: left;
+  animation: portal-wait 2.5s linear forwards;
+}
+
+@keyframes portal-wait {
+  from {
+    transform: scaleX(0);
   }
 
-  .portal-challenge__terminal {
-    position: static;
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (max-width: 900px) {
+  .portal-stage {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .portal-machine {
+    height: 28rem;
   }
 }

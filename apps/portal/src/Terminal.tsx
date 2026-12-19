@@ -72,9 +72,11 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
         return;
       }
 
+      // The screen is always 80 by 24, so the font is as large as still fits both the width and the height.
       const current = screen.options.fontSize ?? 14;
-      const available = element.clientWidth - 24;
-      const target = Math.max(9, Math.min(16, Math.floor(((current * available) / grid.offsetWidth) * 10) / 10));
+      const widthScale = (element.clientWidth - 24) / grid.offsetWidth;
+      const heightScale = element.clientHeight > 0 ? (element.clientHeight - 16) / grid.offsetHeight : widthScale;
+      const target = Math.max(9, Math.min(22, Math.floor(current * Math.min(widthScale, heightScale) * 10) / 10));
 
       if (Math.abs(target - current) > 0.2)
       {

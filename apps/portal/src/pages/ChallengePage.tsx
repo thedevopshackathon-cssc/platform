@@ -19,6 +19,7 @@ export function ChallengePage()
   const { refresh } = useSession();
   const event = useLoad(() => unwrap(api.client.GET('/event')), []);
   const detail = useLoad(() => unwrap(api.client.GET('/challenges/{challengeId}', { params: { path: { challengeId: id } } })), [id]);
+  const [tab, setTab] = useState<'task' | 'story'>('task');
   const [opened, setOpened] = useState<{ id: string; streamUrl: string; problem: string } | null>(null);
   const streamUrl = opened?.id === id ? opened.streamUrl : '';
   const openProblem = opened?.id === id ? opened.problem : '';
@@ -78,46 +79,61 @@ export function ChallengePage()
   const solved = !current;
 
   return (
-    <div className="portal-challenge">
-      <div className="portal-challenge__steps">
-        <Link to="/challenges" className="portal-back">
-          Challenges
-        </Link>
-        <h1 className="ak-title portal-challenge__title">{challenge.title}</h1>
-        <p className="portal-meta">
-          <Badge tone={challenge.difficulty}>{challenge.difficulty}</Badge>
+    <div className="portal-stage">
+      <section className="portal-panel portal-task" aria-label="Task">
+        <header className="portal-panel__bar">
+          <div className="portal-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === 'task'} className={tab === 'task' ? 'is-on' : ''} onClick={() => setTab('task')}>
+              Task
+            </button>
+            {challenge.story ? (
+              <button type="button" role="tab" aria-selected={tab === 'story'} className={tab === 'story' ? 'is-on' : ''} onClick={() => setTab('story')}>
+                Story
+              </button>
+            ) : null}
+          </div>
           <span className="portal-meta__score">
             <strong>{challenge.pointsEarned ?? 0}</strong> / {challenge.points} pts
           </span>
-        </p>
-        {challenge.story ? (
-          <details className="portal-story" open={challenge.pointsEarned === 0 || challenge.pointsEarned === undefined}>
-            <summary>The story</summary>
-            <p>{challenge.story}</p>
-          </details>
-        ) : null}
+        </header>
 
-        {closedReason ? <Notice kind="info">{closedReason}</Notice> : null}
-        {solved ? <Notice kind="success">Challenge solved. All {challenge.stepCount} steps are done.</Notice> : null}
+        <div className="portal-task__body">
+          <p className="portal-task__title">
+            <Badge tone={challenge.difficulty}>{challenge.difficulty}</Badge>
+            <span>{challenge.title}</span>
+          </p>
 
-        <QuestionCard
-          steps={challenge.steps}
-          current={current?.n}
-          open={!closedReason}
-          challengeId={id}
-          onPassed={() =>
-          {
-            detail.reload();
-            void refresh();
-          }}
-        />
-      </div>
+          {closedReason ? <Notice kind="info">{closedReason}</Notice> : null}
 
-      <div className="portal-challenge__terminal">
+          {tab === 'story' && challenge.story ? (
+            <p className="portal-story">{challenge.story}</p>
+          ) : (
+            <QuestionCard
+              steps={challenge.steps}
+              current={current?.n}
+              open={!closedReason}
+              challengeId={id}
+              onPassed={() =>
+              {
+                detail.reload();
+                void refresh();
+              }}
+            />
+          )}
+        </div>
+
+        <footer className="portal-task__foot">
+          <Link to="/challenges" className="portal-back">
+            All challenges
+          </Link>
+          {solved ? <span className="portal-task__solved">All {challenge.stepCount} questions done</span> : null}
+        </footer>
+      </section>
+
+      <section className="portal-panel portal-machine" aria-label="Terminal">
         {openProblem && !closedReason ? <Notice kind="error">{openProblem}</Notice> : null}
-        {streamUrl ? <TerminalView streamUrl={streamUrl} /> : openProblem || closedReason ? null : <Spinner label="Starting your machine" />}
-        <p className="portal-hint">Tip: inside the terminal, nano, Tab completion and the arrow keys work.</p>
-      </div>
+        {streamUrl ? <TerminalView streamUrl={streamUrl} /> : openProblem || closedReason ? null : <div className="ak-center"><Spinner label="Starting your machine" /></div>}
+      </section>
     </div>
   );
 }
@@ -132,7 +148,10 @@ type QuestionCardProps = {
   onPassed: () => void;
 };
 
-// One question at a time, with a segment for every step. Finished steps can be revisited, later ones stay locked.
+// How long the "Correct" message stays before the Next button works, so the answer registers.
+const nextDelayMs = 2500;
+
+// One question at a time, with a segment for every step. The learner checks the answer and moves on by choice.
 function QuestionCard({
   steps,
   current,
@@ -142,6 +161,7 @@ function QuestionCard({
 }: QuestionCardProps)
 {
   const [viewing, setViewing] = useState<number | null>(null);
+  const [justPassed, setJustPassed] = useState<number | null>(null);
   const shownNumber = viewing ?? current ?? steps.length;
   const step = steps.find((item) => item.n === shownNumber) ?? steps[0];
 
@@ -150,12 +170,17 @@ function QuestionCard({
     return null;
   }
 
-  const passed = step.state === 'passed';
-  const active = open && current === step.n;
+  const active = open && current === step.n && justPassed !== step.n;
   const following = steps.find((item) => item.n === step.n + 1);
 
+  const goTo = (number: number) =>
+  {
+    setJustPassed(null);
+    setViewing(number === current ? null : number);
+  };
+
   return (
-    <section className="portal-question" aria-label="Question">
+    <div className="portal-question">
       <p className="portal-question__count">
         Question {step.n} of {steps.length}
       </p>
@@ -173,7 +198,7 @@ function QuestionCard({
               disabled={!reachable}
               aria-label={`Question ${item.n}${done ? ', done' : ''}`}
               aria-current={item.n === step.n ? 'step' : undefined}
-              onClick={() => setViewing(item.n === current ? null : item.n)}
+              onClick={() => goTo(item.n)}
             />
           );
         })}
@@ -183,43 +208,61 @@ function QuestionCard({
         key={step.n}
         step={step}
         active={active}
+        celebrate={justPassed === step.n}
+        last={!following}
         challengeId={challengeId}
         onPassed={() =>
         {
-          setViewing(null);
+          // Stay on this question until the learner chooses to move on.
+          setViewing(step.n);
+          setJustPassed(step.n);
           onPassed();
         }}
+        onNext={() => (following ? goTo(following.n) : undefined)}
       />
-
-      {passed && following ? (
-        <div className="portal-question__foot">
-          <AppButton variant="ghost" className="ak-btn--small" onClick={() => setViewing(following.n === current ? null : following.n)}>
-            Next question
-          </AppButton>
-        </div>
-      ) : null}
-    </section>
+    </div>
   );
 }
 
 type StepViewProps = {
   step: Step;
   active: boolean;
+  // True right after the learner got this one right.
+  celebrate: boolean;
+  last: boolean;
   challengeId: string;
   onPassed: () => void;
+  onNext: () => void;
 };
 
 function StepView({
   step,
   active,
+  celebrate,
+  last,
   challengeId,
   onPassed,
+  onNext,
 }: StepViewProps)
 {
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
   const passed = step.state === 'passed';
+
+  // The Next button wakes up a moment after a correct answer.
+  useEffect(() =>
+  {
+    if (!celebrate)
+    {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => setReady(true), nextDelayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [celebrate]);
 
   const check = async () =>
   {
@@ -233,11 +276,13 @@ function StepView({
         body: step.kind === 'answer' ? { answer } : undefined,
       }));
 
-      setFeedback({ passed: result.passed, message: result.passed ? 'Correct.' : step.kind === 'do' ? 'Not yet. Check the machine and try again.' : 'Not quite. Look at the machine again.' });
-
       if (result.passed)
       {
         onPassed();
+      }
+      else
+      {
+        setFeedback({ passed: false, message: step.kind === 'do' ? 'Not yet. Check the machine and try again.' : 'Not quite. Look at the machine again.' });
       }
     }
     catch (error)
@@ -250,11 +295,40 @@ function StepView({
     }
   };
 
+  const points = `${step.weight} ${step.weight === 1 ? 'point' : 'points'}`;
+
   return (
     <div className="portal-step" aria-live="polite">
       <p className="portal-step__prompt">{step.prompt}</p>
 
-      {passed ? <p className="portal-step__done">Done, +{step.weight} {step.weight === 1 ? 'point' : 'points'}</p> : null}
+      {celebrate ? (
+        <div className="portal-correct">
+          <p className="portal-correct__title">Correct. +{points}</p>
+          <div className="portal-correct__row">
+            {last ? (
+              <Link className="ak-btn ak-btn--primary" to="/challenges">
+                Back to challenges
+              </Link>
+            ) : (
+              <AppButton disabled={!ready} onClick={onNext}>
+                Next question
+              </AppButton>
+            )}
+            {!ready ? <span className="portal-correct__wait" aria-hidden="true" /> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {passed && !celebrate ? (
+        <div className="portal-correct portal-correct--old">
+          <p className="portal-correct__title">Done. +{points}</p>
+          {!last ? (
+            <AppButton variant="ghost" className="ak-btn--small" onClick={onNext}>
+              Next question
+            </AppButton>
+          ) : null}
+        </div>
+      ) : null}
 
       {active ? (
         <form
@@ -280,15 +354,15 @@ function StepView({
               <input className="ak-input" aria-label="Your answer" placeholder="Type your answer" value={answer} onChange={(event) => setAnswer(event.target.value)} autoComplete="off" spellCheck={false} />
             )
           ) : (
-            <p className="portal-hint">Make the change in the terminal, then press Verify.</p>
+            <p className="portal-hint">Make the change in the terminal, then press Check.</p>
           )}
           <div className="portal-step__row">
             <AppButton type="submit" busy={busy} disabled={step.kind === 'answer' && answer === ''}>
-              {step.kind === 'answer' ? 'Check answer' : 'Verify'}
+              Check answer
             </AppButton>
-            <span className="portal-step__points">{step.weight} {step.weight === 1 ? 'pt' : 'pts'}</span>
+            <span className="portal-step__points">{points}</span>
           </div>
-          <span className={`portal-feedback${feedback ? (feedback.passed ? ' portal-feedback--pass' : ' portal-feedback--fail') : ''}`} role="status">
+          <span className={`portal-feedback${feedback ? ' portal-feedback--fail' : ''}`} role="status">
             {feedback?.message}
           </span>
         </form>
