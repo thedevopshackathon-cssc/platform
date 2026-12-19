@@ -37,6 +37,9 @@ const (
 	secret       = "0123456789abcdef0123456789abcdef-test-secret"
 )
 
+// relaxLimits lifts the per-address sign-in and registration limits for tests that create many teams.
+var relaxLimits bool
+
 // harness is one running api on its own database.
 type harness struct {
 	t           *testing.T
@@ -107,7 +110,14 @@ func start(t *testing.T, databaseURL string) *harness {
 	if err := service.EnsureAdmin(ctx); err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(New(service, settings, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler())
+	api := New(service, settings, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if relaxLimits {
+		// Many test teams share one address, which the sign-in and registration limits are meant to slow down.
+		api.loginByAddress = auth.NewLimiter(time.Millisecond, 100000)
+		api.loginByEmail = auth.NewLimiter(time.Millisecond, 100000)
+		api.registerLimit = auth.NewLimiter(time.Millisecond, 100000)
+	}
+	server := httptest.NewServer(api.Handler())
 	t.Cleanup(func() { server.Close(); storage.Close() })
 
 	return &harness{t: t, url: server.URL, databaseURL: databaseURL, server: server, service: service, storage: storage}
