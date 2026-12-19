@@ -187,26 +187,8 @@ func TestEveryChallengeThroughTheApi(t *testing.T) {
 	newPlayer := func(t *testing.T, id string) *apiPlayer {
 		t.Helper()
 		counter++
-		team, teamID := harness.approvedTeam(admin, fmt.Sprintf("Team %d", counter), fmt.Sprintf("team%d@example.test", counter))
-		_, opened, _ := team.call("POST", "/challenges/"+id+"/open", nil)
-		session, ok := opened["sessionId"].(string)
-		if !ok {
-			t.Fatalf("could not open %s: %v", id, opened)
-		}
-		term := team.openTerminal(session)
-		seed := harness.service.Sessions.Seed(teamID, id)
-		live, err := harness.service.Sim.Start(context.Background(), simterminal.StartRequest{TeamID: teamID, ChallengeID: id, Seed: seed, PackVersion: 1})
-		if err != nil {
-			t.Fatal(err)
-		}
 
-		return &apiPlayer{
-			t: t, team: team, term: term, id: id, vars: map[string]string{},
-			text: func(value string) string {
-				filled, _ := harness.service.Sim.Text(live.ID, value)
-				return filled
-			},
-		}
+		return newAPIPlayer(t, harness, admin, id, fmt.Sprintf("Team %d", counter), fmt.Sprintf("team%d@example.test", counter))
 	}
 
 	for _, solution := range solutions {
@@ -249,4 +231,44 @@ func TestEveryChallengeThroughTheApi(t *testing.T) {
 			}
 		})
 	}
+}
+
+// newAPIPlayer registers and approves a team, opens its machine for a challenge and returns a player for it.
+func newAPIPlayer(t *testing.T, harness *harness, admin *client, id string, teamName string, email string) *apiPlayer {
+	t.Helper()
+	team, teamID := harness.approvedTeam(admin, teamName, email)
+	_, opened, _ := team.call("POST", "/challenges/"+id+"/open", nil)
+	session, ok := opened["sessionId"].(string)
+	if !ok {
+		t.Fatalf("could not open %s: %v", id, opened)
+	}
+	term := team.openTerminal(session)
+	seed := harness.service.Sessions.Seed(teamID, id)
+	live, err := harness.service.Sim.Start(context.Background(), simterminal.StartRequest{TeamID: teamID, ChallengeID: id, Seed: seed, PackVersion: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return &apiPlayer{
+		t: t, team: team, term: term, id: id, vars: map[string]string{},
+		text: func(value string) string {
+			filled, _ := harness.service.Sim.Text(live.ID, value)
+			return filled
+		},
+	}
+}
+
+// loadSolution reads one reference solution.
+func loadSolution(t *testing.T, id string) apiSolution {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(solutionsDir, id+".yaml"))
+	if err != nil {
+		t.Skip("challenges-private/solutions is not checked out")
+	}
+	var solution apiSolution
+	if err := yaml.Unmarshal(data, &solution); err != nil {
+		t.Fatal(err)
+	}
+
+	return solution
 }

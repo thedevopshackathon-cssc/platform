@@ -129,7 +129,8 @@ func (server *Server) writeMe(w http.ResponseWriter, r *http.Request, current *t
 		return
 	}
 	var mustChange bool
-	_ = server.Play.Store.Pool.QueryRow(r.Context(), `SELECT must_change_password FROM teams WHERE id = $1`, current.Team.ID).Scan(&mustChange)
+	var loginEmail string
+	_ = server.Play.Store.Pool.QueryRow(r.Context(), `SELECT must_change_password, leader_email FROM teams WHERE id = $1`, current.Team.ID).Scan(&mustChange, &loginEmail)
 
 	list := make([]memberJSON, 0, len(members))
 	for _, member := range members {
@@ -144,6 +145,7 @@ func (server *Server) writeMe(w http.ResponseWriter, r *http.Request, current *t
 		"members":            list,
 		"csrfToken":          server.Play.Sessions.CSRFToken(current.Session),
 		"mustChangePassword": mustChange,
+		"loginEmail":         loginEmail,
 		"totalPoints":        standing.Points,
 		"rank":               rank,
 	})

@@ -415,7 +415,7 @@ paths:
   /admin/teams/{teamId}/{action}:
     post:
       tags: [admin]
-      summary: approve, reject, disqualify, reinstate, reset-password or reset-progress
+      summary: approve, reject, disqualify, reinstate, reset-password or reset-progress (fresh machines, points stay)
       operationId: adminTeamAction
       security: [{ adminCookie: [] }]
       parameters:
@@ -562,6 +562,18 @@ paths:
               schema: { $ref: '#/components/schemas/RoundState' }
 
   /admin/announcements:
+    get:
+      tags: [admin]
+      operationId: adminListAnnouncements
+      security: [{ adminCookie: [] }]
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Announcement' }
     post:
       tags: [admin]
       operationId: adminCreateAnnouncement
@@ -845,6 +857,7 @@ components:
         members: { type: array, items: { $ref: '#/components/schemas/Member' } }
         csrfToken: { type: string }
         mustChangePassword: { type: boolean }
+        loginEmail: { type: string, description: The email the team logs in with (the leader's email). }
         totalPoints: { type: integer }
         rank: { type: [integer, 'null'] }
 

@@ -40,8 +40,22 @@ func (server *Server) adminTeams(w http.ResponseWriter, r *http.Request, _ *admi
 
 func (server *Server) adminTeamAction(w http.ResponseWriter, r *http.Request, current *adminContext) {
 	action := r.PathValue("action")
-	if action == "reset-password" || action == "reset-progress" {
-		writeProblem(w, http.StatusNotImplemented, "not_implemented", "This arrives in a later phase.", nil)
+	switch action {
+	case "reset-password":
+		team, temporary, err := server.Play.ResetTeamPassword(r.Context(), current.Admin.ID, r.PathValue("id"))
+		if err != nil {
+			server.fail(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"team": teamJSON{ID: team.ID, Name: team.Name, Status: team.Status}, "temporaryPassword": temporary})
+		return
+	case "reset-progress":
+		team, err := server.Play.ResetTeamMachines(r.Context(), current.Admin.ID, r.PathValue("id"))
+		if err != nil {
+			server.fail(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"team": teamJSON{ID: team.ID, Name: team.Name, Status: team.Status}})
 		return
 	}
 	var body struct {
@@ -135,4 +149,74 @@ func releaseJSON(id string, round int, label string, ids []string, at time.Time,
 	}
 
 	return body
+}
+
+// ---------------------------------------------------------------- announcements, audit log, corrections
+
+func announcementJSON(item play.Announcement) map[string]any {
+	return map[string]any{"id": item.ID, "body": item.Body, "createdAt": item.CreatedAt}
+}
+
+func (server *Server) adminAnnouncements(w http.ResponseWriter, r *http.Request, _ *adminContext) {
+	list, err := server.Play.ListAnnouncements(r.Context())
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(list))
+	for _, item := range list {
+		out = append(out, announcementJSON(item))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (server *Server) adminCreateAnnouncement(w http.ResponseWriter, r *http.Request, current *adminContext) {
+	var body struct {
+		Body string `json:"body"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	item, err := server.Play.CreateAnnouncement(r.Context(), current.Admin.ID, body.Body)
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, announcementJSON(*item))
+}
+
+func (server *Server) adminAuditLog(w http.ResponseWriter, r *http.Request, _ *adminContext) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
+	list, err := server.Play.AuditLog(r.Context(), limit, before)
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(list))
+	for _, entry := range list {
+		detail := any(map[string]any{})
+		if len(entry.Detail) > 0 {
+			_ = json.Unmarshal(entry.Detail, &detail)
+		}
+		out = append(out, map[string]any{"id": entry.ID, "adminEmail": entry.AdminEmail, "action": entry.Action, "target": entry.Target, "detail": detail, "createdAt": entry.CreatedAt})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (server *Server) adminScoreCorrection(w http.ResponseWriter, r *http.Request, current *adminContext) {
+	var body struct {
+		TeamID string `json:"teamId"`
+		Points int    `json:"points"`
+		Reason string `json:"reason"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	entry, err := server.Play.AddCorrection(r.Context(), current.Admin.ID, body.TeamID, body.Points, body.Reason)
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"id": entry.ID, "teamId": entry.TeamID, "kind": "correction", "points": entry.Points, "reason": entry.Reason, "createdAt": entry.CreatedAt})
 }

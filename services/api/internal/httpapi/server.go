@@ -68,6 +68,7 @@ func (server *Server) Handler() http.Handler {
 
 	handle("GET "+apiPrefix+"/me", server.team(server.me))
 	handle("GET "+apiPrefix+"/events", server.team(server.teamEvents))
+	handle("GET "+apiPrefix+"/announcements", server.team(server.announcements))
 	handle("GET "+apiPrefix+"/challenges", server.team(server.listChallenges))
 	handle("GET "+apiPrefix+"/challenges/{id}", server.team(server.getChallenge))
 	handle("POST "+apiPrefix+"/challenges/{id}/open", server.team(server.openChallenge))
@@ -84,6 +85,10 @@ func (server *Server) Handler() http.Handler {
 	handle("GET "+apiPrefix+"/admin/challenges", server.admin(server.adminChallenges))
 	handle("GET "+apiPrefix+"/admin/releases", server.admin(server.adminReleases))
 	handle("POST "+apiPrefix+"/admin/releases", server.admin(server.adminCreateRelease))
+	handle("GET "+apiPrefix+"/admin/announcements", server.admin(server.adminAnnouncements))
+	handle("POST "+apiPrefix+"/admin/announcements", server.admin(server.adminCreateAnnouncement))
+	handle("GET "+apiPrefix+"/admin/audit-log", server.admin(server.adminAuditLog))
+	handle("POST "+apiPrefix+"/admin/score-corrections", server.admin(server.adminScoreCorrection))
 	handle("POST "+apiPrefix+"/admin/rounds/{round}/{action}", server.admin(server.adminRoundAction))
 
 	return server.recoverer(server.securityHeaders(mux))

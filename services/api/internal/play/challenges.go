@@ -299,6 +299,9 @@ func (service *Service) Verify(ctx context.Context, teamID string, challengeID s
 			if _, err := tx.Exec(ctx, `UPDATE team_challenges SET completed_at = coalesce(completed_at, now()) WHERE team_id = $1 AND challenge_id = $2`, teamID, challengeID); err != nil {
 				return err
 			}
+			if err := service.awardFirstSolverBonus(ctx, tx, teamID, challengeID); err != nil {
+				return err
+			}
 		}
 
 		return tx.QueryRow(ctx, `SELECT coalesce(sum(points), 0)::int FROM score_entries WHERE team_id = $1`, teamID).Scan(&outcome.TotalPoints)
@@ -360,8 +363,19 @@ type LeaderboardRow struct {
 	Solved    int
 }
 
-// Leaderboard returns the standings: total points, then the earliest time a team reached its total.
+// Leaderboard returns the standings people see. While the board is frozen that is the copy saved at freeze time.
 func (service *Service) Leaderboard(ctx context.Context) ([]LeaderboardRow, error) {
+	if rows, frozen, err := service.frozenSnapshot(ctx); err != nil {
+		return nil, err
+	} else if frozen {
+		return rows, nil
+	}
+
+	return service.liveLeaderboard(ctx)
+}
+
+// liveLeaderboard returns the real standings: total points, then the earliest time a team reached its total.
+func (service *Service) liveLeaderboard(ctx context.Context) ([]LeaderboardRow, error) {
 	rows, err := service.Store.Pool.Query(ctx, `
 		SELECT l.rank::int, l.team_name, l.total_points, l.reached_at,
 		       (SELECT count(*) FROM team_challenges tc WHERE tc.team_id = l.team_id AND tc.completed_at IS NOT NULL)::int

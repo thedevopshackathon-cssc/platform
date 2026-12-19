@@ -1,0 +1,262 @@
+package httpapi
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func pointsOf(t *testing.T, team *client) float64 {
+	t.Helper()
+	status, me, _ := team.call("GET", "/me", nil)
+	expect(t, status, 200, me)
+
+	return me["totalPoints"].(float64)
+}
+
+func boardOf(t *testing.T, viewer *client) []any {
+	t.Helper()
+	status, board, _ := viewer.call("GET", "/leaderboard", nil)
+	expect(t, status, 200, board)
+
+	return board["rows"].([]any)
+}
+
+// The first team to finish a challenge gets the bonus, the second does not, and the bonus appears in the totals.
+func TestFirstSolverBonusGoesToTheFirstFinisher(t *testing.T) {
+	relaxLimits = true
+	t.Cleanup(func() { relaxLimits = false })
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	solution := loadSolution(t, challenge)
+	status, body, _ := admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-bonus")
+	expect(t, status, 201, body)
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	first := newAPIPlayer(t, harness, admin, challenge, "First", "first@example.test")
+	first.perform(solution.Solution)
+	second := newAPIPlayer(t, harness, admin, challenge, "Second", "second@example.test")
+	second.perform(solution.Solution)
+
+	// 25 points for the steps. The first finisher also gets 20% of 25 = 5, a moment after release.
+	if got := pointsOf(t, first.team); got != 30 {
+		t.Fatalf("the first team should have 25 + 5 bonus, got %v", got)
+	}
+	if got := pointsOf(t, second.team); got != 25 {
+		t.Fatalf("the second team gets no bonus, got %v", got)
+	}
+	rows := boardOf(t, harness.newClient())
+	if len(rows) != 2 || rows[0].(map[string]any)["teamName"] != "First" || rows[0].(map[string]any)["points"].(float64) != 30 {
+		t.Fatalf("the leaderboard should show First on 30 points: %v", rows)
+	}
+
+	// Finishing again changes nothing: the bonus is paid once.
+	first.verify(8, "")
+	if got := pointsOf(t, first.team); got != 30 {
+		t.Fatalf("verifying again must not pay the bonus twice, got %v", got)
+	}
+}
+
+func TestPasswordResetAndChange(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	team, teamID := harness.approvedTeam(admin, "Alpha", "alpha@example.test")
+
+	// An organiser reset gives a one-time password and signs the team out.
+	status, body, _ := admin.call("POST", "/admin/teams/"+teamID+"/reset-password", map[string]any{})
+	expect(t, status, 200, body)
+	temporary, _ := body["temporaryPassword"].(string)
+	if len(temporary) < 12 {
+		t.Fatalf("a temporary password should come back: %v", body)
+	}
+	status, _, _ = team.call("GET", "/me", nil)
+	if status != 401 {
+		t.Fatalf("the old session must end after a reset, got %d", status)
+	}
+	again := harness.newClient()
+	status, body, _ = again.call("POST", "/auth/login", map[string]any{"email": "alpha@example.test", "password": "a long enough password"})
+	if status == 200 {
+		t.Fatalf("the old password must stop working: %v", body)
+	}
+	status, body, _ = again.call("POST", "/auth/login", map[string]any{"email": "alpha@example.test", "password": temporary})
+	expect(t, status, 200, body)
+	again.csrf = body["csrfToken"].(string)
+	status, me, _ := again.call("GET", "/me", nil)
+	expect(t, status, 200, me)
+	if me["mustChangePassword"] != true || me["loginEmail"] != "alpha@example.test" {
+		t.Fatalf("the team must be told to change it, and see its login email: %v", me)
+	}
+
+	// Choosing a new password: the wrong current one and a short new one are refused.
+	status, body, _ = again.call("POST", "/auth/change-password", map[string]any{"currentPassword": "wrong-one-here", "newPassword": "a brand new password"})
+	if status != 422 {
+		t.Fatalf("a wrong current password should be 422, got %d %v", status, body)
+	}
+	status, body, _ = again.call("POST", "/auth/change-password", map[string]any{"currentPassword": temporary, "newPassword": "short"})
+	if status != 422 {
+		t.Fatalf("a short new password should be 422, got %d %v", status, body)
+	}
+	status, body, _ = again.call("POST", "/auth/change-password", map[string]any{"currentPassword": temporary, "newPassword": "a brand new password"})
+	if status != 204 {
+		t.Fatalf("changing the password should be 204, got %d %v", status, body)
+	}
+	status, me, _ = again.call("GET", "/me", nil)
+	expect(t, status, 200, me)
+	if me["mustChangePassword"] != false {
+		t.Fatalf("the reminder should clear after the change: %v", me)
+	}
+	final := harness.newClient()
+	status, body, _ = final.call("POST", "/auth/login", map[string]any{"email": "alpha@example.test", "password": "a brand new password"})
+	expect(t, status, 200, body)
+
+	// A team that does not exist is a 404.
+	status, _, _ = admin.call("POST", "/admin/teams/00000000-0000-0000-0000-000000000000/reset-password", map[string]any{})
+	if status != 404 {
+		t.Fatalf("an unknown team should be 404, got %d", status)
+	}
+}
+
+func TestAnnouncementsAndCorrectionsAndAudit(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	team, teamID := harness.approvedTeam(admin, "Alpha", "alpha@example.test")
+
+	// Announcements: an empty one is refused; a real one shows to every team, newest first.
+	status, body, _ := admin.call("POST", "/admin/announcements", map[string]any{"body": "   "})
+	if status != 422 {
+		t.Fatalf("an empty announcement should be 422, got %d %v", status, body)
+	}
+	status, body, _ = admin.call("POST", "/admin/announcements", map[string]any{"body": "Wave 2 opens in five minutes."})
+	expect(t, status, 201, body)
+	admin.call("POST", "/admin/announcements", map[string]any{"body": "Lunch is ready."})
+	status, _, list := team.call("GET", "/announcements", nil)
+	if status != 200 || len(list) != 2 || list[0].(map[string]any)["body"] != "Lunch is ready." {
+		t.Fatalf("the team should see both, newest first: %d %v", status, list)
+	}
+	status, _, adminList := admin.call("GET", "/admin/announcements", nil)
+	if status != 200 || len(adminList) != 2 {
+		t.Fatalf("the admin should see both too: %d %v", status, adminList)
+	}
+	status, _, _ = harness.newClient().call("GET", "/announcements", nil)
+	if status != 401 {
+		t.Fatalf("announcements are for logged in teams, got %d", status)
+	}
+
+	// Corrections are new ledger rows with a reason, and they change the total.
+	status, body, _ = admin.call("POST", "/admin/score-corrections", map[string]any{"teamId": teamID, "points": 7, "reason": "Judge awarded a manual bonus"})
+	expect(t, status, 201, body)
+	if got := pointsOf(t, team); got != 7 {
+		t.Fatalf("the correction should add 7 points, got %v", got)
+	}
+	status, body, _ = admin.call("POST", "/admin/score-corrections", map[string]any{"teamId": teamID, "points": -3, "reason": "Shared an answer"})
+	expect(t, status, 201, body)
+	if got := pointsOf(t, team); got != 4 {
+		t.Fatalf("a negative correction should take points off, got %v", got)
+	}
+	for _, bad := range []map[string]any{
+		{"teamId": teamID, "points": 0, "reason": "Nothing changes here"},
+		{"teamId": teamID, "points": 5, "reason": "no"},
+		{"teamId": teamID, "points": 99999, "reason": "Too many points"},
+	} {
+		status, body, _ = admin.call("POST", "/admin/score-corrections", bad)
+		if status != 422 {
+			t.Fatalf("%v should be 422, got %d %v", bad, status, body)
+		}
+	}
+	status, _, _ = admin.call("POST", "/admin/score-corrections", map[string]any{"teamId": "00000000-0000-0000-0000-000000000000", "points": 5, "reason": "Unknown team here"})
+	if status != 404 {
+		t.Fatalf("an unknown team should be 404, got %d", status)
+	}
+
+	// Everything an organiser did is in the audit log, newest first, and teams cannot read it.
+	status, _, audit := admin.call("GET", "/admin/audit-log?limit=50", nil)
+	if status != 200 {
+		t.Fatalf("the audit log should load, got %d", status)
+	}
+	actions := []string{}
+	for _, entry := range audit {
+		actions = append(actions, entry.(map[string]any)["action"].(string))
+	}
+	joined := strings.Join(actions, ",")
+	for _, want := range []string{"announcement.create", "score.correction", "team.approve"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("the audit log should list %s, got %s", want, joined)
+		}
+	}
+	status, _, _ = team.call("GET", "/admin/audit-log", nil)
+	if status != 401 && status != 403 && status != 404 {
+		t.Fatalf("a team must not read the audit log, got %d", status)
+	}
+}
+
+// While the board is frozen everyone sees the standings from the moment of the freeze, and the admin can reveal them again.
+func TestFreezeHidesChangesUntilRevealed(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	team, teamID := harness.approvedTeam(admin, "Alpha", "alpha@example.test")
+	admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-freeze")
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	// Seven points before the freeze.
+	status, body, _ := admin.call("POST", "/admin/score-corrections", map[string]any{"teamId": teamID, "points": 7, "reason": "Starting points for the test"})
+	expect(t, status, 201, body)
+	viewer := harness.newClient()
+	rows := boardOf(t, viewer)
+	if len(rows) != 1 || rows[0].(map[string]any)["points"].(float64) != 7 {
+		t.Fatalf("seven points before the freeze: %v", rows)
+	}
+
+	status, body, _ = admin.call("POST", "/admin/rounds/1/freeze", nil)
+	expect(t, status, 200, body)
+	admin.call("POST", "/admin/score-corrections", map[string]any{"teamId": teamID, "points": 10, "reason": "Scored during the freeze"})
+	time.Sleep(1200 * time.Millisecond)
+	status, board, _ := viewer.call("GET", "/leaderboard", nil)
+	expect(t, status, 200, board)
+	if board["frozen"] != true || board["rows"].([]any)[0].(map[string]any)["points"].(float64) != 7 {
+		t.Fatalf("a frozen board must keep showing 7 points: %v", board)
+	}
+
+	status, body, _ = admin.call("POST", "/admin/rounds/1/unfreeze", nil)
+	expect(t, status, 200, body)
+	time.Sleep(1200 * time.Millisecond)
+	status, board, _ = viewer.call("GET", "/leaderboard", nil)
+	expect(t, status, 200, board)
+	if board["frozen"] != false || board["rows"].([]any)[0].(map[string]any)["points"].(float64) != 17 {
+		t.Fatalf("after the reveal the board must show 17 points: %v", board)
+	}
+	_ = team
+}
+
+// An organiser can give a team fresh machines without touching its points.
+func TestAdminResetsMachinesButKeepsPoints(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	team, teamID := harness.approvedTeam(admin, "Alpha", "alpha@example.test")
+	admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-adminreset")
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	_, opened, _ := team.call("POST", "/challenges/"+challenge+"/open", nil)
+	term := team.openTerminal(opened["sessionId"].(string))
+	hostname := term.run("hostname")
+	term.run("echo here > /home/learner/marker.txt")
+	status, body, _ := team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
+	expect(t, status, 200, body)
+
+	status, body, _ = admin.call("POST", "/admin/teams/"+teamID+"/reset-progress", map[string]any{})
+	expect(t, status, 200, body)
+
+	status, opened, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 200, opened)
+	term = team.openTerminal(opened["sessionId"].(string))
+	if got := term.run("cat /home/learner/marker.txt"); !strings.Contains(got, "No such file") {
+		t.Fatalf("the machine should be fresh, got %q", got)
+	}
+	if got := pointsOf(t, team); got != 2 {
+		t.Fatalf("points must stay, got %v", got)
+	}
+}

@@ -57,14 +57,10 @@ func TestRoutesMatchTheOpenAPIFile(t *testing.T) {
 
 	// Documented but not built yet (Phase 4 and later). Remove a line when the route is built.
 	notBuilt := map[string]bool{
-		"POST /admin/announcements":     true,
-		"GET /announcements":            true,
-		"POST /admin/score-corrections": true,
-		"GET /admin/review/attempts":    true,
-		"GET /admin/audit-log":          true,
-		"GET /admin/health":             true,
-		"PUT /admin/rounds/{}/note":     true,
-		"POST /sessions/{}/input":       true,
+		"GET /admin/review/attempts": true,
+		"GET /admin/health":          true,
+		"PUT /admin/rounds/{}/note":  true,
+		"POST /sessions/{}/input":    true,
 	}
 	missing := []string{}
 	for route := range documented {

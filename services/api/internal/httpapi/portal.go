@@ -140,6 +140,20 @@ func (server *Server) skipStep(w http.ResponseWriter, r *http.Request, current *
 	writeJSON(w, http.StatusOK, map[string]any{"n": state.N, "state": state.State, "pointsAwarded": 0})
 }
 
+// announcements lists the messages from the organisers, newest first.
+func (server *Server) announcements(w http.ResponseWriter, r *http.Request, _ *teamContext) {
+	list, err := server.Play.ListAnnouncements(r.Context())
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(list))
+	for _, item := range list {
+		out = append(out, announcementJSON(item))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 // ---------------------------------------------------------------- leaderboard
 
 func (server *Server) leaderboardJSON(r *http.Request) (map[string]any, error) {

@@ -334,9 +334,20 @@ func (service *Service) RoundAction(ctx context.Context, adminID string, round i
 	}
 	switch action {
 	case "freeze", "unfreeze":
+		if action == "freeze" {
+			if err := service.storeSnapshot(ctx); err != nil {
+				return nil, err
+			}
+		}
 		if _, err := service.Store.Pool.Exec(ctx, `UPDATE round_state SET frozen = $2 WHERE round = $1`, round, action == "freeze"); err != nil {
 			return nil, err
 		}
+		if action == "unfreeze" {
+			if err := service.clearSnapshot(ctx); err != nil {
+				return nil, err
+			}
+		}
+		service.Hub.Publish(eventFor("leaderboard", "changed", nil))
 	default:
 		change, known := transitions[action]
 		if !known {
