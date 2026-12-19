@@ -13,9 +13,10 @@
     "@hackathon/api-client": "workspace:*",
     "@hackathon/app-kit": "workspace:*",
     "@hackathon/ui": "workspace:*",
+    "@phosphor-icons/react": "^2.1.10",
+    "@xterm/xterm": "^5.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@xterm/xterm": "^5.5.0",
     "react-router-dom": "^7.9.0"
   },
   "devDependencies": {

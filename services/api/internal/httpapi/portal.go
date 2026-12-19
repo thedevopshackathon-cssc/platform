@@ -173,7 +173,7 @@ func (server *Server) leaderboardJSON(r *http.Request) (map[string]any, error) {
 	}
 	list := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		list = append(list, map[string]any{"rank": row.Rank, "teamName": row.TeamName, "points": row.Points, "reachedAt": row.ReachedAt, "solved": row.Solved})
+		list = append(list, map[string]any{"rank": row.Rank, "teamName": row.TeamName, "points": row.Points, "reachedAt": row.ReachedAt, "solved": row.Solved, "university": row.University})
 	}
 
 	return map[string]any{"round": 1, "frozen": frozen, "generatedAt": time.Now().UTC(), "rows": list}, nil

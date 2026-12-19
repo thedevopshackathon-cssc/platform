@@ -700,6 +700,8 @@ export interface components {
             reachedAt?: string;
             /** @description Challenges fully solved. */
             solved?: number;
+            /** @description The team leader's university. */
+            university?: string;
         };
         Leaderboard: {
             round: number;

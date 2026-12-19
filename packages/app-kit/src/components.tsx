@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
+import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import theme from 'virtual:app-theme';
 
 type ShellProps = {
@@ -437,9 +438,7 @@ export function Pager({
   return (
     <nav className="ak-pager" aria-label="Pages">
       <button type="button" className="ak-pager__arrow" aria-label="Previous page" disabled={page <= 1} onClick={() => onChange(page - 1)}>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M15 5l-7 7 7 7" />
-        </svg>
+        <CaretLeft size={20} weight="bold" aria-hidden="true" />
       </button>
       {Array.from({ length: pages }, (
         _unused,
@@ -450,9 +449,7 @@ export function Pager({
         </button>
       ))}
       <button type="button" className="ak-pager__arrow" aria-label="Next page" disabled={page >= pages} onClick={() => onChange(page + 1)}>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M9 5l7 7-7 7" />
-        </svg>
+        <CaretRight size={20} weight="bold" aria-hidden="true" />
       </button>
     </nav>
   );

@@ -47,6 +47,9 @@ func TestFirstSolverBonusGoesToTheFirstFinisher(t *testing.T) {
 		t.Fatalf("the second team gets no bonus, got %v", got)
 	}
 	rows := boardOf(t, harness.newClient())
+	if len(rows) == 2 && rows[0].(map[string]any)["university"] != "SLIIT" {
+		t.Fatalf("each row should name the leader's university: %v", rows[0])
+	}
 	if len(rows) != 2 || rows[0].(map[string]any)["teamName"] != "First" || rows[0].(map[string]any)["points"].(float64) != 30 {
 		t.Fatalf("the leaderboard should show First on 30 points: %v", rows)
 	}

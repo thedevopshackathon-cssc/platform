@@ -892,6 +892,7 @@ components:
         points: { type: integer }
         reachedAt: { type: string, format: date-time }
         solved: { type: integer, description: Challenges fully solved. }
+        university: { type: string, description: The team leader's university. }
 
     Leaderboard:
       type: object

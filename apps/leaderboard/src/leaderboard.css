@@ -1,14 +1,19 @@
-.lb-live {
+/* The public leaderboard: a centred title, a search and sort row, then ranked cards. The top three are always tinted. */
+
+.ak-main:has(> .lb) {
+  max-width: 62rem;
+}
+
+.lb-live,
+.lb-frozen {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.25rem 0.65rem;
+  padding: 0.25rem 0.75rem;
   border: 1px solid var(--ak-line);
   border-radius: var(--radius-pill);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
+  font-weight: 650;
   color: var(--color-warning);
 }
 
@@ -24,76 +29,306 @@
   color: var(--color-success);
 }
 
-.lb-table {
+.lb-frozen {
+  color: var(--color-text);
+  background: var(--color-raised);
+}
+
+.lb-head {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  margin-bottom: 2.2rem;
+  text-align: center;
+}
+
+.lb-head h1 {
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.lb-head p {
+  max-width: 34rem;
+  color: var(--color-text-secondary);
+}
+
+.lb-rounds {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin-top: 0.4rem;
+  padding: 0.3rem;
+  border: 1px solid var(--ak-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+
+.lb-rounds button {
+  padding: 0.55rem 1.4rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.lb-rounds button[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.lb-rounds button:disabled {
+  color: var(--color-text-secondary);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.lb-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.6rem;
+}
+
+.lb-search {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: min(100%, 22rem);
+  height: 3.1rem;
+  padding: 0 1.2rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.lb-search:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.lb-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.lb-search input::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.lb-sorts {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.lb-sorts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.lb-sorts button:hover {
+  color: var(--color-text);
+}
+
+.lb-sorts button[aria-pressed='true'] {
+  background: var(--color-raised);
+  color: var(--color-text);
+}
+
+.lb-rounds button:focus-visible,
+.lb-sorts button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.lb-list {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lb-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 1rem 1.2rem 1rem 1rem;
   border: 1px solid var(--ak-line);
   border-radius: var(--ak-card);
-  border-collapse: separate;
-  border-spacing: 0;
-  overflow: hidden;
+  background: var(--color-surface);
 }
 
-.lb-table tbody tr:last-child td {
-  border-bottom: 0;
+.lb-item--skeleton {
+  height: 5.4rem;
+  background: linear-gradient(90deg, var(--color-surface), var(--color-raised), var(--color-surface));
+  background-size: 200% 100%;
+  animation: lb-shimmer 1.4s linear infinite;
 }
 
-.lb-number {
-  text-align: right !important;
-  font-variant-numeric: tabular-nums;
+@keyframes lb-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-item--skeleton {
+    animation: none;
+  }
 }
 
 .lb-rank {
-  width: 5.5rem;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: var(--ak-card);
+  background: var(--color-raised);
   font-family: var(--font-display);
+  font-size: 1.5rem;
   font-weight: 750;
-  font-size: 1.35rem;
-  letter-spacing: -0.03em;
-  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The first three places are tinted on every page, in every order. */
+.lb-item--top {
+  border-color: color-mix(in srgb, var(--tint) 45%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tint) var(--strength), var(--color-surface)), var(--color-surface) 85%);
+}
+
+.lb-item--top .lb-rank {
+  background: var(--tint);
+  color: var(--color-accent-text);
+}
+
+.lb-item--1 {
+  --tint: var(--color-rank-gold);
+  --strength: 24%;
+}
+
+.lb-item--2 {
+  --tint: var(--color-rank-silver);
+  --strength: 17%;
+}
+
+.lb-item--3 {
+  --tint: var(--color-rank-bronze);
+  --strength: 17%;
 }
 
 .lb-team {
+  overflow: hidden;
   font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1rem;
+  margin-top: 0.3rem;
+  color: var(--color-text-secondary);
+}
+
+.lb-sub svg {
+  flex: none;
+  margin-right: -0.5rem;
 }
 
 .lb-points {
+  min-width: 5.5rem;
+  padding: 0.7rem 1.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
   font-family: var(--font-display);
-  font-weight: 750;
   font-size: 1.4rem;
-  letter-spacing: -0.03em;
-  color: var(--color-accent);
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
-.lb-time {
-  color: var(--color-text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
+.lb--tv .lb-head h1 {
+  font-size: 3.6rem;
 }
 
-.lb-row--1 td {
-  background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+.lb--tv .lb-team {
+  font-size: 2.1rem;
 }
 
-.lb-row--1 .lb-rank { color: var(--color-rank-gold); }
-.lb-row--2 .lb-rank { color: var(--color-rank-silver); }
-.lb-row--3 .lb-rank { color: var(--color-rank-bronze); }
-
-.lb--tv {
-  font-size: 1.45rem;
-}
-
-.lb--tv .ak-table th,
-.lb--tv .ak-table td {
-  padding: 1.1rem 1.4rem;
+.lb--tv .lb-sub {
+  font-size: 1.2rem;
 }
 
 .lb--tv .lb-rank {
-  font-size: 2.4rem;
+  width: 4.6rem;
+  height: 4.6rem;
+  font-size: 2.1rem;
 }
 
+.lb--tv .lb-points {
+  font-size: 2rem;
+}
 
-.lb-summary {
-  margin: -0.6rem 0 1.6rem;
-  color: var(--color-text-secondary);
+@media (max-width: 640px) {
+  .lb-head h1 {
+    font-size: 2rem;
+  }
+
+  .lb-item {
+    gap: 0.9rem;
+    padding: 0.8rem;
+  }
+
+  .lb-rank {
+    width: 2.8rem;
+    height: 2.8rem;
+    font-size: 1.2rem;
+  }
+
+  .lb-team {
+    font-size: 1.15rem;
+  }
+
+  .lb-points {
+    min-width: 0;
+    padding: 0.5rem 0.9rem;
+    font-size: 1.1rem;
+  }
+
+  .lb-tools {
+    justify-content: center;
+  }
 }

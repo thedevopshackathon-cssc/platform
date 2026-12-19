@@ -361,6 +361,8 @@ type LeaderboardRow struct {
 	Points    int
 	ReachedAt time.Time
 	Solved    int
+	// The leader's university, shown under the team name.
+	University string
 }
 
 // Leaderboard returns the standings people see. While the board is frozen that is the copy saved at freeze time.
@@ -378,7 +380,8 @@ func (service *Service) Leaderboard(ctx context.Context) ([]LeaderboardRow, erro
 func (service *Service) liveLeaderboard(ctx context.Context) ([]LeaderboardRow, error) {
 	rows, err := service.Store.Pool.Query(ctx, `
 		SELECT l.rank::int, l.team_name, l.total_points, l.reached_at,
-		       (SELECT count(*) FROM team_challenges tc WHERE tc.team_id = l.team_id AND tc.completed_at IS NOT NULL)::int
+		       (SELECT count(*) FROM team_challenges tc WHERE tc.team_id = l.team_id AND tc.completed_at IS NOT NULL)::int,
+		       coalesce((SELECT m.university FROM members m WHERE m.team_id = l.team_id AND m.is_leader), '')
 		FROM leaderboard l ORDER BY l.rank, l.team_name LIMIT 500`)
 	if err != nil {
 		return nil, err
@@ -387,7 +390,7 @@ func (service *Service) liveLeaderboard(ctx context.Context) ([]LeaderboardRow, 
 	list := []LeaderboardRow{}
 	for rows.Next() {
 		var row LeaderboardRow
-		if err := rows.Scan(&row.Rank, &row.TeamName, &row.Points, &row.ReachedAt, &row.Solved); err != nil {
+		if err := rows.Scan(&row.Rank, &row.TeamName, &row.Points, &row.ReachedAt, &row.Solved, &row.University); err != nil {
 			return nil, err
 		}
 		list = append(list, row)

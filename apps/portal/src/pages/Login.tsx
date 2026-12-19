@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Eye, EyeSlash } from '@phosphor-icons/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@hackathon/api-client';
 import { AppButton, Notice } from '@hackathon/app-kit';
@@ -55,11 +56,7 @@ export function Login()
         <div className="portal-login__password">
           <input id="login-password" className="portal-login__input" type={showPassword ? 'text' : 'password'} placeholder="Password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           <button type="button" className="portal-login__eye" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-              <circle cx="12" cy="12" r="3" />
-              {showPassword ? <path d="M3 3l18 18" /> : null}
-            </svg>
+            {showPassword ? <EyeSlash size={22} aria-hidden="true" /> : <Eye size={22} aria-hidden="true" />}
           </button>
         </div>
 
