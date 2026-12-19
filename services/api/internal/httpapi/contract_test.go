@@ -78,3 +78,57 @@ func TestRoutesMatchTheOpenAPIFile(t *testing.T) {
 		}
 	}
 }
+
+// Each host in infra/Caddyfile forwards only the paths it lists. A new route that is missing from the list works in the tests
+// and then answers 404 in the real stack, so every route the server has must be reachable on the host that needs it.
+func TestCaddyfileForwardsEveryRoute(t *testing.T) {
+	data, err := os.ReadFile("../../../../infra/Caddyfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lists := map[string][]string{}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		for _, name := range []string{"@team", "@admin", "@public"} {
+			if strings.HasPrefix(line, name+" path ") {
+				lists[name] = append(lists[name], strings.Fields(strings.TrimPrefix(line, name+" path "))...)
+			}
+		}
+	}
+	covered := func(list []string, path string) bool {
+		for _, pattern := range list {
+			if pattern == path || strings.HasSuffix(pattern, "/*") && strings.HasPrefix(path, strings.TrimSuffix(pattern, "*")) {
+				return true
+			}
+		}
+
+		return false
+	}
+
+	server := New(nil, &config.Config{}, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	missing := []string{}
+	for _, pattern := range server.Routes() {
+		_, path, _ := strings.Cut(pattern, " ")
+		// A route with a {name} in it is checked as an example path.
+		example := paramPattern.ReplaceAllString(path, "x")
+		switch {
+		case strings.HasPrefix(path, apiPrefix+"/admin/") || path == apiPrefix+"/auth/logout":
+			if !covered(lists["@admin"], example) {
+				missing = append(missing, pattern+" (admin host)")
+			}
+		case strings.HasSuffix(path, "/leaderboard") || strings.HasSuffix(path, "/leaderboard/stream"):
+			if !covered(lists["@team"], example) && !covered(lists["@public"], example) {
+				missing = append(missing, pattern+" (portal or leaderboard host)")
+			}
+		case strings.HasPrefix(path, apiPrefix+"/admin"):
+		default:
+			if !covered(lists["@team"], example) {
+				missing = append(missing, pattern+" (portal host)")
+			}
+		}
+	}
+	sort.Strings(missing)
+	if len(missing) > 0 {
+		t.Errorf("these routes are not forwarded by infra/Caddyfile:\n%s", strings.Join(missing, "\n"))
+	}
+}

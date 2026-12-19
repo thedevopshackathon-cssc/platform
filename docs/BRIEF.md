@@ -1015,6 +1015,17 @@ challenge release and round start in the admin app, login, terminal commands, na
 with a page reload in the middle of nano, answer and do steps, live leaderboard, then the same through the container stack
 behind Caddy.
 
+### Phase 4: competition core (2026-12-19)
+
+Decision from the human: no hints in Round 1. Hints are kept for Round 2 (the endpoint still answers "not implemented" and the portal shows no hint control). Skips stay in Round 1.
+
+- Scoring: the first team to finish a challenge gets a bonus of 20% of its points, fading to zero over 30 minutes from the challenge's stored release time (`config/event.yaml`, `scoring`). One bonus per challenge, decided inside the scoring transaction by a unique index.
+- Leaderboard freeze: freezing saves the standings and everyone sees that copy until the organisers unfreeze. No timers; it is an admin action.
+- Admin: announcements (pushed live to every team), audit log view, score corrections (a new ledger row with a reason, never an edit), reset a team's password (one-time password, the team is signed out and must choose its own), reset a team's machines (points stay).
+- Portal: profile icon and `/profile` (team name, login email, leader, member details, change password), forced password change after a reset, announcement bar under the header, header links on the right, plain Challenges title.
+- Guards: a test checks that every route is forwarded by `infra/Caddyfile` (a missing path answered 404 in the real stack but not in the tests).
+- Not built: the countdown display page, review of fast or perfect attempts (`/admin/review/attempts`), admin health page, the "next release planned" note.
+
 ### Phase 3, test and fix pass (2026-12-19)
 
 - Every reference solution, alternative fix and shortcut of all 12 challenges is now replayed through the real api and terminal (`solutions_api_test.go`), not only inside the simulator. Plus tests for skipping and answering later, wrong-answer limits, a paused or ended round, duplicate accounts, release rules, disqualify and reinstate, a nano file and the handover note across a restart.

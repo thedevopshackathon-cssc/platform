@@ -78,7 +78,7 @@ func (service *Service) ListChallenges(ctx context.Context, teamID string) ([]Ch
 	rows, err := service.Store.Pool.Query(ctx, `
 		SELECT c.id, c.track, c.difficulty, c.points, c.step_count, r.released_at,
 		       coalesce((SELECT count(*) FROM step_progress sp WHERE sp.team_id = $1 AND sp.challenge_id = c.id AND sp.state = 'passed'), 0)::int,
-		       coalesce((SELECT sum(points) FROM score_entries se WHERE se.team_id = $1 AND se.challenge_id = c.id), 0)::int
+		       coalesce((SELECT sum(points) FROM score_entries se WHERE se.team_id = $1 AND se.challenge_id = c.id AND se.kind <> 'first_solver_bonus'), 0)::int
 		FROM release_items ri
 		JOIN releases r ON r.id = ri.release_id
 		JOIN challenges c ON c.id = ri.challenge_id AND c.pack_version = 1
