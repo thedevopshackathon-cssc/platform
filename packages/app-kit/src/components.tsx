@@ -346,15 +346,13 @@ export function openEventStream(
 }
 
 type PageHeadProps = {
-  eyebrow?: string;
   title: string;
   lead?: ReactNode;
   actions?: ReactNode;
 };
 
-// The top of a page: a small label, the title, a line of explanation and any actions on the right.
+// The top of a page: the title, a line of explanation and any actions on the right.
 export function PageHead({
-  eyebrow,
   title,
   lead,
   actions,
@@ -363,7 +361,6 @@ export function PageHead({
   return (
     <div className="ak-pagehead">
       <div className="ak-pagehead__text">
-        {eyebrow ? <p className="ak-eyebrow">{eyebrow}</p> : null}
         <h1 className="ak-title">{title}</h1>
         {lead ? <p className="ak-lead">{lead}</p> : null}
       </div>
@@ -372,32 +369,9 @@ export function PageHead({
   );
 }
 
-// One big number with a small label, the way the brand shows a result.
-export function Stat({
-  label,
-  value,
-  note,
-  tone = 'accent',
-}: {
-  label: string;
-  value: ReactNode;
-  note?: string;
-  tone?: 'accent' | 'plain';
-})
-{
-  return (
-    <div className="ak-stat">
-      <p className="ak-stat__label">{label}</p>
-      <p className={`ak-stat__value ak-stat__value--${tone}`}>{value}</p>
-      {note ? <p className="ak-stat__note">{note}</p> : null}
-    </div>
-  );
-}
-
 type AuthLayoutProps = {
   // A long form (such as registration) scrolls on the right while the event stays in view on the left.
   tall?: boolean;
-  eyebrow: string;
   title: string;
   steps: string[];
   children: ReactNode;
@@ -406,7 +380,6 @@ type AuthLayoutProps = {
 // Sign-in and registration: the event on the left, the form on the right.
 export function AuthLayout({
   tall = false,
-  eyebrow,
   title,
   steps,
   children,
@@ -415,7 +388,6 @@ export function AuthLayout({
   return (
     <div className={tall ? 'ak-auth ak-auth--tall' : 'ak-auth'}>
       <aside className="ak-auth__aside" style={{ '--auth-mesh': `url(/theme/${theme.mesh})` } as CSSProperties}>
-        <p className="ak-eyebrow">{eyebrow}</p>
         <p className="ak-auth__headline">{theme.tagline}</p>
         <ol className="ak-auth__steps">
           {steps.map((step) => (

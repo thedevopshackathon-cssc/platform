@@ -103,8 +103,7 @@
 }
 
 .portal-card__track {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -159,8 +158,7 @@
 
 .portal-card__state {
   margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.78rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -174,14 +172,9 @@
 .portal-back {
   display: inline-block;
   margin-bottom: 1rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-}
-
-.portal-back::before {
-  content: '← ';
 }
 
 .portal-meta__score strong {
@@ -199,7 +192,7 @@
 .portal-story summary {
   cursor: pointer;
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -284,8 +277,7 @@
 }
 
 .portal-step__points {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-text-secondary);
@@ -370,8 +362,7 @@
   padding: 0.6rem 1rem;
   border-bottom: 1px solid var(--ak-line);
   background: var(--color-surface);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   letter-spacing: 0.06em;
   color: var(--color-text-secondary);
 }
@@ -639,10 +630,6 @@
   cursor: pointer;
 }
 
-.portal-skip::after {
-  content: ' →';
-}
-
 .portal-skip:hover {
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -671,7 +658,7 @@
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
@@ -806,6 +793,16 @@
 }
 
 .portal-login__foot a {
+  color: var(--color-text);
+  font-weight: 650;
+}
+
+.portal-summary {
+  margin: -0.6rem 0 1.8rem;
+  color: var(--color-text-secondary);
+}
+
+.portal-summary strong {
   color: var(--color-text);
   font-weight: 650;
 }

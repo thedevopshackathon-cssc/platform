@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap, type Schemas } from '@hackathon/api-client';
-import { Badge, Notice, PageHead, Panel, Spinner, Stat, openEventStream, useLoad } from '@hackathon/app-kit';
+import { Badge, Notice, PageHead, Panel, Spinner, openEventStream, useLoad } from '@hackathon/app-kit';
 import { useSession } from '../session.tsx';
 import { api } from '../api.ts';
 
@@ -49,29 +49,19 @@ export function Challenges()
     right,
   ) => order[left.difficulty] - order[right.difficulty] || left.title.localeCompare(right.title));
   const solved = challenges.filter((item) => item.stepsPassed >= item.stepCount).length;
-  const stepsDone = challenges.reduce((
-    sum,
-    item,
-  ) => sum + item.stepsPassed, 0);
-  const stepsTotal = challenges.reduce((
-    sum,
-    item,
-  ) => sum + item.stepCount, 0);
 
   return (
     <>
       <PageHead
-        eyebrow={me?.team.name ?? 'Round 1'}
         title="Challenges"
         lead="Fix each broken server. Only released challenges are listed, and new ones appear here by themselves."
       />
 
-      <div className="ak-stats">
-        <Stat label="Points" value={me?.totalPoints ?? 0} />
-        <Stat label="Rank" value={me?.rank ? `#${me.rank}` : '-'} tone="plain" />
-        <Stat label="Solved" value={`${solved}/${challenges.length}`} tone="plain" note="challenges" />
-        <Stat label="Steps" value={`${stepsDone}/${stepsTotal}`} tone="plain" note="across all challenges" />
-      </div>
+      <p className="portal-summary">
+        <strong>{me?.totalPoints ?? 0}</strong> points
+        {me?.rank ? <> · rank <strong>#{me.rank}</strong></> : null}
+        {challenges.length > 0 ? <> · <strong>{solved}</strong> of {challenges.length} challenges solved</> : null}
+      </p>
 
       {round && round.status !== 'running' ? (
         <Notice kind="info">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Schemas } from '@hackathon/api-client';
-import { Badge, Notice, PageHead, Shell, Spinner, Stat, formatTime, openEventStream } from '@hackathon/app-kit';
+import { Badge, Notice, PageHead, Shell, Spinner, formatTime, openEventStream } from '@hackathon/app-kit';
 
 type Board = Schemas['Leaderboard'];
 
@@ -31,18 +31,13 @@ export function App()
       )}
     >
       <div className={projector ? 'lb lb--tv' : 'lb'}>
-        <PageHead eyebrow="Live standings" title="Leaderboard" lead="Ranked by points. Ties go to the team that reached the score first." />
+        <PageHead title="Leaderboard" lead="Ranked by points. Ties go to the team that reached the score first." />
         {!board ? <Spinner /> : null}
         {board && board.rows.length === 0 ? <Notice>No points scored yet. The first team to solve a step will appear here.</Notice> : null}
         {board && board.rows.length > 0 ? (
-          <div className="ak-stats">
-            <Stat label="Teams" value={board.rows.length} tone="plain" />
-            <Stat label="Leader" value={board.rows[0]?.points ?? 0} note={board.rows[0]?.teamName} />
-            <Stat label="Challenges solved" value={board.rows.reduce((
-              sum,
-              row,
-            ) => sum + (row.solved ?? 0), 0)} tone="plain" note="by all teams" />
-          </div>
+          <p className="lb-summary">
+            {board.rows.length} {board.rows.length === 1 ? 'team' : 'teams'}. {board.rows[0]?.teamName} leads with {board.rows[0]?.points ?? 0} points.
+          </p>
         ) : null}
         {board && board.rows.length > 0 ? (
           <table className="ak-table lb-table">

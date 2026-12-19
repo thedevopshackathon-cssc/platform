@@ -53,7 +53,7 @@ export function RoundsTab()
 
   return (
     <>
-      <PageHead eyebrow="Organiser" title="Round 1" lead="Start, pause and end the round. Nothing here runs on a timer." />
+      <PageHead title="Round 1" lead="Start, pause and end the round. Nothing here runs on a timer." />
       {message ? <Notice kind="error">{message}</Notice> : null}
       {event.loading && !event.data ? <Spinner /> : null}
       {round ? (

@@ -79,7 +79,7 @@ export function ChallengesTab()
 
   return (
     <>
-      <PageHead eyebrow="Organiser" title="Challenges" lead="Pick challenges and release them. Nothing opens by itself, and a released challenge cannot be taken back." />
+      <PageHead title="Challenges" lead="Pick challenges and release them. Nothing opens by itself, and a released challenge cannot be taken back." />
       {message ? <Notice kind={message.kind}>{message.text}</Notice> : null}
       {challenges.loading && !challenges.data ? <Spinner /> : null}
       {challenges.error ? <Notice kind="error">{challenges.error.message}</Notice> : null}

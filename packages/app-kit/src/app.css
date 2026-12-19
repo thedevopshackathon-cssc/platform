@@ -4,6 +4,8 @@
   --ak-control: calc(var(--radius-control) - 4px);
   --ak-card: calc(var(--radius-card) - 8px);
   --ak-line: color-mix(in srgb, var(--color-border) 70%, transparent);
+  /* The public site is tuned for 80%. The apps hold real work, so their text is full size. */
+  font-size: 100%;
 }
 
 .ak-visually-hidden {
@@ -31,8 +33,7 @@ body {
   position: sticky;
   top: 0;
   z-index: var(--z-nav);
-  background: color-mix(in srgb, var(--color-bg) 92%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--color-bg);
   border-bottom: 1px solid var(--ak-line);
 }
 
@@ -58,8 +59,7 @@ body {
   padding: 0.18rem 0.55rem;
   border: 1px solid var(--ak-line);
   border-radius: var(--ak-control);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -116,16 +116,6 @@ body {
   max-width: 90rem;
 }
 
-.ak-eyebrow {
-  margin-bottom: 0.7rem;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-}
-
 .ak-title {
   font-family: var(--font-display);
   font-size: 2.1rem;
@@ -152,53 +142,6 @@ body {
 .ak-pagehead__actions {
   display: flex;
   gap: 0.75rem;
-}
-
-/* ---- stat tiles ---- */
-
-.ak-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 1px;
-  margin-bottom: 2.25rem;
-  border: 1px solid var(--ak-line);
-  border-radius: var(--ak-card);
-  background: var(--ak-line);
-  overflow: hidden;
-}
-
-.ak-stat {
-  padding: 1.1rem 1.35rem 1.25rem;
-  background: var(--color-bg);
-}
-
-.ak-stat__label {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
-}
-
-.ak-stat__value {
-  margin-top: 0.5rem;
-  font-family: var(--font-display);
-  font-size: 2.4rem;
-  font-weight: 750;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
-
-.ak-stat__value--accent {
-  color: var(--color-accent);
-}
-
-.ak-stat__note {
-  margin-top: 0.45rem;
-  font-size: 0.8rem;
-  color: var(--color-text-secondary);
 }
 
 /* ---- panels ---- */
@@ -376,7 +319,6 @@ body {
 .ak-notice {
   padding: 0.8rem 1rem;
   border: 1px solid var(--ak-line);
-  border-left: 3px solid var(--color-text-secondary);
   border-radius: var(--ak-control);
   background: var(--color-surface);
   margin-bottom: 1rem;
@@ -384,11 +326,13 @@ body {
 }
 
 .ak-notice--error {
-  border-left-color: var(--color-error);
+  border-color: color-mix(in srgb, var(--color-error) 55%, transparent);
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
 }
 
 .ak-notice--success {
-  border-left-color: var(--color-success);
+  border-color: color-mix(in srgb, var(--color-success) 55%, transparent);
+  background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
 }
 
 .ak-badge {
@@ -398,8 +342,7 @@ body {
   padding: 0.14rem 0.6rem;
   border-radius: var(--radius-pill);
   background: var(--color-raised);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -468,8 +411,7 @@ body {
 }
 
 .ak-table th {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.78rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-text-secondary);
@@ -589,7 +531,7 @@ body {
 .ak-auth__steps li::before {
   content: counter(step, decimal-leading-zero);
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--color-accent);
 }

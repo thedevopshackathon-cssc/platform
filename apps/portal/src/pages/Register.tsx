@@ -76,7 +76,6 @@ export function Register()
   {
     return (
       <AuthLayout
-        eyebrow="Team registration"
         title="Team registered"
         steps={['Your registration is saved.', 'The organisers approve your team.', 'Then log in and wait for the round to start.']}
       >
@@ -93,7 +92,6 @@ export function Register()
   return (
     <AuthLayout
       tall
-      eyebrow="Team registration"
       title="Register your team"
       steps={['The team leader fills this in once.', 'The organisers approve your team.', 'On the day, log in and start fixing servers.']}
     >

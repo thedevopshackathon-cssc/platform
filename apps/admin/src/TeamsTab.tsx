@@ -57,7 +57,7 @@ export function TeamsTab()
 
   return (
     <>
-      <PageHead eyebrow="Organiser" title="Teams" lead={teams.data ? `${teams.data.length} registered, ${pending} waiting for approval.` : ''} />
+      <PageHead title="Teams" lead={teams.data ? `${teams.data.length} registered, ${pending} waiting for approval.` : ''} />
       {message ? <Notice kind="error">{message}</Notice> : null}
       {teams.loading && !teams.data ? <Spinner /> : null}
       {teams.error ? <Notice kind="error">{teams.error.message}</Notice> : null}
