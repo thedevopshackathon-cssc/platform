@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Schemas } from '@hackathon/api-client';
+import theme from 'virtual:app-theme';
 import { Badge, Notice, PageHead, Shell, Spinner, formatTime, openEventStream } from '@hackathon/app-kit';
 
 type Board = Schemas['Leaderboard'];
@@ -21,6 +22,12 @@ export function App()
     <Shell
       app="Leaderboard"
       wide
+      nav={(
+        <>
+          <a href={theme.urls.portal}>Portal</a>
+          <a href={theme.urls.site}>Website</a>
+        </>
+      )}
       actions={(
         <>
           {board?.frozen ? <Badge tone="warning">Frozen</Badge> : null}

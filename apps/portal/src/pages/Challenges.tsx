@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { unwrap, type Schemas } from '@hackathon/api-client';
-import { Badge, Notice, Panel, Spinner, openEventStream, useLoad } from '@hackathon/app-kit';
+import { Badge, Notice, Pager, Panel, Spinner, openEventStream, useLoad } from '@hackathon/app-kit';
 import { api } from '../api.ts';
 
 type Summary = Schemas['ChallengeSummary'];
+
+// The page shows this many challenges at once.
+const perPage = 4;
 
 const trackNames: Record<string, string> = {
   linux: 'Linux',
@@ -17,6 +20,7 @@ const trackNames: Record<string, string> = {
 
 export function Challenges()
 {
+  const [search, setSearch] = useSearchParams();
   const list = useLoad(() => unwrap(api.client.GET('/challenges')), []);
   const event = useLoad(() => unwrap(api.client.GET('/event')), []);
 
@@ -46,6 +50,9 @@ export function Challenges()
     left,
     right,
   ) => order[left.difficulty] - order[right.difficulty] || left.title.localeCompare(right.title));
+  const pages = Math.max(1, Math.ceil(challenges.length / perPage));
+  const page = Math.min(Math.max(Number(search.get('page')) || 1, 1), pages);
+  const visible = challenges.slice((page - 1) * perPage, page * perPage);
 
   return (
     <>
@@ -67,10 +74,12 @@ export function Challenges()
       ) : null}
 
       <div className="portal-cards">
-        {challenges.map((challenge) => (
+        {visible.map((challenge) => (
           <ChallengeCard key={challenge.id} challenge={challenge} />
         ))}
       </div>
+
+      <Pager page={page} pages={pages} onChange={(next) => setSearch(next === 1 ? {} : { page: String(next) })} />
     </>
   );
 }

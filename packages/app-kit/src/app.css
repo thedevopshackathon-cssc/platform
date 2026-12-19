@@ -110,6 +110,10 @@ body {
   white-space: nowrap;
 }
 
+.ak-nav + .ak-header__actions {
+  margin-left: 0;
+}
+
 .ak-header__actions {
   display: flex;
   align-items: center;
@@ -170,7 +174,8 @@ body {
 
 .ak-panel--flush {
   padding: 0;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .ak-panel--flush .ak-panel__head {
@@ -604,9 +609,42 @@ body {
     grid-template-columns: 1fr;
   }
 
+  /* On a phone the header takes two rows: the logo on top, the links under it. */
   .ak-header__inner {
-    gap: 0.75rem;
-    padding: 0 1rem;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    height: auto;
+    padding: 0.6rem 1rem 0.4rem;
+  }
+
+  .ak-brand img {
+    flex: none;
+  }
+
+  .ak-nav {
+    order: 3;
+    flex: 1 0 100%;
+    margin-left: -0.5rem;
+    overflow-x: auto;
+  }
+
+  .ak-nav a,
+  .ak-nav button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.8rem;
+    white-space: nowrap;
+  }
+
+  .portal-profile-link {
+    width: 2.75rem;
+    padding: 0 !important;
+    justify-content: center;
+  }
+
+  .ak-header__actions {
+    margin-left: auto;
   }
 
   .ak-main {
@@ -618,4 +656,50 @@ body {
     align-items: flex-start;
     gap: 1rem;
   }
+}
+
+/* ---- pager ---- */
+
+.ak-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 2.25rem;
+}
+
+.ak-pager button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.ak-pager button:hover:not(:disabled):not([aria-current='page']) {
+  background: var(--color-raised);
+}
+
+.ak-pager button[aria-current='page'] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.ak-pager button:disabled {
+  color: var(--color-text-secondary);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ak-pager button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

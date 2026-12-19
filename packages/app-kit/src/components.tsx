@@ -406,3 +406,46 @@ export function AuthLayout({
     </div>
   );
 }
+
+type PagerProps = {
+  // The page being shown, counting from 1.
+  page: number;
+  pages: number;
+  onChange: (page: number) => void;
+};
+
+// Previous and next arrows with a numbered circle for every page. Nothing is drawn when everything fits on one page.
+export function Pager({
+  page,
+  pages,
+  onChange,
+}: PagerProps)
+{
+  if (pages <= 1)
+  {
+    return null;
+  }
+
+  return (
+    <nav className="ak-pager" aria-label="Pages">
+      <button type="button" className="ak-pager__arrow" aria-label="Previous page" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </button>
+      {Array.from({ length: pages }, (
+        _unused,
+        index,
+      ) => (
+        <button key={index} type="button" className="ak-pager__page" aria-label={`Page ${index + 1}`} aria-current={index + 1 === page ? 'page' : undefined} onClick={() => onChange(index + 1)}>
+          {index + 1}
+        </button>
+      ))}
+      <button type="button" className="ak-pager__arrow" aria-label="Next page" disabled={page >= pages} onClick={() => onChange(page + 1)}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </button>
+    </nav>
+  );
+}

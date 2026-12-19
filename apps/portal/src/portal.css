@@ -38,7 +38,7 @@
 
 .portal-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
@@ -583,6 +583,12 @@
   .portal-machine {
     height: 28rem;
   }
+
+  /* A phone is too narrow for 80 columns at a readable size, so the screen scrolls sideways inside its panel. */
+  .portal-machine .portal-terminal__screen {
+    overflow: auto;
+    place-items: start;
+  }
 }
 
 .portal-skip {
@@ -874,4 +880,21 @@
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .portal-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .portal-announcement {
+    padding: 0.7rem 1rem;
+  }
+
+  .portal-announcement button {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+  }
 }
