@@ -595,3 +595,84 @@ func TestOffThePathBehaviour(t *testing.T) {
 		t.Fatalf("only the one answered question should have scored: %v", me)
 	}
 }
+
+// Administration and account edge cases that a real event will hit.
+func TestAdminAndAccountEdgeCases(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+
+	// The same email or team name cannot register twice, whatever the capital letters.
+	first := harness.newClient()
+	status, body, _ := first.call("POST", "/auth/register", validTeam("Bat Signal", "signal@example.test"))
+	expect(t, status, 201, body)
+	teamID := body["id"].(string)
+	status, body, _ = harness.newClient().call("POST", "/auth/register", validTeam("Other Team", "SIGNAL@example.test"))
+	if status != 409 && status != 422 {
+		t.Fatalf("a repeated email should be refused, got %d %v", status, body)
+	}
+	status, body, _ = harness.newClient().call("POST", "/auth/register", validTeam("bat signal", "another@example.test"))
+	if status != 409 && status != 422 {
+		t.Fatalf("a repeated team name should be refused, got %d %v", status, body)
+	}
+
+	// A team that is still pending cannot log in or play; a rejected one cannot either.
+	status, body, _ = first.call("POST", "/auth/login", map[string]any{"email": "signal@example.test", "password": "a long enough password"})
+	if status == 200 {
+		t.Fatalf("a pending team must not log in: %v", body)
+	}
+
+	// Release rules: unknown ids are refused, repeats are refused, the same key replays the first answer.
+	status, body, _ = admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{"no-such-challenge"}, "confirm": true}, "Idempotency-Key", "edge-key-0001")
+	if status == 201 || status == 200 {
+		t.Fatalf("releasing an unknown challenge must fail: %v", body)
+	}
+	status, body, _ = admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": false}, "Idempotency-Key", "edge-key-0002")
+	if status == 201 || status == 200 {
+		t.Fatalf("a release without confirmation must fail: %v", body)
+	}
+	status, body, _ = admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "edge-key-0003")
+	expect(t, status, 201, body)
+	status, replay, _ := admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "edge-key-0003")
+	if status != 200 && status != 201 || replay["id"] != body["id"] {
+		t.Fatalf("the same key must return the first release, got %d %v", status, replay)
+	}
+	status, body, _ = admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "edge-key-0004")
+	if status != 409 {
+		t.Fatalf("releasing a challenge twice must be 409, got %d %v", status, body)
+	}
+
+	// Approve, play a step, then disqualify: the team is shut out at once and leaves the leaderboard.
+	status, body, _ = admin.call("POST", "/admin/teams/"+teamID+"/approve", map[string]any{})
+	expect(t, status, 200, body)
+	admin.call("POST", "/admin/rounds/1/start", nil)
+	status, body, _ = first.call("POST", "/auth/login", map[string]any{"email": "signal@example.test", "password": "a long enough password"})
+	expect(t, status, 200, body)
+	first.csrf = body["csrfToken"].(string)
+	_, opened, _ := first.call("POST", "/challenges/"+challenge+"/open", nil)
+	term := first.openTerminal(opened["sessionId"].(string))
+	hostname := term.run("hostname")
+	status, body, _ = first.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
+	expect(t, status, 200, body)
+	status, board, _ := first.call("GET", "/leaderboard", nil)
+	expect(t, status, 200, board)
+	if len(board["rows"].([]any)) != 1 {
+		t.Fatalf("the team should be on the leaderboard: %v", board)
+	}
+
+	status, body, _ = admin.call("POST", "/admin/teams/"+teamID+"/disqualify", map[string]any{})
+	expect(t, status, 200, body)
+	status, body, _ = first.call("GET", "/challenges", nil)
+	if status == 200 {
+		t.Fatalf("a disqualified team must be shut out at once: %v", body)
+	}
+	status, board, _ = harness.newClient().call("GET", "/leaderboard", nil)
+	expect(t, status, 200, board)
+	if len(board["rows"].([]any)) != 0 {
+		t.Fatalf("a disqualified team must leave the leaderboard: %v", board)
+	}
+	status, body, _ = admin.call("POST", "/admin/teams/"+teamID+"/reinstate", map[string]any{})
+	expect(t, status, 200, body)
+	status, body, _ = first.call("POST", "/auth/login", map[string]any{"email": "signal@example.test", "password": "a long enough password"})
+	expect(t, status, 200, body)
+}
