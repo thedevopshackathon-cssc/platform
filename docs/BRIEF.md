@@ -1015,6 +1015,13 @@ challenge release and round start in the admin app, login, terminal commands, na
 with a page reload in the middle of nano, answer and do steps, live leaderboard, then the same through the container stack
 behind Caddy.
 
+### Phase 3, test and fix pass (2026-12-19)
+
+- Every reference solution, alternative fix and shortcut of all 12 challenges is now replayed through the real api and terminal (`solutions_api_test.go`), not only inside the simulator. Plus tests for skipping and answering later, wrong-answer limits, a paused or ended round, duplicate accounts, release rules, disqualify and reinstate, a nano file and the handover note across a restart.
+- Found and fixed: typing was not stopped when a round was paused or ended (only Verify was); the terminal allowed only one key a second after a burst of 30; nano went blank (the no-copy handler cleared the screen); the terminal could overshoot its panel; `which`, `type` and `command -v` did not know sudo; Escape swallowed the next key; invisible characters could change a typed command; the portal linked to a placeholder leaderboard address; browsers kept an old `index.html` after an update (now `no-cache`, with hashed assets kept for a year); the challenge list had no order.
+- Added: skip any question (no points, can be answered later), reset machine (fresh machine, points and finished questions kept), `HK_URL_*` build settings for the apps' own addresses.
+- Still missing (Phase 4): hints, first-solver bonus, announcements, password and team resets, audit log view, leaderboard freeze behaviour.
+
 ### Phase 3, follow-up (2026-12-19)
 
 - Simulator: real `clear` and `history`, aliases (`ll`, `la`, `l`, and `alias`), `su`, `sudo -i` and `sudo su` with `exit`, shell variables, `$?`, `!!`, one-line `for` and `if`, `~` expansion, and a prompt that follows the user. About 50 more commands (sort, uniq, cut, awk, xargs, diff, stat, tree, test, free, uptime, lsblk, mount, apt and others), and full rewrites of ls, grep, find, sed, head, tail and wc. Heredocs and multi-line loops are still not supported. 240,000 random inputs, 200 seeds per challenge and the race detector all pass.

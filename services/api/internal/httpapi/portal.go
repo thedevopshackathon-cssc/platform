@@ -116,6 +116,15 @@ func (server *Server) verifyStep(w http.ResponseWriter, r *http.Request, current
 	})
 }
 
+// resetMachine throws the team's machine away so the next open builds a fresh one. Points and finished questions stay.
+func (server *Server) resetMachine(w http.ResponseWriter, r *http.Request, current *teamContext) {
+	if err := server.Play.ResetMachine(r.Context(), current.Team.ID, r.PathValue("id")); err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // skipStep gives up on one step. It forfeits that step's points.
 func (server *Server) skipStep(w http.ResponseWriter, r *http.Request, current *teamContext) {
 	step, err := strconv.Atoi(r.PathValue("step"))

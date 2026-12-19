@@ -221,6 +221,23 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/BackendBusy' }
 
+  /challenges/{challengeId}/reset:
+    post:
+      tags: [portal]
+      summary: Throw away this team's machine for the challenge and start a fresh one
+      operationId: resetMachine
+      description: |
+        Points and finished questions are kept. Everything done on the machine is lost, so later questions may need the
+        earlier fixes again. The team opens the challenge again to get the new machine.
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ChallengeId' }
+      responses:
+        '204':
+          description: The machine was reset
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /sessions/{sessionId}/input:
     post:
       tags: [portal]

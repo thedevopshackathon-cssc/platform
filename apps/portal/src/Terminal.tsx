@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Terminal } from '@xterm/xterm';
 
 type Status = 'connecting' | 'open' | 'reconnecting' | 'lost';
@@ -15,11 +15,16 @@ function cssVariable(name: string): string
 type TerminalViewProps = {
   // Path of the WebSocket for this machine, from opening the challenge.
   streamUrl: string;
+  // Anything to show beside the connection status, such as a reset button.
+  extra?: ReactNode;
 };
 
 // The team's machine in the browser. Keystrokes go to the server, which edits the line and runs the commands. The screen is
 // fixed at 80 by 24 because that is the size nano draws for.
-export function TerminalView({ streamUrl }: TerminalViewProps)
+export function TerminalView({
+  streamUrl,
+  extra,
+}: TerminalViewProps)
 {
   const container = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<Status>('connecting');
@@ -219,8 +224,11 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
           <span className={`portal-terminal__dot portal-terminal__dot--${status}`} aria-hidden="true" />
           Terminal
         </span>
-        <span role="status">
-          {status === 'open' ? 'Connected' : status === 'connecting' ? 'Connecting' : status === 'reconnecting' ? 'Connection lost, reconnecting' : 'Disconnected. Reload the page.'}
+        <span className="portal-terminal__right">
+          <span role="status">
+            {status === 'open' ? 'Connected' : status === 'connecting' ? 'Connecting' : status === 'reconnecting' ? 'Connection lost, reconnecting' : 'Disconnected. Reload the page.'}
+          </span>
+          {extra}
         </span>
       </div>
       <div ref={container} className="portal-terminal__screen" aria-label="Terminal" />

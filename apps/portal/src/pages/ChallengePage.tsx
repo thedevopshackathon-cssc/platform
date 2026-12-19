@@ -20,6 +20,10 @@ export function ChallengePage()
   const event = useLoad(() => unwrap(api.client.GET('/event')), []);
   const detail = useLoad(() => unwrap(api.client.GET('/challenges/{challengeId}', { params: { path: { challengeId: id } } })), [id]);
   const [tab, setTab] = useState<'task' | 'story'>('task');
+  const [openKey, setOpenKey] = useState(0);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetProblem, setResetProblem] = useState('');
   const [opened, setOpened] = useState<{ id: string; streamUrl: string; problem: string } | null>(null);
   const streamUrl = opened?.id === id ? opened.streamUrl : '';
   const openProblem = opened?.id === id ? opened.problem : '';
@@ -49,7 +53,29 @@ export function ChallengePage()
     {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, openKey]);
+
+  const resetMachine = async () =>
+  {
+    setResetBusy(true);
+    setResetProblem('');
+
+    try
+    {
+      await unwrap(api.client.POST('/challenges/{challengeId}/reset', { params: { path: { challengeId: id } } }));
+      setResetOpen(false);
+      setOpened(null);
+      setOpenKey((value) => value + 1);
+    }
+    catch (error)
+    {
+      setResetProblem(error instanceof ApiError ? error.message : 'Could not reset the machine.');
+    }
+    finally
+    {
+      setResetBusy(false);
+    }
+  };
 
   if (detail.loading && !detail.data)
   {
@@ -132,8 +158,29 @@ export function ChallengePage()
 
       <section className="portal-panel portal-machine" aria-label="Terminal">
         {openProblem && !closedReason ? <Notice kind="error">{openProblem}</Notice> : null}
-        {streamUrl ? <TerminalView streamUrl={streamUrl} /> : openProblem || closedReason ? null : <div className="ak-center"><Spinner label="Starting your machine" /></div>}
+        {streamUrl ? (
+          <TerminalView
+            streamUrl={streamUrl}
+            extra={closedReason ? null : (
+              <button type="button" className="portal-reset" onClick={() => setResetOpen(true)}>
+                Reset machine
+              </button>
+            )}
+          />
+        ) : openProblem || closedReason ? null : <div className="ak-center"><Spinner label="Starting your machine" /></div>}
       </section>
+
+      <ConfirmDialog
+        open={resetOpen}
+        title="Reset this machine?"
+        confirmLabel="Reset machine"
+        busy={resetBusy}
+        onConfirm={() => void resetMachine()}
+        onCancel={() => setResetOpen(false)}
+      >
+        <p>The machine goes back to how it was at the start, and everything you changed on it is lost. Questions you already got right keep their points, but later questions may need your earlier fixes again.</p>
+        {resetProblem ? <Notice kind="error">{resetProblem}</Notice> : null}
+      </ConfirmDialog>
     </div>
   );
 }

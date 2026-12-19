@@ -676,3 +676,64 @@ func TestAdminAndAccountEdgeCases(t *testing.T) {
 	status, body, _ = first.call("POST", "/auth/login", map[string]any{"email": "signal@example.test", "password": "a long enough password"})
 	expect(t, status, 200, body)
 }
+
+// Resetting gives a fresh machine, keeps the finished questions and the points, and the old terminal stops working.
+func TestResetMachineKeepsProgress(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	team, _ := harness.approvedTeam(admin, "Alpha", "alpha@example.test")
+	admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-0005")
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	_, opened, _ := team.call("POST", "/challenges/"+challenge+"/open", nil)
+	firstSession := opened["sessionId"].(string)
+	term := team.openTerminal(firstSession)
+	hostname := term.run("hostname")
+	term.run("echo before-reset > /home/learner/keep.txt")
+	status, body, _ := team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
+	expect(t, status, 200, body)
+
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/reset", nil)
+	if status != 204 {
+		t.Fatalf("reset should be 204, got %d %v", status, body)
+	}
+
+	// Opening again builds a new machine: same name, but nothing typed before is there.
+	status, opened, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 200, opened)
+	if opened["sessionId"] == firstSession {
+		t.Fatal("a reset machine should get a new session")
+	}
+	term = team.openTerminal(opened["sessionId"].(string))
+	if got := term.run("hostname"); got != hostname {
+		t.Fatalf("the seeded hostname must stay the same, got %q want %q", got, hostname)
+	}
+	if got := term.run("cat /home/learner/keep.txt"); !strings.Contains(got, "No such file") {
+		t.Fatalf("the file from before the reset must be gone, got %q", got)
+	}
+
+	// The finished question and its points are kept.
+	status, detail, _ := team.call("GET", "/challenges/"+challenge, nil)
+	expect(t, status, 200, detail)
+	if detail["steps"].([]any)[0].(map[string]any)["state"] != "passed" || detail["pointsEarned"].(float64) != 2 {
+		t.Fatalf("progress must survive a reset: %v", detail)
+	}
+
+	// A reset machine also survives a restart of the api.
+	term.run("echo after-reset > /home/learner/new.txt")
+	second := start(t, database)
+	again := second.newClient()
+	status, body, _ = again.call("POST", "/auth/login", map[string]any{"email": "alpha@example.test", "password": "a long enough password"})
+	expect(t, status, 200, body)
+	again.csrf = body["csrfToken"].(string)
+	status, opened, _ = again.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 200, opened)
+	term = again.openTerminal(opened["sessionId"].(string))
+	if got := term.run("cat /home/learner/new.txt"); got != "after-reset" {
+		t.Fatalf("the new machine should be rebuilt after a restart, got %q", got)
+	}
+	if got := term.run("cat /home/learner/keep.txt"); !strings.Contains(got, "No such file") {
+		t.Fatalf("the old machine's history must not come back, got %q", got)
+	}
+}

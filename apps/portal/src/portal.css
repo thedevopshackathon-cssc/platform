@@ -657,3 +657,27 @@
 .portal-segments--steps button.is-skipped {
   background: color-mix(in srgb, var(--color-warning) 55%, var(--color-raised));
 }
+
+.portal-terminal__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.portal-reset {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--ak-line);
+  border-radius: var(--ak-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.portal-reset:hover {
+  color: var(--color-text);
+  border-color: var(--color-border);
+}

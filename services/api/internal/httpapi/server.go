@@ -71,6 +71,7 @@ func (server *Server) Handler() http.Handler {
 	handle("GET "+apiPrefix+"/challenges", server.team(server.listChallenges))
 	handle("GET "+apiPrefix+"/challenges/{id}", server.team(server.getChallenge))
 	handle("POST "+apiPrefix+"/challenges/{id}/open", server.team(server.openChallenge))
+	handle("POST "+apiPrefix+"/challenges/{id}/reset", server.team(server.resetMachine))
 	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/verify", server.team(server.verifyStep))
 	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/hint", server.team(server.notYet))
 	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/skip", server.team(server.skipStep))

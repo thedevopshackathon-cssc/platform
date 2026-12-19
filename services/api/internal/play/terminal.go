@@ -134,6 +134,30 @@ func (attachment *Attachment) Handle(ctx context.Context, keys []byte) ([]byte, 
 	return out, err
 }
 
+// ResetMachine throws a team's machine away and marks its session ended, so the next Open builds a fresh one from the seed.
+func (service *Service) ResetMachine(ctx context.Context, teamID string, challengeID string) error {
+	if err := service.requireRunning(ctx, challengeID, teamID); err != nil {
+		return err
+	}
+	key := teamID + "/" + challengeID
+	lock := service.keyLock(key)
+	lock.Lock()
+	defer lock.Unlock()
+
+	service.mu.Lock()
+	entry := service.live[key]
+	delete(service.live, key)
+	service.mu.Unlock()
+	if entry != nil {
+		if err := service.Sim.Destroy(ctx, entry.simID); err != nil {
+			return err
+		}
+	}
+	_, err := service.Store.Pool.Exec(ctx, `UPDATE terminal_sessions SET state = 'destroyed' WHERE team_id = $1 AND challenge_id = $2 AND state = 'live'`, teamID, challengeID)
+
+	return err
+}
+
 // roundIsRunning reports whether round 1 is running, from a one second cache.
 func (service *Service) roundIsRunning(ctx context.Context) bool {
 	service.roundMu.Lock()
