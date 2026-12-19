@@ -73,7 +73,7 @@ func (server *Server) Handler() http.Handler {
 	handle("POST "+apiPrefix+"/challenges/{id}/open", server.team(server.openChallenge))
 	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/verify", server.team(server.verifyStep))
 	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/hint", server.team(server.notYet))
-	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/skip", server.team(server.notYet))
+	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/skip", server.team(server.skipStep))
 	handle("GET "+apiPrefix+"/sessions/{id}/stream", server.terminalStream)
 
 	handle("POST "+apiPrefix+"/admin/auth/login", server.adminLogin)

@@ -228,6 +228,22 @@ func TestPlayFromReleaseToLeaderboard(t *testing.T) {
 		t.Fatalf("step 5 should pass after creating the account: %v", body)
 	}
 
+	// Skipping gives up a step: no points, the step reads as skipped, and a passed step cannot be skipped.
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/3/skip", nil)
+	expect(t, status, 200, body)
+	if body["state"] != "skipped" || body["pointsAwarded"].(float64) != 0 {
+		t.Fatalf("skip should mark the step skipped with no points: %v", body)
+	}
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/skip", nil)
+	if status != 409 {
+		t.Fatalf("a passed step cannot be skipped, got %d %v", status, body)
+	}
+	status, detail, _ = team.call("GET", "/challenges/"+challenge, nil)
+	expect(t, status, 200, detail)
+	if detail["steps"].([]any)[2].(map[string]any)["state"] != "skipped" || detail["steps"].([]any)[0].(map[string]any)["state"] != "passed" {
+		t.Fatalf("step states should be skipped and passed: %v", detail["steps"])
+	}
+
 	// The leaderboard shows the team, and the other team is not listed without points.
 	status, board, _ := team.call("GET", "/leaderboard", nil)
 	expect(t, status, 200, board)

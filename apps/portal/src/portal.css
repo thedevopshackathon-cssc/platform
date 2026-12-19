@@ -626,3 +626,34 @@
     height: 28rem;
   }
 }
+
+.portal-skip {
+  justify-self: end;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.portal-skip::after {
+  content: ' →';
+}
+
+.portal-skip:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.portal-step__skipped {
+  margin-bottom: 0.9rem;
+  font-size: 0.85rem;
+  color: var(--color-warning);
+}
+
+.portal-segments--steps button.is-skipped {
+  background: color-mix(in srgb, var(--color-warning) 55%, var(--color-raised));
+}

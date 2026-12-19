@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, unwrap, type Schemas } from '@hackathon/api-client';
-import { AppButton, Badge, Notice, Spinner, useLoad } from '@hackathon/app-kit';
+import { AppButton, Badge, ConfirmDialog, Notice, Spinner, useLoad } from '@hackathon/app-kit';
 import { api } from '../api.ts';
 import { useSession } from '../session.tsx';
 import { TerminalView } from '../Terminal.tsx';
@@ -162,6 +162,9 @@ function QuestionCard({
 {
   const [viewing, setViewing] = useState<number | null>(null);
   const [justPassed, setJustPassed] = useState<number | null>(null);
+  const [confirmSkip, setConfirmSkip] = useState(false);
+  const [skipBusy, setSkipBusy] = useState(false);
+  const [skipProblem, setSkipProblem] = useState('');
   const shownNumber = viewing ?? current ?? steps.length;
   const step = steps.find((item) => item.n === shownNumber) ?? steps[0];
 
@@ -170,8 +173,30 @@ function QuestionCard({
     return null;
   }
 
-  const active = open && current === step.n && justPassed !== step.n;
+  const active = open && step.state !== 'passed' && (current === step.n || step.state === 'skipped') && justPassed !== step.n;
   const following = steps.find((item) => item.n === step.n + 1);
+
+  const skip = async () =>
+  {
+    setSkipBusy(true);
+    setSkipProblem('');
+
+    try
+    {
+      await unwrap(api.client.POST('/challenges/{challengeId}/steps/{stepNumber}/skip', { params: { path: { challengeId, stepNumber: step.n } } }));
+      setConfirmSkip(false);
+      setViewing(null);
+      onPassed();
+    }
+    catch (error)
+    {
+      setSkipProblem(error instanceof ApiError ? error.message : 'Could not skip this question.');
+    }
+    finally
+    {
+      setSkipBusy(false);
+    }
+  };
 
   const goTo = (number: number) =>
   {
@@ -188,15 +213,16 @@ function QuestionCard({
         {steps.map((item) => 
 {
           const done = item.state === 'passed';
-          const reachable = done || item.n === current;
+          const skipped = item.state === 'skipped';
+          const reachable = done || skipped || item.n === current;
 
           return (
             <button
               key={item.n}
               type="button"
-              className={`${done ? 'is-done ' : ''}${item.n === step.n ? 'is-shown' : ''}`}
+              className={`${done ? 'is-done ' : ''}${skipped ? 'is-skipped ' : ''}${item.n === step.n ? 'is-shown' : ''}`}
               disabled={!reachable}
-              aria-label={`Question ${item.n}${done ? ', done' : ''}`}
+              aria-label={`Question ${item.n}${done ? ', done' : skipped ? ', skipped' : ''}`}
               aria-current={item.n === step.n ? 'step' : undefined}
               onClick={() => goTo(item.n)}
             />
@@ -219,7 +245,20 @@ function QuestionCard({
           onPassed();
         }}
         onNext={() => (following ? goTo(following.n) : undefined)}
+        onSkip={() => setConfirmSkip(true)}
       />
+
+      <ConfirmDialog
+        open={confirmSkip}
+        title="Skip this question?"
+        confirmLabel="Skip question"
+        busy={skipBusy}
+        onConfirm={() => void skip()}
+        onCancel={() => setConfirmSkip(false)}
+      >
+        <p>You will not get the {step.weight} {step.weight === 1 ? 'point' : 'points'} for it. You can still come back and answer it later.</p>
+        {skipProblem ? <Notice kind="error">{skipProblem}</Notice> : null}
+      </ConfirmDialog>
     </div>
   );
 }
@@ -233,6 +272,7 @@ type StepViewProps = {
   challengeId: string;
   onPassed: () => void;
   onNext: () => void;
+  onSkip: () => void;
 };
 
 function StepView({
@@ -243,6 +283,7 @@ function StepView({
   challengeId,
   onPassed,
   onNext,
+  onSkip,
 }: StepViewProps)
 {
   const [answer, setAnswer] = useState('');
@@ -319,6 +360,8 @@ function StepView({
         </div>
       ) : null}
 
+      {step.state === 'skipped' && !celebrate ? <p className="portal-step__skipped">Skipped earlier. You can still answer it for the points.</p> : null}
+
       {passed && !celebrate ? (
         <div className="portal-correct portal-correct--old">
           <p className="portal-correct__title">Done. +{points}</p>
@@ -362,6 +405,9 @@ function StepView({
             </AppButton>
             <span className="portal-step__points">{points}</span>
           </div>
+          <button type="button" className="portal-skip" onClick={onSkip}>
+            Skip this question
+          </button>
           <span className={`portal-feedback${feedback ? ' portal-feedback--fail' : ''}`} role="status">
             {feedback?.message}
           </span>

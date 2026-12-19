@@ -265,7 +265,7 @@ func (term *terminal) run(command string) string {
 var _ = bufio.NewReader
 var _ = regexp.MustCompile
 
-var regexp5 = regexp.MustCompile(`called (\S+) starts tonight`)
+var regexp5 = regexp.MustCompile(`called (\S+) joins the`)
 
 func optionsOf(step any) []string {
 	out := []string{}

@@ -317,6 +317,40 @@ func (service *Service) Verify(ctx context.Context, teamID string, challengeID s
 	return outcome, nil
 }
 
+// Skip gives up on one step: no points for it, and the next step opens. A step that is already passed stays passed.
+func (service *Service) Skip(ctx context.Context, teamID string, challengeID string, stepNumber int) (*StepState, error) {
+	if err := service.requireRunning(ctx, challengeID, teamID); err != nil {
+		return nil, err
+	}
+	preview, err := service.Sim.Preview(challengeID, service.Sessions.Seed(teamID, challengeID))
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	found := false
+	for _, candidate := range preview.Steps {
+		if candidate.N == stepNumber {
+			found = true
+		}
+	}
+	if !found {
+		return nil, ErrNotFound
+	}
+
+	var state string
+	err = service.Store.Pool.QueryRow(ctx, `
+		INSERT INTO step_progress (team_id, challenge_id, step_number, state, attempts) VALUES ($1, $2, $3, 'skipped', 0)
+		ON CONFLICT (team_id, challenge_id, step_number) DO UPDATE SET state = CASE WHEN step_progress.state = 'passed' THEN 'passed' ELSE 'skipped' END, updated_at = now()
+		RETURNING state`, teamID, challengeID, stepNumber).Scan(&state)
+	if err != nil {
+		return nil, err
+	}
+	if state == "passed" {
+		return nil, ErrConflict
+	}
+
+	return &StepState{N: stepNumber, State: state}, nil
+}
+
 // LeaderboardRow is one line of the leaderboard.
 type LeaderboardRow struct {
 	Rank      int

@@ -318,7 +318,7 @@ paths:
   /challenges/{challengeId}/steps/{stepNumber}/skip:
     post:
       tags: [portal]
-      summary: Skip an answer step (forfeits that step's points; do steps cannot be skipped)
+      summary: Skip a step (forfeits that step's points and opens the next one; a passed step cannot be skipped)
       operationId: skipStep
       security: [{ teamCookie: [] }]
       parameters:

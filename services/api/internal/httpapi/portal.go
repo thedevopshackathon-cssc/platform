@@ -116,6 +116,21 @@ func (server *Server) verifyStep(w http.ResponseWriter, r *http.Request, current
 	})
 }
 
+// skipStep gives up on one step. It forfeits that step's points.
+func (server *Server) skipStep(w http.ResponseWriter, r *http.Request, current *teamContext) {
+	step, err := strconv.Atoi(r.PathValue("step"))
+	if err != nil {
+		writeProblem(w, http.StatusNotFound, "not_found", "Not found.", nil)
+		return
+	}
+	state, err := server.Play.Skip(r.Context(), current.Team.ID, r.PathValue("id"), step)
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"n": state.N, "state": state.State, "pointsAwarded": 0})
+}
+
 // ---------------------------------------------------------------- leaderboard
 
 func (server *Server) leaderboardJSON(r *http.Request) (map[string]any, error) {

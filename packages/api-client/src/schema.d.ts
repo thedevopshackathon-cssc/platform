@@ -298,7 +298,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Skip an answer step (forfeits that step's points; do steps cannot be skipped) */
+        /** Skip a step (forfeits that step's points and opens the next one; a passed step cannot be skipped) */
         post: operations["skipStep"];
         delete?: never;
         options?: never;

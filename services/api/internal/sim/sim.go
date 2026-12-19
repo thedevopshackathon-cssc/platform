@@ -469,7 +469,7 @@ func (sim *Sim) Preview(id string, seed int64) (*ChallengeInfo, error) {
 		for _, option := range step.Options {
 			options = append(options, values.Text(option))
 		}
-		info.Steps = append(info.Steps, StepInfo{N: step.N, Kind: step.Kind, Weight: step.Weight, Prompt: values.Text(step.Prompt), Options: options, Hint: values.Text(step.Hint), Skippable: step.Kind == "answer"})
+		info.Steps = append(info.Steps, StepInfo{N: step.N, Kind: step.Kind, Weight: step.Weight, Prompt: values.Text(step.Prompt), Options: options, Hint: values.Text(step.Hint), Skippable: true})
 	}
 
 	return info, nil
