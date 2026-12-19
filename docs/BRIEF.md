@@ -919,6 +919,7 @@ Decided:
 - Step-based challenges (10 to 15 steps), answer and do steps.
 - **[DECIDED, Amendment 2]** Releases are admin-triggered only, with server-clock timestamps, one-way and
   idempotent, and an audit log. No timer or cron opens a challenge.
+- **[DECIDED, 19 December 2026]** No hints in Round 1 (Round 2 only); skips allowed; the Round 1 terminal cannot be copied; the simulator offers nano.
 - **[DECIDED, Amendment 1]** Round 1: waves of 4 (a grouping only), 24 challenges, 12/4/3/2/2/1 mix
   (Linux, Docker, Kubernetes, CI/CD, networking and web servers, incident triage). Finals: 15 challenges,
   5/3/2/2/2/1 mix, no Terraform. Both rounds cover the same six tracks (Amendment 3).
@@ -970,6 +971,39 @@ Open (use the default until the human decides):
 ---
 
 ## 19. Build log (update at the end of every phase)
+
+### End of day, 19 December 2026: what changed today
+
+Order of work: Phase 2 contracts and simulator spike, the 12 Linux challenges, the full simulator and nano, Phase 3, Phase 4, then the front end rework. Details of each part are in the entries below this one; this is the day in one place.
+
+Challenges and simulator
+- The user's 20 Linux labs were merged and hardened into 12 challenges with one Gotham story (Commissioner, the Vigilante, the villain Mr. Cipher). Names, ports and values are seeded per team. Every challenge lists its reference solution, alternative fixes and shortcuts that must fail. All of it lives in `challenges-private` (see `linux/STORY.md`).
+- The simulator (`services/api/internal/sim`) is a virtual Ubuntu: files, accounts, sudo, processes, systemd, cron, nginx, ufw, DNS, SSH, about 150 commands, a nano editor, a line editor with history and Tab, aliases, variables, one line loops. Machines are rebuilt from a seed plus the command log. Checked with 200 seeds per challenge, 240,000 random inputs, the race detector, and 150 teams at once.
+- Every solution, alternative and shortcut is replayed through the real API and terminal in `solutions_api_test.go`.
+
+Platform
+- Phase 3 (walking skeleton) and Phase 4 (competition core) are built and tested: see the two entries below. Added after those entries: skip any question, reset machine, typing stops when a round is paused or ended, `HK_URL_*` build settings, caching headers that stop old pages being served.
+- Leaderboard rows now carry the team leader's university (`LeaderboardRow.university`).
+
+Front end (all driven by the theme pack, one icon library: Phosphor)
+- Header: the product logo, a yellow product block, a x, and the committee logo (from `config/assets`). Links, profile icon and log out sit on the right. The leaderboard header has Website and Open portal buttons.
+- Portal: plain centred login, challenges four per page with a pager, a two panel challenge page (question and terminal, no copy from the terminal, a pause before Next), profile with a centred team header and outlined member cards with a round initials badge, separate change password page.
+- Leaderboard: results board with place, team, points and university cells, ten per page, search by name, sort by points or name, top three always lit, first place solid, Round 1 and a disabled Final toggle, projector mode.
+- Copy was cleaned with the no-ai-slop skill and the portal was reviewed with impeccable (degraded mode, no engine download). Skills installed in `~/.claude/skills`: `no-ai-slop`, `impeccable`.
+
+Decisions taken today
+- No hints in Round 1 (kept for Round 2). Skips allowed in Round 1.
+- Round 1 terminal is not copyable.
+- nano is supported in the simulator; vim and vi tell the learner to use nano.
+- All 12 Linux challenges are worth 25 points (open question: pay more for the 15 step capstones).
+- Local test passwords live only in the gitignored `infra/.env`.
+
+Still open
+- Phase 4 leftovers: countdown display page, review of fast or perfect attempts, admin health page, the next release note.
+- Phase 5 onwards: Docker, Kubernetes, CI/CD, networking and incident tracks and their simulators.
+- Spikes (b) Docker, Sysbox and k3d on a real server, and (c) 150 connections against a bare server.
+- Hosting is undecided. GitHub CI results were not checked (no `gh` on this machine).
+- Phase 1 leftovers: branch protection, placeholder content, transparent logo, share image.
 
 ### Phase 3: walking skeleton (19 December 2026)
 
