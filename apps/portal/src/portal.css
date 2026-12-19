@@ -765,7 +765,7 @@
 }
 
 
-/* The page title carries the team and its score, all one size. */
+/* The page title. */
 .portal-heading {
   display: flex;
   flex-wrap: wrap;
@@ -779,14 +779,3 @@
   letter-spacing: -0.03em;
 }
 
-.portal-heading__dot {
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 50%;
-  background: var(--color-border);
-}
-
-.portal-heading__points {
-  color: var(--color-accent);
-  font-variant-numeric: tabular-nums;
-}

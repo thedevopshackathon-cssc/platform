@@ -73,6 +73,7 @@ body {
 .ak-nav {
   display: flex;
   gap: 0.15rem;
+  margin-left: auto;
 }
 
 .ak-nav a,

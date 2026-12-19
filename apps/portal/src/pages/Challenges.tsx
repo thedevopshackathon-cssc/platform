@@ -51,13 +51,7 @@ export function Challenges()
 
   return (
     <>
-      <h1 className="portal-heading">
-        <span>Challenges</span>
-        <span className="portal-heading__dot" aria-hidden="true" />
-        <span>{me?.team.name}</span>
-        <span className="portal-heading__dot" aria-hidden="true" />
-        <span className="portal-heading__points">{me?.totalPoints ?? 0} pts</span>
-      </h1>
+      <h1 className="portal-heading">Challenges</h1>
 
       {round && round.status !== 'running' ? (
         <Notice kind="info">
