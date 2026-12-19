@@ -29,6 +29,14 @@ export function Shell({
           <a className="ak-brand" href="/" aria-label={`${theme.eventName} ${app}`}>
             <img src={`/theme/${theme.logo}`} alt="" width={Math.round(26 * theme.logoAspect)} height={26} />
             <span className="ak-brand__app">{app}</span>
+            {theme.committee.logo ? (
+              <>
+                <span className="ak-brand__times" aria-hidden="true">
+                  ×
+                </span>
+                <img className="ak-brand__partner" src={`/event/${theme.committee.logo}`} alt={theme.committee.name} width={Math.round(30 * theme.committee.logoAspect)} height={30} />
+              </>
+            ) : null}
           </a>
           <nav className="ak-nav" aria-label="Main">
             {nav}

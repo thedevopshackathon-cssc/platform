@@ -5,6 +5,7 @@ declare module 'virtual:app-theme'
     label: string;
     brandLine: string;
     tagline: string;
+    committee: { name: string; logo: string; logoAspect: number };
     mesh: string;
     logo: string;
     logoAspect: number;

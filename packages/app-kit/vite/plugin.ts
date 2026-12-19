@@ -84,6 +84,11 @@ export function appKitPlugin(options: Options): Plugin
         label: theme.label,
         brandLine: theme.copy.brandLine,
         tagline: theme.tagline,
+        committee: {
+          name: event.event.committee.name,
+          logo: event.event.committee.logo ?? '',
+          logoAspect: event.event.committee.logoAspect ?? 2.2,
+        },
         mesh: theme.assets.mesh,
         logo: theme.assets.logo,
         logoAspect: theme.assets.logoAspect,
@@ -119,9 +124,40 @@ export function appKitPlugin(options: Options): Plugin
       },
     },
 
-    // Dev server: serve the theme assets at /theme/.
+    // Dev server: serve the theme assets at /theme/ and the event's own images (the committee logo) at /event/.
     configureServer(server)
     {
+      const eventAssets = join(options.repoRoot, 'config', 'assets');
+
+      server.middlewares.use((
+        request,
+        response,
+        next,
+      ) =>
+      {
+        const url = (request.url ?? '').split('?')[0] ?? '';
+        const eventPrefix = `${viteConfig.base}event/`;
+
+        if (!url.startsWith(eventPrefix))
+        {
+          next();
+
+          return;
+        }
+
+        const filePath = join(eventAssets, decodeURIComponent(url.slice(eventPrefix.length)));
+
+        if (!filePath.startsWith(eventAssets) || !existsSync(filePath) || !statSync(filePath).isFile())
+        {
+          next();
+
+          return;
+        }
+
+        response.setHeader('Content-Type', mimeTypes[extname(filePath)] ?? 'application/octet-stream');
+        response.end(readFileSync(filePath));
+      });
+
       const assetsDirectory = join(themesDirectory, compute().themeName, 'assets');
       const prefix = `${viteConfig.base}theme/`;
 
@@ -157,6 +193,15 @@ export function appKitPlugin(options: Options): Plugin
     // Production build: copy the theme's asset folder into dist/theme/.
     generateBundle()
     {
+      const { event } = compute();
+      const committeeLogo = event.event.committee.logo;
+      const logoPath = committeeLogo ? join(options.repoRoot, 'config', 'assets', committeeLogo) : '';
+
+      if (logoPath && existsSync(logoPath))
+      {
+        this.emitFile({ type: 'asset', fileName: `event/${committeeLogo}`, source: readFileSync(logoPath) });
+      }
+
       const assetsDirectory = join(themesDirectory, compute().themeName, 'assets');
 
       for (const file of listFiles(assetsDirectory))
