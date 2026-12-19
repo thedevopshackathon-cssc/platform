@@ -372,6 +372,10 @@ func (shell *Shell) run(args []string, stdin string, eff string) result {
 			replaced = append(replaced, word.text)
 		}
 		args = append(replaced, args[1:]...)
+		// An alias that ends up as sudo still runs through sudo.
+		if args[0] == "sudo" {
+			return shell.sudo(args[1:], stdin)
+		}
 	}
 	name := args[0]
 	call := &cmd{args: args[1:], stdin: stdin, eff: eff, shell: shell}
