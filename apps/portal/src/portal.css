@@ -393,7 +393,7 @@
   display: grid;
   grid-template-columns: minmax(22rem, 0.8fr) minmax(0, 1.5fr);
   gap: 0.9rem;
-  height: calc(100vh - 3.5rem - 1px);
+  height: calc(100vh - var(--ak-header) - 1px);
   padding: 0.9rem;
 }
 
@@ -786,184 +786,140 @@
 }
 
 
-/* ---- profile: flat cards on the surface step, hairline rows, one round badge per person ---- */
+/* ---- profile: a centred team header, then one card per member ---- */
 
 .ak-main:has(> .portal-profile) {
-  max-width: 68rem;
+  max-width: 72rem;
 }
 
-.portal-profile__grid {
+.portal-profile__head {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: start;
+  justify-items: center;
+  gap: 1.2rem;
+  margin: 1rem 0 3rem;
+  text-align: center;
 }
 
-.portal-profile__main {
-  display: grid;
-  gap: 1.25rem;
-}
-
-.portal-profile__password {
-  position: sticky;
-  top: 5rem;
-}
-
-.portal-card-flat {
-  padding: 1.6rem;
-  background: var(--color-surface);
-  border: 1px solid var(--ak-line);
-  border-radius: var(--ak-card);
-}
-
-.portal-card-flat__title {
-  margin-bottom: 1.1rem;
+.portal-profile__head h1 {
   font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.portal-avatar {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 50%;
-  background: var(--color-raised);
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.portal-avatar--large {
-  width: 4rem;
-  height: 4rem;
-  background: var(--color-accent);
-  font-size: 1.4rem;
-  color: var(--color-accent-text);
-}
-
-.portal-team-card {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 1.1rem 1.25rem;
-}
-
-.portal-team-card__text {
-  display: grid;
-  gap: 0.45rem;
-  justify-items: start;
-}
-
-.portal-team-card__text h2 {
-  font-family: var(--font-display);
-  font-size: 1.9rem;
-  font-weight: 750;
+  font-size: 2.6rem;
+  font-weight: 800;
   line-height: 1.05;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
 }
 
-.portal-rows {
-  grid-column: 1 / -1;
-  margin: 0.4rem 0 0;
-}
-
-.portal-rows > div {
+.portal-pills {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.85rem 0;
-  border-top: 1px solid var(--ak-line);
-}
-
-.portal-rows dt {
-  color: var(--color-text-secondary);
-}
-
-.portal-rows dd {
-  margin: 0;
-  font-weight: 600;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
-.portal-team-card .portal-hint {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
-.portal-people {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.portal-people li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 0;
-  border-top: 1px solid var(--ak-line);
-}
-
-.portal-people__name {
-  display: flex;
-  flex-wrap: wrap;
+.portal-pills li,
+.portal-pill {
+  display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-weight: 650;
-}
-
-.portal-people__tag {
-  padding: 0.1rem 0.55rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
-  font-size: 0.78rem;
-  font-weight: 650;
+  background: color-mix(in srgb, var(--color-accent) 9%, transparent);
+  font-size: 0.92rem;
+  font-weight: 600;
   color: var(--color-accent);
 }
 
-.portal-people__line {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 0.92rem;
-  color: var(--color-text-secondary);
+.portal-profile__change {
+  height: 3rem;
+  padding: 0 1.8rem;
+  border-radius: var(--radius-pill);
 }
 
-.portal-people__where {
+.portal-members {
   display: grid;
-  gap: 0.1rem;
-  text-align: right;
-  font-size: 0.92rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.portal-people__where span {
+.portal-member {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+  padding: 1.4rem;
+  border: 1px solid var(--ak-line);
+  border-radius: var(--ak-card);
+  background: var(--color-surface);
+}
+
+.portal-member__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.portal-member h2 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.portal-member__leader {
+  padding: 0.12rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-accent-text);
+}
+
+.portal-member p {
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
 }
 
-@media (max-width: 900px) {
-  .portal-profile__grid {
+.portal-member__phone {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.portal-member .portal-pill {
+  justify-self: start;
+  margin-top: 0.5rem;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 960px) {
+  .portal-members {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .portal-members {
     grid-template-columns: 1fr;
   }
 
-  .portal-profile__password {
-    position: static;
+  .portal-profile__head h1 {
+    font-size: 2rem;
   }
+}
 
-  .portal-people li {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .portal-people__where {
-    grid-column: 2;
-    text-align: left;
-  }
+.portal-login__help {
+  margin: -0.4rem 0 0;
+  text-align: left;
 }
 
 /* ---- announcements from the organisers ---- */

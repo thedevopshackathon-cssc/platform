@@ -263,9 +263,15 @@
   color: var(--color-text-secondary);
 }
 
-.lb-sub svg {
+.lb-uni {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.lb-uni svg {
   flex: none;
-  margin-right: -0.5rem;
+  margin-top: 0.1rem;
 }
 
 .lb-points {

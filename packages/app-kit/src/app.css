@@ -4,6 +4,7 @@
   --ak-control: calc(var(--radius-control) - 4px);
   --ak-card: calc(var(--radius-card) - 8px);
   --ak-line: color-mix(in srgb, var(--color-border) 70%, transparent);
+  --ak-header: 4.25rem;
   /* The public site is tuned for 80%. The apps hold real work, so their text is full size. */
   font-size: 100%;
 }
@@ -42,7 +43,7 @@ body {
   align-items: center;
   gap: 1.75rem;
   max-width: 90rem;
-  height: 3.5rem;
+  height: var(--ak-header);
   margin: 0 auto;
   padding: 0 1.75rem;
 }
@@ -50,25 +51,29 @@ body {
 .ak-brand {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.95rem;
   color: var(--color-text);
   text-decoration: none;
 }
 
 .ak-brand__app {
-  /* The product word beside the logo, in a lighter voice, as in a co-branded lockup. */
-  font-family: var(--font-display);
-  font-size: 1.55rem;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  text-transform: lowercase;
-  color: var(--color-text-secondary);
+  /* A solid block as tall as the logo, so the two read as one mark. */
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 1rem;
+  border-radius: 5px;
+  background: var(--color-accent);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text);
 }
 
 .ak-brand__times {
-  margin: 0 0.15rem;
-  font-size: 1.4rem;
+  margin: 0 0.2rem;
+  font-size: 1.7rem;
   line-height: 1;
   color: var(--color-border);
 }
@@ -494,7 +499,7 @@ body {
 .ak-auth {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  min-height: calc(100vh - 3.5rem - 1px);
+  min-height: calc(100vh - var(--ak-header) - 1px);
 }
 
 .ak-main:has(> .ak-auth) {
@@ -578,8 +583,8 @@ body {
 
 .ak-auth--tall .ak-auth__aside {
   position: sticky;
-  top: 3.5rem;
-  height: calc(100vh - 3.5rem - 1px);
+  top: var(--ak-header);
+  height: calc(100vh - var(--ak-header) - 1px);
 }
 
 @media (max-width: 900px) {
@@ -606,6 +611,7 @@ body {
 }
 
 @media (max-width: 480px) {
+  .ak-brand__app,
   .ak-brand__times,
   .ak-brand__partner {
     display: none;
@@ -710,4 +716,8 @@ body {
 .ak-pager button:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+a.ak-btn {
+  text-decoration: none;
 }

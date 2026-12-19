@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Eye, EyeSlash } from '@phosphor-icons/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@hackathon/api-client';
 import { AppButton, Notice } from '@hackathon/app-kit';
+import { PasswordInput } from '../PasswordInput.tsx';
 import { useSession } from '../session.tsx';
 
 export function Login()
@@ -13,7 +13,6 @@ export function Login()
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [forgot, setForgot] = useState(false);
 
   const submit = async (event: FormEvent) =>
@@ -50,15 +49,7 @@ export function Login()
         </label>
         <input id="login-email" className="portal-login__input" type="email" placeholder="Email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
 
-        <label className="ak-visually-hidden" htmlFor="login-password">
-          Password
-        </label>
-        <div className="portal-login__password">
-          <input id="login-password" className="portal-login__input" type={showPassword ? 'text' : 'password'} placeholder="Password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-          <button type="button" className="portal-login__eye" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>
-            {showPassword ? <EyeSlash size={22} aria-hidden="true" /> : <Eye size={22} aria-hidden="true" />}
-          </button>
-        </div>
+        <PasswordInput id="login-password" placeholder="Password" autoComplete="current-password" value={password} onChange={setPassword} />
 
         <button type="button" className="portal-login__forgot" aria-expanded={forgot} onClick={() => setForgot((value) => !value)}>
           Forgot password?

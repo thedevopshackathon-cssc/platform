@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowsDownUp, GraduationCap, MagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowDown, ArrowUp, ArrowsDownUp, Globe, GraduationCap, MagnifyingGlass, SignIn } from '@phosphor-icons/react';
 import type { Schemas } from '@hackathon/api-client';
 import theme from 'virtual:app-theme';
 import { Notice, Pager, Shell, openEventStream } from '@hackathon/app-kit';
@@ -55,18 +55,20 @@ export function App()
     <Shell
       app="Leaderboard"
       wide
-      nav={(
-        <>
-          <a href={theme.urls.portal}>Portal</a>
-          <a href={theme.urls.site}>Website</a>
-        </>
-      )}
       actions={(
         <>
           {board?.frozen ? <span className="lb-frozen">Frozen</span> : null}
           <span className={`lb-live${connected ? ' lb-live--on' : ''}`} role="status">
             {connected ? 'Live' : 'Reconnecting'}
           </span>
+          <a className="ak-btn ak-btn--ghost" href={theme.urls.site}>
+            <Globe size={20} aria-hidden="true" />
+            Website
+          </a>
+          <a className="ak-btn ak-btn--primary" href={theme.urls.portal}>
+            <SignIn size={20} aria-hidden="true" />
+            Open portal
+          </a>
         </>
       )}
     >
@@ -147,10 +149,10 @@ function Item({ row }: { row: Row })
         <p className="lb-team">{row.teamName}</p>
         <p className="lb-sub">
           {row.university ? (
-            <>
+            <span className="lb-uni">
               <GraduationCap size={20} weight="regular" aria-hidden="true" />
               {row.university}
-            </>
+            </span>
           ) : null}
           {row.solved ? <span>{row.solved} {row.solved === 1 ? 'challenge' : 'challenges'} solved</span> : null}
         </p>

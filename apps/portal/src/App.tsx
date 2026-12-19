@@ -4,6 +4,7 @@ import theme from 'virtual:app-theme';
 import { Shell, Spinner } from '@hackathon/app-kit';
 import { ChallengePage } from './pages/ChallengePage.tsx';
 import { Announcements } from './Announcements.tsx';
+import { ChangePassword } from './pages/ChangePassword.tsx';
 import { Challenges } from './pages/Challenges.tsx';
 import { Login } from './pages/Login.tsx';
 import { Profile } from './pages/Profile.tsx';
@@ -58,12 +59,13 @@ export function App()
       )}
     >
       <Routes>
-        <Route path="/login" element={authed ? <Navigate to={mustChange ? '/profile' : '/challenges'} replace /> : <Login />} />
+        <Route path="/login" element={authed ? <Navigate to={mustChange ? '/profile/password' : '/challenges'} replace /> : <Login />} />
         <Route path="/register" element={authed ? <Navigate to="/challenges" replace /> : <Register />} />
-        <Route path="/profile" element={authed ? <Profile /> : <Navigate to="/login" replace />} />
-        <Route path="/challenges" element={authed ? (mustChange ? <Navigate to="/profile" replace /> : <Challenges />) : <Navigate to="/login" replace />} />
-        <Route path="/challenges/:id" element={authed ? (mustChange ? <Navigate to="/profile" replace /> : <ChallengePage />) : <Navigate to="/login" replace />} />
-        <Route path="*" element={<Navigate to={authed ? (mustChange ? '/profile' : '/challenges') : '/login'} replace />} />
+        <Route path="/profile" element={authed ? (mustChange ? <Navigate to="/profile/password" replace /> : <Profile />) : <Navigate to="/login" replace />} />
+        <Route path="/profile/password" element={authed ? <ChangePassword /> : <Navigate to="/login" replace />} />
+        <Route path="/challenges" element={authed ? (mustChange ? <Navigate to="/profile/password" replace /> : <Challenges />) : <Navigate to="/login" replace />} />
+        <Route path="/challenges/:id" element={authed ? (mustChange ? <Navigate to="/profile/password" replace /> : <ChallengePage />) : <Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to={authed ? (mustChange ? '/profile/password' : '/challenges') : '/login'} replace />} />
       </Routes>
     </Shell>
   );

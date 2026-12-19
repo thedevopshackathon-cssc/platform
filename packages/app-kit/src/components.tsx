@@ -28,14 +28,14 @@ export function Shell({
       <header className="ak-header">
         <div className="ak-header__inner">
           <a className="ak-brand" href="/" aria-label={`${theme.eventName} ${app}`}>
-            <img src={`/theme/${theme.logo}`} alt="" width={Math.round(26 * theme.logoAspect)} height={26} />
+            <img src={`/theme/${theme.logo}`} alt="" width={Math.round(34 * theme.logoAspect)} height={34} />
             <span className="ak-brand__app">{app}</span>
             {theme.committee.logo ? (
               <>
                 <span className="ak-brand__times" aria-hidden="true">
                   ×
                 </span>
-                <img className="ak-brand__partner" src={`/event/${theme.committee.logo}`} alt={theme.committee.name} width={Math.round(30 * theme.committee.logoAspect)} height={30} />
+                <img className="ak-brand__partner" src={`/event/${theme.committee.logo}`} alt={theme.committee.name} width={Math.round(40 * theme.committee.logoAspect)} height={40} />
               </>
             ) : null}
           </a>
