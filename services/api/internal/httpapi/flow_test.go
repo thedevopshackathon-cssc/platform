@@ -262,10 +262,11 @@ func TestPlayFromReleaseToLeaderboard(t *testing.T) {
 	if _, response, err := dialExpectFailure(rival, rivalAddress); err == nil || response != 404 {
 		t.Fatalf("another team must not attach to this session (status %d, err %v)", response, err)
 	}
-	status, body, _ = rival.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
+	// A do step proves the machines are separate: this team created the account, the rival never did.
+	status, body, _ = rival.call("POST", "/challenges/"+challenge+"/steps/5/verify", nil)
 	expect(t, status, 200, body)
 	if body["passed"] == true {
-		t.Fatalf("another team's machine must not accept this team's hostname (unless equal by chance): %v", body)
+		t.Fatalf("another team's machine must not have this team's new account: %v", body)
 	}
 }
 
