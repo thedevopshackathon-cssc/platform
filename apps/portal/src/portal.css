@@ -847,58 +847,89 @@
   list-style: none;
 }
 
+/* A member card: a bold outline, a coloured top that fades out, and a round badge sitting on a line across the card. */
 .portal-member {
-  display: grid;
-  align-content: start;
-  gap: 0.55rem;
-  padding: 1.4rem;
-  border: 1px solid var(--ak-line);
-  border-radius: var(--ak-card);
-  background: var(--color-surface);
+  padding: 0.4rem;
+  border: 4px solid var(--color-accent);
+  border-radius: 2.4rem;
+  background: var(--color-bg);
 }
 
-.portal-member__top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
+.portal-member__inner {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  padding: 8rem 1.5rem 1.7rem;
+  border-radius: 1.8rem;
+  background: linear-gradient(180deg, var(--color-accent) 0%, color-mix(in srgb, var(--color-accent) 35%, var(--color-bg)) 4.6rem, var(--color-bg) 7.6rem);
+}
+
+/* The line across the card, behind the badge. */
+.portal-member__inner::before {
+  content: '';
+  position: absolute;
+  top: 4.2rem;
+  right: -0.4rem;
+  left: -0.4rem;
+  height: 3px;
+  background: var(--color-text);
+}
+
+.portal-member__avatar {
+  position: absolute;
+  top: 1.2rem;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  height: 6rem;
+  transform: translateX(-50%);
+  border: 5px solid var(--color-text);
+  border-radius: 50%;
+  background: var(--color-raised);
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--color-accent);
 }
 
 .portal-member h2 {
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 750;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-.portal-member__leader {
-  padding: 0.12rem 0.6rem;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--color-accent-text);
-}
-
-.portal-member p {
   overflow-wrap: anywhere;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.portal-member__role {
+  margin-bottom: 0.6rem;
+  color: var(--color-accent);
+  font-weight: 650;
+}
+
+.portal-member__facts {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   color: var(--color-text-secondary);
 }
 
-.portal-member__phone {
+.portal-member__facts li {
   display: flex;
-  align-items: center;
-  gap: 0.45rem;
+  align-items: flex-start;
+  gap: 0.55rem;
+  overflow-wrap: anywhere;
 }
 
-.portal-member .portal-pill {
-  justify-self: start;
-  margin-top: 0.5rem;
-  padding: 0.3rem 0.85rem;
-  font-size: 0.82rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.portal-member__facts svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--color-accent);
 }
 
 @media (max-width: 960px) {

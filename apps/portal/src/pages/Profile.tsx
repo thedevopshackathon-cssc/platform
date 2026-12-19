@@ -1,6 +1,17 @@
 import { Link } from 'react-router-dom';
-import { Envelope, GraduationCap, Phone, Scroll } from '@phosphor-icons/react';
+import { Envelope, GraduationCap, Phone } from '@phosphor-icons/react';
 import { useSession } from '../session.tsx';
+
+// The first letters of the first two names, for the round badge.
+function initials(name: string)
+{
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? '')
+    .join('');
+}
 
 // The team on one page: its name, how it logs in, and every member.
 export function Profile()
@@ -40,21 +51,29 @@ export function Profile()
       <ul className="portal-members">
         {people.map((member) => (
           <li key={member.id} className="portal-member">
-            <div className="portal-member__top">
+            <div className="portal-member__inner">
+              <span className="portal-member__avatar" aria-hidden="true">
+                {initials(member.name)}
+              </span>
               <h2>{member.name}</h2>
-              {member.isLeader ? <span className="portal-member__leader">Leader</span> : null}
+              <p className="portal-member__role">{member.isLeader ? 'Team leader' : 'Team member'}</p>
+              <ul className="portal-member__facts">
+                <li>
+                  <Envelope size={18} aria-hidden="true" />
+                  {member.email}
+                </li>
+                {member.phone ? (
+                  <li>
+                    <Phone size={18} aria-hidden="true" />
+                    {member.phone}
+                  </li>
+                ) : null}
+                <li>
+                  <GraduationCap size={18} aria-hidden="true" />
+                  {member.university}, year {member.year}
+                </li>
+              </ul>
             </div>
-            <p>{member.email}</p>
-            {member.phone ? (
-              <p className="portal-member__phone">
-                <Phone size={16} aria-hidden="true" />
-                {member.phone}
-              </p>
-            ) : null}
-            <span className="portal-pill">
-              Year {member.year}
-              <Scroll size={16} aria-hidden="true" />
-            </span>
           </li>
         ))}
       </ul>

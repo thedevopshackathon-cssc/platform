@@ -136,28 +136,43 @@ export function App()
   );
 }
 
+// 1ST, 2ND, 3RD, 4TH ... with the winner shown as #1.
+function place(rank: number)
+{
+  if (rank === 1)
+  {
+    return '#1';
+  }
+
+  const lastTwo = rank % 100;
+  const suffixes: Record<number, string> = { 1: 'ST', 2: 'ND', 3: 'RD' };
+  const suffix = lastTwo >= 11 && lastTwo <= 13 ? 'TH' : suffixes[rank % 10] ?? 'TH';
+
+  return `${rank}${suffix}`;
+}
+
+// One standing: four separate cells, as on a tournament results board.
 function Item({ row }: { row: Row })
 {
   const top = row.rank <= 3 ? ` lb-item--top lb-item--${row.rank}` : '';
 
   return (
     <li className={`lb-item${top}`}>
-      <span className="lb-rank" aria-label={`Rank ${row.rank}`}>
-        {row.rank}
+      <span className="lb-cell lb-rank">
+        <span className="ak-visually-hidden">Rank </span>
+        {place(row.rank)}
       </span>
-      <div className="lb-who">
-        <p className="lb-team">{row.teamName}</p>
-        <p className="lb-sub">
-          {row.university ? (
-            <span className="lb-uni">
-              <GraduationCap size={20} weight="regular" aria-hidden="true" />
-              {row.university}
-            </span>
-          ) : null}
-          {row.solved ? <span>{row.solved} {row.solved === 1 ? 'challenge' : 'challenges'} solved</span> : null}
-        </p>
-      </div>
-      <p className="lb-points">{row.points}</p>
+      <p className="lb-cell lb-team" title={row.solved ? `${row.solved} ${row.solved === 1 ? 'challenge' : 'challenges'} solved` : undefined}>
+        {row.teamName}
+      </p>
+      <p className="lb-cell lb-points">
+        {row.points}
+        <small>PTS</small>
+      </p>
+      <p className="lb-cell lb-uni">
+        <GraduationCap size={22} weight="fill" aria-hidden="true" />
+        <span>{row.university || 'Not given'}</span>
+      </p>
     </li>
   );
 }
