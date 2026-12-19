@@ -70,17 +70,18 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
 
     element.addEventListener('mousedown', noSelect, true);
 
-    // Make the 80 columns fit the pane by adjusting the font size, now and whenever the pane changes size.
-    const fitFont = () =>
+    // Make the 80 by 24 screen fit the pane by adjusting the font size. The terminal measures its new letter size a moment
+    // after a change, so the fit runs again on the next frames until the size stops changing.
+    let frame = 0;
+    const fitFont = (round = 0) =>
     {
       const grid = element.querySelector<HTMLElement>('.xterm-screen');
 
-      if (!grid || grid.offsetWidth === 0)
+      if (!grid || grid.offsetWidth === 0 || grid.offsetHeight === 0)
       {
         return;
       }
 
-      // The screen is always 80 by 24, so the font is as large as still fits both the width and the height.
       const current = screen.options.fontSize ?? 14;
       const widthScale = (element.clientWidth - 24) / grid.offsetWidth;
       const heightScale = element.clientHeight > 0 ? (element.clientHeight - 16) / grid.offsetHeight : widthScale;
@@ -89,12 +90,18 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
       if (Math.abs(target - current) > 0.2)
       {
         screen.options.fontSize = target;
+
+        if (round < 8)
+        {
+          window.cancelAnimationFrame(frame);
+          frame = window.requestAnimationFrame(() => fitFont(round + 1));
+        }
       }
     };
-    const observer = new ResizeObserver(fitFont);
+    const observer = new ResizeObserver(() => fitFont());
 
     observer.observe(element);
-    void document.fonts.ready.then(fitFont);
+    void document.fonts.ready.then(() => fitFont());
 
     // Step 2: the connection, which comes back by itself if it drops.
     let socket: WebSocket | null = null;
@@ -198,6 +205,7 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
       element.removeEventListener('contextmenu', noCopy);
       element.removeEventListener('selectstart', noCopy);
       element.removeEventListener('mousedown', noSelect, true);
+      window.cancelAnimationFrame(frame);
       observer.disconnect();
       socket?.close();
       screen.dispose();

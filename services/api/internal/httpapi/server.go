@@ -44,7 +44,7 @@ func New(service *play.Service, config *config.Config, logger *slog.Logger) *Ser
 		loginByAddress: auth.NewLimiter(2*time.Second, 10),
 		loginByEmail:   auth.NewLimiter(6*time.Second, 5),
 		registerLimit:  auth.NewLimiter(10*time.Second, 5),
-		wsLimit:        auth.NewLimiter(time.Second, 30),
+		wsLimit:        auth.NewLimiter(10*time.Millisecond, 500),
 	}
 }
 
