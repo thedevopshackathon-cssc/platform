@@ -681,3 +681,131 @@
   color: var(--color-text);
   border-color: var(--color-border);
 }
+
+/* ---- sign in: one centred form, nothing else ---- */
+
+.ak-main:has(> .portal-login) {
+  display: grid;
+  place-items: center;
+  max-width: none;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.portal-login {
+  width: 100%;
+  max-width: 30rem;
+  text-align: center;
+}
+
+.portal-login__title {
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.portal-login__lead {
+  margin: 0.9rem 0 2.4rem;
+  color: var(--color-text-secondary);
+  font-size: 1.05rem;
+}
+
+.portal-login__form {
+  display: grid;
+  gap: 1.1rem;
+  text-align: left;
+}
+
+.portal-login__input {
+  width: 100%;
+  height: 3.4rem;
+  padding: 0 1.2rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--ak-control);
+  font: inherit;
+  font-size: 1.05rem;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.portal-login__input::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.portal-login__input:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.portal-login__password {
+  position: relative;
+}
+
+.portal-login__password .portal-login__input {
+  padding-right: 3.4rem;
+}
+
+.portal-login__eye {
+  position: absolute;
+  top: 50%;
+  right: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: var(--ak-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.portal-login__eye:hover {
+  color: var(--color-text);
+}
+
+.portal-login__eye:focus-visible,
+.portal-login__forgot:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.portal-login__forgot {
+  justify-self: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.portal-login__help {
+  margin: -0.4rem 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+.portal-login__button {
+  height: 3.6rem;
+  margin-top: 0.4rem;
+  border-radius: var(--radius-pill);
+  font-size: 1.1rem;
+}
+
+.portal-login__foot {
+  margin-top: 1.8rem;
+  color: var(--color-text-secondary);
+}
+
+.portal-login__foot a {
+  color: var(--color-text);
+  font-weight: 650;
+}
