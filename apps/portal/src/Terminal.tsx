@@ -56,11 +56,19 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
 
     // The terminal text cannot be selected or copied out, so answers have to be worked out, not pasted from a peer's screen.
     const noCopy = (event: Event) => event.preventDefault();
-    const selection = screen.onSelectionChange(() => screen.clearSelection());
     element.addEventListener('copy', noCopy);
     element.addEventListener('cut', noCopy);
     element.addEventListener('contextmenu', noCopy);
     element.addEventListener('selectstart', noCopy);
+    // Mouse presses never reach the terminal's own selection code, but a click still gives the terminal the keyboard.
+    const noSelect = (event: MouseEvent) =>
+    {
+      event.preventDefault();
+      event.stopPropagation();
+      screen.focus();
+    };
+
+    element.addEventListener('mousedown', noSelect, true);
 
     // Make the 80 columns fit the pane by adjusting the font size, now and whenever the pane changes size.
     const fitFont = () =>
@@ -185,11 +193,11 @@ export function TerminalView({ streamUrl }: TerminalViewProps)
       stopped = true;
       window.clearTimeout(timer);
       keys.dispose();
-      selection.dispose();
       element.removeEventListener('copy', noCopy);
       element.removeEventListener('cut', noCopy);
       element.removeEventListener('contextmenu', noCopy);
       element.removeEventListener('selectstart', noCopy);
+      element.removeEventListener('mousedown', noSelect, true);
       observer.disconnect();
       socket?.close();
       screen.dispose();
