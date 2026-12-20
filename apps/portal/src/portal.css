@@ -70,7 +70,7 @@
 }
 
 .portal-card__track {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -125,7 +125,7 @@
 
 .portal-card__state {
   margin-left: auto;
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -139,7 +139,7 @@
 .portal-back {
   display: inline-block;
   margin-bottom: 1rem;
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -159,7 +159,7 @@
 .portal-story summary {
   cursor: pointer;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -186,36 +186,47 @@
 .portal-segments--steps {
   justify-content: center;
   gap: 0.35rem;
-  margin: 0.9rem 0 1.6rem;
+  margin: 0.4rem 0 1.2rem;
 }
 
 .portal-segments--steps button {
+  position: relative;
   flex: 1;
   max-width: 2.6rem;
-  height: 0.3rem;
+  height: 1.6rem;
   padding: 0;
   border: 0;
+  background: none;
+  cursor: default;
+}
+
+/* The bar itself is thin, but the whole button around it can be clicked. */
+.portal-segments--steps button::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 0.3rem;
+  transform: translateY(-50%);
   border-radius: 2px;
   background: var(--color-raised);
-  cursor: default;
 }
 
 .portal-segments--steps button:not(:disabled) {
   cursor: pointer;
 }
 
-.portal-segments--steps button.is-done {
+.portal-segments--steps button.is-done::before {
   background: var(--color-success);
 }
 
-.portal-segments--steps button.is-shown {
+.portal-segments--steps button.is-shown::before {
   background: var(--color-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
 .portal-segments--steps button:focus-visible {
   outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
+  outline-offset: 0;
 }
 
 .portal-step__prompt {
@@ -244,7 +255,7 @@
 }
 
 .portal-step__points {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-text-secondary);
@@ -292,7 +303,7 @@
 
 .portal-hint {
   margin-top: 0.7rem;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   color: var(--color-text-secondary);
 }
 
@@ -329,7 +340,7 @@
   padding: 0.6rem 1rem;
   border-bottom: 1px solid var(--ak-line);
   background: var(--color-surface);
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   letter-spacing: 0.06em;
   color: var(--color-text-secondary);
 }
@@ -384,7 +395,15 @@
 
 /* ---- the challenge screen: a task panel and a terminal panel, side by side and full height ---- */
 
+/* The page is exactly one screen high; an announcement bar takes its share and the stage gets the rest. */
+.ak-page:has(.portal-stage) {
+  height: 100dvh;
+}
+
 .ak-main:has(> .portal-stage) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   max-width: none;
   padding: 0;
 }
@@ -393,7 +412,8 @@
   display: grid;
   grid-template-columns: minmax(22rem, 0.8fr) minmax(0, 1.5fr);
   gap: 0.9rem;
-  height: calc(100vh - var(--ak-header) - 1px);
+  flex: 1;
+  min-height: 0;
   padding: 0.9rem;
 }
 
@@ -479,10 +499,11 @@
 
 .portal-task__foot .portal-back {
   margin: 0;
+  padding: 0.45rem 0;
 }
 
 .portal-task__solved {
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   color: var(--color-success);
 }
 
@@ -575,9 +596,13 @@
 }
 
 @media (max-width: 900px) {
+  .ak-page:has(.portal-stage) {
+    height: auto;
+  }
+
   .portal-stage {
     grid-template-columns: 1fr;
-    height: auto;
+    flex: none;
   }
 
   .portal-machine {
@@ -593,7 +618,8 @@
 
 .portal-skip {
   justify-self: end;
-  padding: 0;
+  min-height: 2.2rem;
+  padding: 0 0.4rem;
   border: 0;
   background: none;
   color: var(--color-accent);
@@ -614,7 +640,7 @@
   color: var(--color-warning);
 }
 
-.portal-segments--steps button.is-skipped {
+.portal-segments--steps button.is-skipped::before {
   background: color-mix(in srgb, var(--color-warning) 55%, var(--color-raised));
 }
 
@@ -625,13 +651,14 @@
 }
 
 .portal-reset {
-  padding: 0.2rem 0.6rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.8rem;
   border: 1px solid var(--ak-line);
   border-radius: var(--ak-control);
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;

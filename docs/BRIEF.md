@@ -972,6 +972,12 @@ Open (use the default until the human decides):
 
 ## 19. Build log (update at the end of every phase)
 
+### 20 December 2026: stories, admin grouping and a design critique
+
+- All 24 challenges have a full Gotham story: the setting, who is waiting, what is at stake, and (from wave 2) a clue on the trail of Mr. Cipher, as in `challenges-private/linux/STORY.md`. A story sentence may begin with a theme word; the simulator now adds the capital letter.
+- Admin, Challenges tab: the list is grouped by track (Linux, Docker, Kubernetes, CI/CD, Networking and web servers, Incident triage), easy first inside a track, with a tick on each track band that picks every locked challenge of that track.
+- Impeccable critique of the screens built since the last one (countdown screen, challenge page, admin list), single pass without the engine download. Fixed: the challenge page overflowed the window by about 54 pixels while an announcement was showing (the stage now fills what is left under the header and the announcement); the question jump bars were 5 pixels tall to click (now a 26 pixel target around the same thin bar); the Skip and Reset links were 23 and 28 pixels tall (35 and 33 now); labels under 13 pixels were raised. The countdown screen passed: one clear hierarchy, readable at a distance, no stray decoration.
+
 ### 20 December 2026: browser test of the new tracks
 
 All 24 challenges were released and tested in the real portal. Docker challenge 1 was played from question 1 to 13 in the browser (25 of 25): typed answers, a wrong typed answer, a wrong multiple choice answer, a wrong container setting that failed the check, the correct fix, and `clear`. The CI/CD, Kubernetes and networking challenges were opened and played in the terminal (git, gh, kubectl events, `curl -v`, nano save at the new size, Reset machine with its confirmation, the Story tab, the pager with all six track labels). Found and fixed: the 80 column terminal wrapped `docker ps` and `kubectl` tables into a mess (the terminal is now 120 by 30, and nano, `tput` and `ls` follow it), and a vocabulary word that opens a sentence read "the Commissioner" in lower case (a capital letter is now added at the start of a sentence in prose; commands, paths and hostnames are untouched).
