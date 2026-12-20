@@ -410,7 +410,7 @@
 
 .portal-stage {
   display: grid;
-  grid-template-columns: minmax(22rem, 0.8fr) minmax(0, 1.5fr);
+  grid-template-columns: minmax(21rem, 0.62fr) minmax(0, 1.8fr);
   gap: 0.9rem;
   flex: 1;
   min-height: 0;

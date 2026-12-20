@@ -46,6 +46,7 @@ tokens:
     wide: "system-ui, -apple-system, Segoe UI, sans-serif"
     body: "system-ui, -apple-system, Segoe UI, sans-serif"
     mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    terminal: "Cascadia Mono, Consolas, ui-monospace, SFMono-Regular, Menlo, DejaVu Sans Mono, monospace"
   rootFontSize: 100%
   radius:
     control: 12px

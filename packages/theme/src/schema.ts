@@ -69,6 +69,8 @@ export const themeSchema = z.object({
       wide: text,
       body: text,
       mono: text,
+      // The terminal in the portal: a plain, narrow monospace face so 120 columns stay large enough to read.
+      terminal: text,
     }),
     // Size of 1rem, as a percentage of the browser default. 80% makes the whole page 20% smaller.
     rootFontSize: text,

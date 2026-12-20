@@ -43,7 +43,7 @@ export function TerminalView({
       cols: 120,
       rows: 30,
       cursorBlink: true,
-      fontFamily: cssVariable('--font-mono') || 'monospace',
+      fontFamily: cssVariable('--font-terminal') || cssVariable('--font-mono') || 'monospace',
       fontSize: 14,
       lineHeight: 1.2,
       scrollback: 2000,
@@ -90,7 +90,7 @@ export function TerminalView({
       const current = screen.options.fontSize ?? 14;
       const widthScale = (element.clientWidth - 24) / grid.offsetWidth;
       const heightScale = element.clientHeight > 0 ? (element.clientHeight - 16) / grid.offsetHeight : widthScale;
-      const target = Math.max(9, Math.min(22, Math.floor(current * Math.min(widthScale, heightScale) * 10) / 10));
+      const target = Math.max(9, Math.min(26, Math.floor(current * Math.min(widthScale, heightScale) * 10) / 10));
 
       if (Math.abs(target - current) > 0.2)
       {

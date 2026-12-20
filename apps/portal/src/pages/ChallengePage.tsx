@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, unwrap, type Schemas } from '@hackathon/api-client';
-import { AppButton, Badge, ConfirmDialog, Notice, Spinner, useLoad } from '@hackathon/app-kit';
+import { AppButton, ConfirmDialog, Notice, Spinner, useLoad } from '@hackathon/app-kit';
 import { api } from '../api.ts';
 import { useSession } from '../session.tsx';
 import { TerminalView } from '../Terminal.tsx';
@@ -125,7 +125,6 @@ export function ChallengePage()
 
         <div className="portal-task__body">
           <p className="portal-task__title">
-            <Badge tone={challenge.difficulty}>{challenge.difficulty}</Badge>
             {tab === 'task' && challenge.story ? (
               <button type="button" className="portal-task__story-link" onClick={() => setTab('story')}>
                 Read the story for the background
