@@ -26,7 +26,7 @@ func (server *Server) publicEvent(w http.ResponseWriter, r *http.Request) {
 func roundsJSON(states []play.RoundState) []map[string]any {
 	out := make([]map[string]any, 0, len(states))
 	for _, state := range states {
-		out = append(out, map[string]any{"round": state.Round, "status": state.Status, "startedAt": state.StartedAt, "endedAt": state.EndedAt, "frozen": state.Frozen, "nextReleaseNote": state.NextNote, "plannedStartAt": state.PlannedStart, "endsAt": state.EndsAt, "challengeCount": state.ChallengeCount})
+		out = append(out, map[string]any{"round": state.Round, "status": state.Status, "startedAt": state.StartedAt, "endedAt": state.EndedAt, "frozen": state.Frozen, "nextReleaseNote": state.NextNote, "plannedStartAt": state.PlannedStart, "endsAt": state.EndsAt, "challengeCount": state.ChallengeCount, "preparing": state.Preparing})
 	}
 
 	return out

@@ -329,3 +329,57 @@ func TestRoundClockShowsTheEndAndMovesWhilePaused(t *testing.T) {
 		t.Fatalf("an ended round has no end time to count down to")
 	}
 }
+
+// The cooking page: while an organiser has it on, teams see no challenges at all, even the released ones, and cannot open them.
+// Turning it off brings everything back as it was.
+func TestCookingPageHidesEveryChallengeUntilItIsSwitchedOff(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	team, _ := harness.approvedTeam(admin, "Alpha", "alpha@example.test")
+	admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-cooking")
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	listed := func() int {
+		status, body, list := team.call("GET", "/challenges", nil)
+		if status != 200 {
+			t.Fatalf("listing challenges: %d %v", status, body)
+		}
+
+		return len(list)
+	}
+	if listed() != 1 {
+		t.Fatal("the released challenge should be listed before the cooking page is on")
+	}
+
+	status, body, _ := admin.call("POST", "/admin/rounds/1/prepare", nil)
+	expect(t, status, 200, body)
+	if body["preparing"] != true {
+		t.Fatalf("the round should report that it is preparing: %v", body)
+	}
+	if listed() != 0 {
+		t.Fatal("no challenge may be listed while the cooking page is on")
+	}
+	status, _, _ = team.call("GET", "/challenges/"+challenge, nil)
+	if status != 404 {
+		t.Fatalf("a released challenge must not open while the cooking page is on, got %d", status)
+	}
+	status, _, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	if status != 404 {
+		t.Fatalf("opening a machine must be refused while the cooking page is on, got %d", status)
+	}
+	_, event, _ := team.call("GET", "/event", nil)
+	if event["rounds"].([]any)[0].(map[string]any)["preparing"] != true {
+		t.Fatalf("the public event data should say preparing: %v", event)
+	}
+
+	status, body, _ = admin.call("POST", "/admin/rounds/1/reveal", nil)
+	expect(t, status, 200, body)
+	if listed() != 1 {
+		t.Fatal("everything released should come back when the cooking page is switched off")
+	}
+	status, _, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	if status != 200 {
+		t.Fatalf("the challenge should open again, got %d", status)
+	}
+}

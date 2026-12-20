@@ -311,11 +311,13 @@ type RoundState struct {
 	// ChallengeCount is how many challenges the round has in all, released or not, so the portal can show a locked tile for each
 	// one that is not open yet.
 	ChallengeCount int
+	// Preparing is true while an organiser has switched the portal to the waiting scene: no challenges are shown at all.
+	Preparing bool
 }
 
 // RoundStates returns both rounds.
 func (service *Service) RoundStates(ctx context.Context) ([]RoundState, error) {
-	rows, err := service.Store.Pool.Query(ctx, `SELECT round, status, started_at, ended_at, frozen, next_release_note, paused_at, paused_seconds FROM round_state ORDER BY round`)
+	rows, err := service.Store.Pool.Query(ctx, `SELECT round, status, started_at, ended_at, frozen, next_release_note, paused_at, paused_seconds, preparing FROM round_state ORDER BY round`)
 	if err != nil {
 		return nil, err
 	}
@@ -325,7 +327,7 @@ func (service *Service) RoundStates(ctx context.Context) ([]RoundState, error) {
 		var state RoundState
 		var pausedAt *time.Time
 		var pausedSeconds int
-		if err := rows.Scan(&state.Round, &state.Status, &state.StartedAt, &state.EndedAt, &state.Frozen, &state.NextNote, &pausedAt, &pausedSeconds); err != nil {
+		if err := rows.Scan(&state.Round, &state.Status, &state.StartedAt, &state.EndedAt, &state.Frozen, &state.NextNote, &pausedAt, &pausedSeconds, &state.Preparing); err != nil {
 			return nil, err
 		}
 		state.PlannedStart, state.EndsAt = service.roundClock(state, pausedAt, pausedSeconds)
@@ -368,6 +370,11 @@ func (service *Service) RoundAction(ctx context.Context, adminID string, round i
 		"end":    {"", "ended"},
 	}
 	switch action {
+	case "prepare", "reveal":
+		// Show or hide the waiting scene. Nobody loses progress; the challenges only disappear from view while it is on.
+		if _, err := service.Store.Pool.Exec(ctx, `UPDATE round_state SET preparing = $2 WHERE round = $1`, round, action == "prepare"); err != nil {
+			return nil, err
+		}
 	case "freeze", "unfreeze":
 		if action == "freeze" {
 			if err := service.storeSnapshot(ctx); err != nil {

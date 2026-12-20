@@ -4,6 +4,7 @@ import { ApiError, unwrap, type Schemas } from '@hackathon/api-client';
 import { AppButton, ConfirmDialog, Notice, Spinner, useLoad } from '@hackathon/app-kit';
 import { api } from '../api.ts';
 import { useSession } from '../session.tsx';
+import { InvestigationScene } from '@hackathon/ui';
 import { TerminalView } from '../Terminal.tsx';
 
 type Step = Schemas['StepView'];
@@ -27,6 +28,14 @@ export function ChallengePage()
   const [opened, setOpened] = useState<{ id: string; streamUrl: string; problem: string } | null>(null);
   const streamUrl = opened?.id === id ? opened.streamUrl : '';
   const openProblem = opened?.id === id ? opened.problem : '';
+
+  // Hear about the cooking page being switched on or off while this page is open.
+  useEffect(() =>
+  {
+    const timer = window.setInterval(event.reload, 8000);
+
+    return () => window.clearInterval(timer);
+  }, [event.reload]);
 
   // Start (or rejoin) the team's machine for this challenge.
   useEffect(() =>
@@ -80,6 +89,16 @@ export function ChallengePage()
   if (detail.loading && !detail.data)
   {
     return <Spinner />;
+  }
+
+  // The cooking page: an organiser has hidden every challenge, so a team that is inside one sees the waiting scene instead.
+  if (event.data?.rounds.find((item) => item.round === 1)?.preparing)
+  {
+    return (
+      <div className="portal-cooking">
+        <InvestigationScene title="Big things are on the way" />
+      </div>
+    );
   }
 
   if (detail.error || !detail.data)

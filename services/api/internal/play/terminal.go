@@ -167,11 +167,12 @@ func (service *Service) roundIsRunning(ctx context.Context) bool {
 		return service.roundRunning
 	}
 	var status string
-	if err := service.Store.Pool.QueryRow(ctx, `SELECT status FROM round_state WHERE round = 1`).Scan(&status); err != nil {
+	var preparing bool
+	if err := service.Store.Pool.QueryRow(ctx, `SELECT status, preparing FROM round_state WHERE round = 1`).Scan(&status, &preparing); err != nil {
 		// If the status cannot be read, do not lock everyone out of their machines.
 		return true
 	}
-	service.roundRunning = status == "running"
+	service.roundRunning = status == "running" && !preparing
 	service.roundCheckAt = time.Now()
 
 	return service.roundRunning

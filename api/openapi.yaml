@@ -520,7 +520,7 @@ paths:
   /admin/rounds/{round}/{action}:
     post:
       tags: [admin]
-      summary: start, pause, resume, end, freeze or unfreeze a round
+      summary: start, pause, resume, end, freeze, unfreeze, prepare or reveal a round
       operationId: adminRoundAction
       security: [{ adminCookie: [] }]
       parameters:
@@ -528,7 +528,7 @@ paths:
         - name: action
           in: path
           required: true
-          schema: { type: string, enum: [start, pause, resume, end, freeze, unfreeze] }
+          schema: { type: string, enum: [start, pause, resume, end, freeze, unfreeze, prepare, reveal] }
       responses:
         '200':
           description: New round state
@@ -802,6 +802,7 @@ components:
         nextReleaseNote: { type: [string, 'null'] }
         plannedStartAt: { type: [string, 'null'], format: date-time, description: The planned start from config/event.yaml. The real start is the organisers' Start button. }
         endsAt: { type: [string, 'null'], format: date-time, description: When the round ends if it keeps running (start plus length plus pauses). Moves later while paused. }
+        preparing: { type: boolean, description: 'While true the portal shows only the waiting scene and no challenges, whatever was released. Organisers switch it with the prepare and reveal actions.' }
         challengeCount: { type: integer, minimum: 0, description: How many challenges the round has in all, released or not. The portal shows a locked tile for each one not open yet. }
 
     Login:

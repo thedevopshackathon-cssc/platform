@@ -64,8 +64,19 @@ export function Challenges()
     ) => ({ kind: 'locked' as const, key: `locked-${index}` })),
   ];
   const pages = Math.max(1, Math.ceil(tiles.length / perPage));
+  const cooking = Boolean(round?.preparing);
   const page = Math.min(Math.max(Number(search.get('page')) || 1, 1), pages);
   const visible = tiles.slice((page - 1) * perPage, page * perPage);
+
+  // While an organiser has the cooking page on, nothing else is shown: no heading, no tiles, only the waiting scene.
+  if (cooking)
+  {
+    return (
+      <div className="portal-cooking">
+        <InvestigationScene title={bigThings} />
+      </div>
+    );
+  }
 
   return (
     <>

@@ -457,7 +457,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** start, pause, resume, end, freeze or unfreeze a round */
+        /** start, pause, resume, end, freeze, unfreeze, prepare or reveal a round */
         post: operations["adminRoundAction"];
         delete?: never;
         options?: never;
@@ -635,6 +635,8 @@ export interface components {
              * @description When the round ends if it keeps running (start plus length plus pauses). Moves later while paused.
              */
             endsAt?: string | null;
+            /** @description While true the portal shows only the waiting scene and no challenges, whatever was released. Organisers switch it with the prepare and reveal actions. */
+            preparing?: boolean;
             /** @description How many challenges the round has in all */
             challengeCount?: number;
         };
@@ -1623,7 +1625,7 @@ export interface operations {
             header?: never;
             path: {
                 round: 1 | 2;
-                action: "start" | "pause" | "resume" | "end" | "freeze" | "unfreeze";
+                action: "start" | "pause" | "resume" | "end" | "freeze" | "unfreeze" | "prepare" | "reveal";
             };
             cookie?: never;
         };

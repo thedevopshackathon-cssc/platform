@@ -92,3 +92,10 @@
   font-weight: 700;
   gap: 0.6rem;
 }
+
+.admin-actions__note {
+  max-width: 56ch;
+  margin: 1.2rem 0 0.8rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
