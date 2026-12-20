@@ -314,7 +314,9 @@
               "enabled": { "description": "Starts at boot.", "type": "boolean" },
               "restart": { "enum": ["no", "on-failure", "always"] },
               "description": { "type": "string" },
-              "dies_after_seconds": { "type": "integer", "minimum": 1 }
+              "dies_after_seconds": { "type": "integer", "minimum": 1 },
+              "routes": { "description": "Answers of a small web application: path to status, body and delay_seconds.", "type": "object" },
+              "banner": { "description": "The front page text of a small web application.", "type": "string" }
             }
           }
         },
@@ -341,10 +343,16 @@
               },
               "holds_open": { "description": "Files the process keeps open for writing. Deleting such a file does not free its space.", "type": "array", "items": { "type": "string" } },
               "respawned_by": { "description": "Path of the cron file or unit that starts it again if it dies.", "type": "string" },
-              "unit": { "description": "Service that started it, if any.", "type": "string" }
+              "unit": { "description": "Service that started it, if any.", "type": "string" },
+              "routes": { "description": "Answers of a small web application: path to status, body and delay_seconds.", "type": "object" },
+              "banner": { "description": "The front page text of a small web application.", "type": "string" }
             }
           }
         },
+        "docker": { "description": "Docker engine: images, containers, volumes and networks at the start.", "type": "object" },
+        "kubernetes": { "description": "Kubernetes cluster: images, namespaces and the steps that led to the current state.", "type": "object" },
+        "repo": { "description": "A git repository in a folder, with its first commit pushed to origin.", "type": "object" },
+        "world": { "description": "Other machines on the lab network: addresses, ports, certificates and web pages.", "type": "object" },
         "faults": {
           "description": "Faults present from the start (more can be injected by on_pass).",
           "type": "array",
@@ -384,7 +392,7 @@
             "answer_from": {
               "description": "Answer template and its arguments, for example service_state(evidence-api). Generated from machine state, so authors do not type the answer.",
               "type": "string",
-              "pattern": "^[a-z_]+\\(.*\\)$"
+              "pattern": "^[a-z0-9_]+\\(.*\\)$"
             },
             "answer": {
               "description": "A literal answer, for steps (such as incident triage) that are not derived from machine state. May use seed placeholders.",
@@ -512,7 +520,66 @@
           "http_status",
           "dns_answer",
           "cert_valid_for",
-          "config_valid"
+          "config_valid",
+          "ci_job_conclusion",
+          "ci_latest_run",
+          "ci_latest_run_valid",
+          "ci_remote_file_matches",
+          "ci_remote_file_valid_yaml",
+          "ci_remote_lock_in_sync",
+          "ci_run_for_pushed_commit",
+          "ci_workflow_triggers",
+          "configmap",
+          "container_absent",
+          "container_can_write",
+          "container_env",
+          "container_exists",
+          "container_has_port",
+          "container_host_folder_writable",
+          "container_image_tag",
+          "container_logs_contain",
+          "container_memory_limit_at_least",
+          "container_mount",
+          "container_not_privileged",
+          "container_on_current_image",
+          "container_port_published",
+          "container_restart_policy",
+          "container_state_is",
+          "container_stays_running",
+          "container_user_not_root",
+          "deployment",
+          "git_branch_pushed",
+          "git_remote_has_file",
+          "git_remote_lacks_file",
+          "image_builds_past_line",
+          "image_cmd_contains",
+          "image_exists",
+          "image_has_file",
+          "image_lacks_file",
+          "image_size_below",
+          "k8s_configmap_value",
+          "k8s_deployment_available",
+          "k8s_deployment_env",
+          "k8s_deployment_exists",
+          "k8s_deployment_image_tag",
+          "k8s_deployment_label",
+          "k8s_endpoints_ready",
+          "k8s_memory_limit_between",
+          "k8s_memory_request_between",
+          "k8s_no_oom",
+          "k8s_no_pod_status",
+          "k8s_object_unchanged",
+          "k8s_pod_exists",
+          "k8s_pods_ready",
+          "k8s_probe_path",
+          "k8s_rollout_complete",
+          "k8s_service_selector",
+          "k8s_service_target_port",
+          "repo_file_unchanged",
+          "repo_secret_exists",
+          "service",
+          "volume_exists",
+          "volume_has_data"
         ]
       }
     }

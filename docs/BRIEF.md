@@ -972,6 +972,21 @@ Open (use the default until the human decides):
 
 ## 19. Build log (update at the end of every phase)
 
+### 20 December 2026: the other five tracks (research, simulator, 12 challenges)
+
+Research first, then build. The common beginner problems of each tool were gathered from public troubleshooting guides and forum threads (sources and the table of "what people get stuck on" are in `challenges-private/research/scenarios.md`), and every challenge is built on one or more of them, chained so a fix shows the next fault, with a decoy and rejected shortcuts. Wording is for beginners and the answer steps read the live machine.
+
+Round 1 now has 24 challenges: Linux 12, Docker 4, Kubernetes 3, CI/CD 2, networking and web servers 2, incident triage 1 (the planned mix). Four per wave, two of them Linux. Wave plan in `challenges-private/linux/STORY.md`. Each has a solution file with alternatives and shortcuts that must fail, replayed over 30 to 80 team seeds, and through the real API and terminal.
+
+Simulator engines added (all in `services/api/internal/sim`, driven by the `# sim:` program lines and the new machine sections in `docs/contracts/machine-library.md`):
+- Docker: images, containers, published ports (docker-proxy), mounts with permission and free-space checks, restart policies, logs, exit codes, `docker build` from a Dockerfile (COPY, `.dockerignore`, RUN checks), exec, volumes, networks, and `docker compose` (file parsing, `${VAR}` warnings, depends_on with health, recreate by config hash, down -v).
+- Kubernetes: deployments with a rolling update controller, revisions and `rollout undo/restart/status/history`, pod states worked out from the template and the age (ImagePullBackOff, CrashLoopBackOff with real backoff, Pending, OOMKilled, readiness), services and endpoints, NodePort, config maps read at pod start, events, `kubectl get/describe/logs/apply/delete/set/scale/patch/exec/run`.
+- CI/CD: git (status, add, commit, branch, switch, push with upstream, merge fast-forward, mv, restore, log, diff), `gh run list/view --log-failed`, `gh secret`, `npm install/ci/test`, and a GitHub Actions engine (triggers with branch globs, jobs and needs, `if` expressions, secrets, token permissions, setup-node and engines, known action versions, continue-on-error, YAML errors reported on the line a person would fix).
+- Network: other machines with open, closed and filtered ports, expired certificates and slow pages; a new `curl` (verbose stages, exit codes 6, 7, 22, 28, 35, 60, `-w`, `-o`, `--max-time`, `--resolve`), `openssl s_client` and `x509`, `nc -zv`; nginx locations, upstreams and proxying with 502 and 504 and their log lines, 403 on unreadable folders; `sed` text commands (a, i, c); `$?` read when its command runs.
+- Challenge files are found in any track folder next to the Linux one; the contracts schema, gate list and answer templates cover the new names; every private challenge passes `packages/contracts`.
+
+Decision: no hints in Round 1 still holds, so the wording of each step carries the nudge. Not covered yet: browser checks of the new screens with a real learner, the Round 2 runner for these tracks, balancing of points between easy and hard challenges (all 25).
+
 ### 20 December 2026: the countdown screen, and three features dropped
 
 - Decided by the owner: AI help is allowed in public, so the job is to make answers hard to get in one shot, not to detect perfect or fast attempts. The review page (`/admin/review/attempts`) is dropped. Teams ask the organisers in the WhatsApp group, so the admin health page is dropped. Release plans are announced in the same group, so the "next release planned" note is dropped (the column and API field exist but nothing uses them).

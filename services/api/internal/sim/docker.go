@@ -434,6 +434,10 @@ func (docker *DockerState) run(container *DockerContainer) {
 	// A folder the program writes to, and whether this container's user is allowed to.
 	if folder := keys["writes"]; folder != "" {
 		if mount := container.mountFor(folder); mount != nil && !mount.Volume {
+			if need := atoi(keys["needs_free_mb"]); need > 0 && docker.hostFreeMB(mount.Source) < need {
+				fail(1, fmt.Sprintf("OSError: [Errno 28] No space left on device: '%s/%s'", strings.TrimSuffix(folder, "/"), firstNonEmpty(keys["writes_file"], "data.db")))
+				return
+			}
 			if !docker.hostWritable(mount.Source, uidOfContainerUser(container.User)) {
 				fail(1, fmt.Sprintf("PermissionError: [Errno 13] Permission denied: '%s/%s'", strings.TrimSuffix(folder, "/"), firstNonEmpty(keys["writes_file"], "data.db")))
 				return
@@ -708,4 +712,16 @@ func image0ID(docker *DockerState, container *DockerContainer) string {
 	}
 
 	return ""
+}
+
+// hostFreeMB is the free space, in megabytes, of the filesystem that holds a folder of the machine.
+func (docker *DockerState) hostFreeMB(folder string) int {
+	machine := docker.machine
+	mount := machine.FS.mountFor(folder + "/x")
+	if mount == nil {
+		return 1 << 20
+	}
+	usedKB, _ := machine.FS.usage(mount)
+
+	return (mount.CapKB - usedKB - machine.heldKB(mount)) / 1024
 }

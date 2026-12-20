@@ -21,6 +21,10 @@ describe('challenge libraries', () =>
   // The real challenges live in the private repository and are skipped where it is not checked out.
   it.skipIf(!existsSync(privateChallengesDirectory))('private challenges pass every check', () =>
   {
-    expect(describeProblems(join(privateChallengesDirectory, 'linux'))).toEqual([]);
+    // Every track folder: linux, docker, kubernetes, cicd, networking and incident.
+    for (const track of ['linux', 'docker', 'kubernetes', 'cicd', 'networking', 'incident'])
+    {
+      expect(describeProblems(join(privateChallengesDirectory, track))).toEqual([]);
+    }
   });
 });

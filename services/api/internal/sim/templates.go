@@ -291,6 +291,15 @@ func (live *liveSession) answerValue(step Step) (string, error) {
 
 		return "none", nil
 
+	case "biggest_file":
+		best, bestSize := "none", -1
+		for _, child := range machine.FS.Children(argument) {
+			if node := machine.FS.Get(argument + "/" + child); node != nil && !node.Dir && node.SizeKB() > bestSize {
+				best, bestSize = child, node.SizeKB()
+			}
+		}
+
+		return best, nil
 	case "hosts_ip":
 		if address, found := machine.hostsLookup(argument); found {
 			return address, nil

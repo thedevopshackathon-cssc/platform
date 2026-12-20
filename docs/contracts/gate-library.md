@@ -108,3 +108,50 @@ An answer step's `answer_from` names a template and its arguments, for example `
 simulator computes the answer from machine state, so authors never type it. Templates share names with the
 checks above where they read the same fact (`service_state`, `service_port`, `port_owner`, `process_user`,
 `path_owner`, `log_last_error`, `log_path_in_error`). Incident triage uses a literal `answer`.
+
+### Checks added for the Docker, Kubernetes, CI/CD, networking and incident tracks (20 December 2026)
+
+Docker (a name argument is the container name, or a map with `name`):
+
+| Check | Argument | Passes when |
+| --- | --- | --- |
+| `container_running` / `container_exists` / `container_absent` | name | the container is running, exists in any state, or is gone |
+| `container_stays_running` | `{ name, seconds }` | it has been running for that many seconds |
+| `container_healthy` | name | running, and healthy when it has a health check |
+| `container_state_is` | `{ name, state }` | the state is created, running, exited or restarting |
+| `container_env` | `{ name, var, value? }` | the variable is set (to the value) |
+| `container_port_published` / `container_has_port` | `{ name, host, container? }` | the port mapping is active (running) or configured (any state) |
+| `container_image_tag` | `{ name, tag }` | the container's image has that tag |
+| `container_on_current_image` | name | it was started from the image that now has its tag (not an old build) |
+| `container_restart_policy` | `{ name, policy }` | the restart policy matches |
+| `container_mount` | `{ name, target, volume?, source? }` | a mount exists |
+| `container_can_write` | `{ name, path }` | the container's user may write there |
+| `container_host_folder_writable` | `{ path, uid }` | that user id may write to the folder on the server |
+| `container_user_not_root` | name | it does not run as root |
+| `container_logs_contain` | `{ name, pattern }` | its log matches |
+| `image_exists`, `image_has_file`, `image_lacks_file`, `image_size_below`, `image_cmd_contains` | ref and details | facts about a local image |
+| `image_builds_past_line` | `{ context, line }` | a dry build of the Dockerfile gets past that line |
+| `volume_exists`, `volume_has_data` | name, `{ name, file? }` | a named volume exists and holds data |
+
+Kubernetes (`ns` and `name` in every argument):
+
+`k8s_deployment_available` (every pod of the current revision ready, none old), `k8s_deployment_image_tag`, `k8s_deployment_env`,
+`k8s_deployment_label`, `k8s_memory_request_between`, `k8s_memory_limit_between`, `k8s_no_pod_status`, `k8s_no_oom`, `k8s_pods_ready`,
+`k8s_service_selector`, `k8s_service_target_port`, `k8s_endpoints_ready`, `k8s_configmap_value`, `k8s_probe_path`, `k8s_pod_exists`,
+`k8s_rollout_complete`, `k8s_object_unchanged` (`kind` deployment, service or configmap: still as at the start).
+
+CI/CD (`branch` names a branch of origin):
+
+`git_remote_has_file`, `git_remote_lacks_file`, `git_branch_pushed`, `ci_remote_file_matches`, `ci_remote_file_valid_yaml`,
+`ci_workflow_triggers` (`{ branch, file, event, on_branch }`), `ci_latest_run`, `ci_latest_run_valid`, `ci_run_for_pushed_commit`,
+`ci_job_conclusion`, `ci_remote_lock_in_sync`, `repo_file_unchanged`, `repo_secret_exists`.
+
+### New answer templates
+
+`docker_running_count`, `docker_container_count`, `container_exit_code`, `container_state`, `container_image`, `container_published_port`,
+`container_log_match` (`NAME|REGEX`, first group), `container_env` (`NAME|VAR`), `container_status_word`, `image_exposed_port`, `port_container`,
+`k8s_pod_count`, `k8s_pod_status`, `k8s_pod_ready`, `k8s_new_pods`, `k8s_new_pod_status`, `k8s_event_match`, `k8s_log_match`,
+`k8s_revision_count`, `k8s_current_revision`, `k8s_last_reason`, `k8s_memory_limit`, `k8s_selector_value`, `k8s_label_value`,
+`k8s_target_port`, `k8s_listen_port`, `k8s_endpoints_text`, `k8s_configmap_key_with` (arguments `NAMESPACE|NAME|EXTRA`),
+`ci_run_count`, `ci_workflow_error_line`, `ci_latest_conclusion`, `ci_job_conclusion`, `ci_failed_job`, `ci_failed_step`, `ci_log_match`,
+`ci_secret_names`, `file_match` (`PATH|REGEX`, last matching line), `hosts_ip`, `cert_days_expired`, `biggest_file`.
