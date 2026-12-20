@@ -53,6 +53,9 @@ func (live *liveSession) answerValue(step Step) (string, error) {
 	if text, handled := live.dockerAnswer(name, argument, step); handled {
 		return text, nil
 	}
+	if text, handled := live.k8sAnswer(name, argument); handled {
+		return text, nil
+	}
 
 	switch name {
 	case "seed":

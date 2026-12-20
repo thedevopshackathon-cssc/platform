@@ -35,6 +35,9 @@ func (live *liveSession) leaf(name string, argument any) (bool, error) {
 	if handled, passed := live.dockerLeaf(name, argument); handled {
 		return passed, nil
 	}
+	if handled, passed := live.k8sLeaf(name, argument); handled {
+		return passed, nil
+	}
 	switch name {
 	case "all":
 		for _, child := range argument.([]any) {

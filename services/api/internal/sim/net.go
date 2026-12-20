@@ -271,6 +271,12 @@ func (machine *Machine) httpGet(host string, port int, fromOutside bool) httpRes
 		}
 	}
 
+	if machine.K8s != nil {
+		if served, ok := machine.K8s.serveNodePort(port); ok {
+			return served
+		}
+	}
+
 	return httpResult{ConnErr: "Connection refused"}
 }
 

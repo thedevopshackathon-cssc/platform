@@ -122,6 +122,9 @@ func (machine *Machine) Advance(duration time.Duration) {
 		if machine.Docker != nil {
 			machine.Docker.tick()
 		}
+		if machine.K8s != nil {
+			machine.K8s.tick()
+		}
 		if machine.Now.Second() == 0 {
 			machine.runCron()
 		}

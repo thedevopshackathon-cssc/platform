@@ -145,6 +145,7 @@ func NewMachine(challenge *Challenge, values Values, seed int64) (*Machine, erro
 	}
 
 	machine.buildDocker(spec, values)
+	machine.buildKubernetes(spec, values)
 	machine.buildNetwork(spec, values)
 	machine.buildServices(spec, values)
 	machine.buildProcesses(spec, values)
@@ -526,5 +527,77 @@ func (machine *Machine) buildDocker(spec MachineSpec, values Values) {
 		docker.run(container)
 		container.Started, container.Finished = machine.Now.Add(-age), machine.Now.Add(-age)
 		container.ReadyAt = container.Started.Add(time.Duration(container.ReadyAfter) * time.Second)
+	}
+}
+
+// buildKubernetes creates the cluster of a challenge and replays what happened to it, oldest step first, so pods have the right age.
+func (machine *Machine) buildKubernetes(spec MachineSpec, values Values) {
+	if spec.Kubernetes == nil {
+		return
+	}
+	k := newK8sState(machine)
+	machine.K8s = k
+	if spec.Kubernetes.MemoryMB > 0 {
+		k.NodeMemMB = spec.Kubernetes.MemoryMB
+	}
+	for _, definition := range spec.Kubernetes.Images {
+		image := &DockerImage{Ref: normalizeRef(values.Text(definition.Ref)), SizeMB: definition.SizeMB, Local: true, User: values.Text(definition.User), WorkDir: values.Text(definition.WorkDir), Env: map[string]string{}, Files: map[string]string{}, Created: machine.Now.Add(-48 * time.Hour)}
+		for key, value := range definition.Env {
+			image.Env[key] = values.Text(value)
+		}
+		for _, word := range definition.Cmd {
+			image.Cmd = append(image.Cmd, values.Text(word))
+		}
+		for file, content := range definition.Files {
+			image.Files[values.Text(file)] = values.Text(content)
+		}
+		for _, port := range definition.Expose {
+			image.Expose = append(image.Expose, atoi(values.Text(port)))
+		}
+		image.ID = hash(image.Ref + strconv.FormatInt(machine.Seed, 10))
+		k.Images[image.Ref] = image
+	}
+	for _, name := range spec.Kubernetes.Namespaces {
+		k.Namespaces[values.Text(name)] = machine.Now.Add(-2 * 24 * time.Hour)
+	}
+
+	current := machine.Now
+	k.clock = func() time.Time { return current }
+	for index, step := range spec.Kubernetes.Steps {
+		current = machine.Now.Add(-time.Duration(step.MinutesAgo) * time.Minute)
+		switch {
+		case step.Apply != "":
+			text, _ := machine.ReadFile(values.Text(step.Apply))
+			k.apply(text, firstNonEmpty(values.Text(step.Namespace), "default"))
+		case step.SetImage != nil:
+			if deployment := k.deployment(values.Text(step.SetImage.Namespace), values.Text(step.SetImage.Deployment)); deployment != nil {
+				image := values.Text(step.SetImage.Image)
+				k.changeTemplate(deployment, func(template *K8sTemplate) { template.Image = image })
+			}
+		case step.SetConfig != nil:
+			if config := k.configMap(values.Text(step.SetConfig.Namespace), values.Text(step.SetConfig.Name)); config != nil {
+				config.Data[values.Text(step.SetConfig.Key)] = values.Text(step.SetConfig.Value)
+				config.Hash = hash(config.Hash + "changed" + step.SetConfig.Value)
+			}
+		}
+		// Let the cluster settle until the next step, or until now.
+		next := machine.Now
+		if index+1 < len(spec.Kubernetes.Steps) {
+			next = machine.Now.Add(-time.Duration(spec.Kubernetes.Steps[index+1].MinutesAgo) * time.Minute)
+		}
+		for current.Before(next) {
+			current = current.Add(5 * time.Second)
+			k.tick()
+		}
+	}
+	k.clock = nil
+	for _, deployment := range k.Deployments {
+		k.Baseline["deployment/"+deployment.NS+"/"+deployment.Name] = deployment.SpecHash
+	}
+	for _, service := range k.Services {
+		k.Baseline["service/"+service.NS+"/"+service.Name] = service.Hash
+	}
+	for _, config := range k.ConfigMaps {
+		k.Baseline["configmap/"+config.NS+"/"+config.Name] = config.Hash
 	}
 }

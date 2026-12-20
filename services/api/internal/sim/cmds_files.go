@@ -33,6 +33,7 @@ func init() {
 	}
 	registerExtra()
 	registerDocker()
+	registerKubectl()
 	builtins["passwd"] = cmdPasswd
 }
 

@@ -22,7 +22,8 @@ func soup(random *rand.Rand, paths []string, names []string) string {
 	flags := []string{"-l", "-a", "-r", "-f", "-R", "-9", "-15", "-s", "-i", "-n", "-t", "-c", "-x", "-z", "-p", "-v", "-u", "-e", "-d", "--now", "-aG", "-m", "-I", "+L1", "-bn1", "-tulpn", "-ef", "aux"}
 	punctuation := []string{"|", ";", "&&", "||", ">", ">>", "$(", ")", "$HOME", "'", "\"", "*", "?", "~", "\\", "{{x}}", "`", "&", "<", "\t", "\x00", "\x7f", "é", "日本", "\r", "!!", "${HOME}", "$?", "for x in 1 2; do echo $x; done", "if true; then echo a; fi", "~root", "su", "-", "--help", "-A1", "-o"}
 	words := []string{"nginx", "root", "learner", "80", "22", "0", "-1", "99999", "localhost", "/", ".", "..", "x", "sudo", "ufw", "allow", "start", "stop", "status", "enable", "reload",
-		"docker", "run", "ps", "logs", "compose", "up", "down", "exec", "build", "inspect", "rm", "-d", "--name", "-p", "8080:80", "80:80", "-e", "A=b", "-v", "/srv:/data", "vol:/data", "--restart", "always", "unless-stopped", "app:1.0", "alpine:3.19", "python:3.11-slim", "-t", "x:y", "-a", "-q", "-f", "--format", "{{.Names}}", "{{.State.ExitCode}}", "--network", "host", "-u", "root", "--privileged", "volume", "network", "images", "pull", "update", "kill", "sleep", "3600"}
+		"docker", "run", "ps", "logs", "compose", "up", "down", "exec", "build", "inspect", "rm", "-d", "--name", "-p", "8080:80", "80:80", "-e", "A=b", "-v", "/srv:/data", "vol:/data", "--restart", "always", "unless-stopped", "app:1.0", "alpine:3.19", "python:3.11-slim", "-t", "x:y", "-a", "-q", "-f", "--format", "{{.Names}}", "{{.State.ExitCode}}", "--network", "host", "-u", "root", "--privileged", "volume", "network", "images", "pull", "update", "kill", "sleep", "3600",
+		"kubectl", "get", "pods", "pod", "deploy", "deployment/x", "svc", "endpoints", "events", "describe", "logs", "-n", "apply", "-f", "rollout", "status", "undo", "history", "restart", "set", "image", "env", "resources", "scale", "--replicas=2", "delete", "namespace", "cm", "patch", "-p", "{\"spec\":{}}", "exec", "--", "-o", "wide", "yaml", "json", "name", "-A", "-l", "app=x", "--show-labels", "--previous", "run", "--image=x:1", "config", "get-contexts", "cluster-info"}
 	pick := func(list []string) string { return list[random.Intn(len(list))] }
 
 	// A line is one to three commands joined by shell operators. Each command starts with a real name
@@ -200,6 +201,21 @@ func snapshot(machine *Machine) string {
 		}
 		for name, volume := range docker.Volumes {
 			lines = append(lines, fmt.Sprintf("volume %s files=%d", name, len(volume.Files)))
+		}
+	}
+	if k := machine.K8s; k != nil {
+		for _, deployment := range k.Deployments {
+			lines = append(lines, fmt.Sprintf("deployment %s/%s replicas=%d rev=%d revisions=%d gen=%d hash=%s", deployment.NS, deployment.Name, deployment.Replicas, deployment.Current, len(deployment.Revisions), deployment.Generation, deployment.SpecHash))
+		}
+		for _, pod := range k.Pods {
+			view := k.podView(pod)
+			lines = append(lines, fmt.Sprintf("pod %s/%s status=%s ready=%v restarts=%d image=%s", pod.NS, pod.Name, view.Status, view.Ready, view.Restarts, pod.T.Image))
+		}
+		for _, service := range k.Services {
+			lines = append(lines, fmt.Sprintf("service %s/%s selector=%v ports=%v", service.NS, service.Name, service.Selector, service.Ports))
+		}
+		for _, config := range k.ConfigMaps {
+			lines = append(lines, fmt.Sprintf("configmap %s/%s data=%v", config.NS, config.Name, config.Data))
 		}
 	}
 	lines = append(lines, fmt.Sprintf("firewall %+v", machine.Firewall))

@@ -39,6 +39,7 @@ type Machine struct {
 	CronWrote   map[string]time.Time
 	Nginx       *NginxState
 	Docker      *DockerState
+	K8s         *K8sState
 	ChallengeID string
 	Values      Values
 	Seed        int64

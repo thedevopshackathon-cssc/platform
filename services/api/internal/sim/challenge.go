@@ -38,20 +38,47 @@ type SeedVar struct {
 
 // MachineSpec is the starting state of the machine.
 type MachineSpec struct {
-	Image     string                 `yaml:"image"`
-	Hostname  string                 `yaml:"hostname"`
-	Groups    []string               `yaml:"groups"`
-	Users     []UserSpec             `yaml:"users"`
-	Files     map[string]FileSpec    `yaml:"files"`
-	Services  map[string]ServiceSpec `yaml:"services"`
-	Processes []ProcessSpec          `yaml:"processes"`
-	Mounts    []MountSpec            `yaml:"mounts"`
-	Fill      []FillSpec             `yaml:"fill"`
-	Archives  []ArchiveSpec          `yaml:"archives"`
-	Firewall  *FirewallSpec          `yaml:"firewall"`
-	Docker    *DockerSpec            `yaml:"docker"`
-	Resolver  *ResolverSpec          `yaml:"resolver"`
-	SSHKey    *SSHKeySpec            `yaml:"ssh_keypair"`
+	Image      string                 `yaml:"image"`
+	Hostname   string                 `yaml:"hostname"`
+	Groups     []string               `yaml:"groups"`
+	Users      []UserSpec             `yaml:"users"`
+	Files      map[string]FileSpec    `yaml:"files"`
+	Services   map[string]ServiceSpec `yaml:"services"`
+	Processes  []ProcessSpec          `yaml:"processes"`
+	Mounts     []MountSpec            `yaml:"mounts"`
+	Fill       []FillSpec             `yaml:"fill"`
+	Archives   []ArchiveSpec          `yaml:"archives"`
+	Firewall   *FirewallSpec          `yaml:"firewall"`
+	Docker     *DockerSpec            `yaml:"docker"`
+	Kubernetes *K8sSpec               `yaml:"kubernetes"`
+	Resolver   *ResolverSpec          `yaml:"resolver"`
+	SSHKey     *SSHKeySpec            `yaml:"ssh_keypair"`
+}
+
+// K8sSpec is the cluster at the start: the images it can pull and the steps that led to the current state, oldest first.
+type K8sSpec struct {
+	Images     []DockerImageSpec `yaml:"images"`
+	Namespaces []string          `yaml:"namespaces"`
+	Steps      []K8sStep         `yaml:"steps"`
+	MemoryMB   int               `yaml:"node_memory_mb"`
+}
+
+// K8sStep is one thing that happened to the cluster, some minutes ago.
+type K8sStep struct {
+	Apply      string `yaml:"apply"`
+	Namespace  string `yaml:"namespace"`
+	MinutesAgo int    `yaml:"minutes_ago"`
+	SetImage   *struct {
+		Namespace  string `yaml:"namespace"`
+		Deployment string `yaml:"deployment"`
+		Image      string `yaml:"image"`
+	} `yaml:"set_image"`
+	SetConfig *struct {
+		Namespace string `yaml:"namespace"`
+		Name      string `yaml:"name"`
+		Key       string `yaml:"key"`
+		Value     string `yaml:"value"`
+	} `yaml:"set_config"`
 }
 
 // DockerSpec is the Docker state at the start: images known to the machine, containers, volumes.
