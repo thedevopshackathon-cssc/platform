@@ -21,7 +21,8 @@ import (
 func soup(random *rand.Rand, paths []string, names []string) string {
 	flags := []string{"-l", "-a", "-r", "-f", "-R", "-9", "-15", "-s", "-i", "-n", "-t", "-c", "-x", "-z", "-p", "-v", "-u", "-e", "-d", "--now", "-aG", "-m", "-I", "+L1", "-bn1", "-tulpn", "-ef", "aux"}
 	punctuation := []string{"|", ";", "&&", "||", ">", ">>", "$(", ")", "$HOME", "'", "\"", "*", "?", "~", "\\", "{{x}}", "`", "&", "<", "\t", "\x00", "\x7f", "é", "日本", "\r", "!!", "${HOME}", "$?", "for x in 1 2; do echo $x; done", "if true; then echo a; fi", "~root", "su", "-", "--help", "-A1", "-o"}
-	words := []string{"nginx", "root", "learner", "80", "22", "0", "-1", "99999", "localhost", "/", ".", "..", "x", "sudo", "ufw", "allow", "start", "stop", "status", "enable", "reload"}
+	words := []string{"nginx", "root", "learner", "80", "22", "0", "-1", "99999", "localhost", "/", ".", "..", "x", "sudo", "ufw", "allow", "start", "stop", "status", "enable", "reload",
+		"docker", "run", "ps", "logs", "compose", "up", "down", "exec", "build", "inspect", "rm", "-d", "--name", "-p", "8080:80", "80:80", "-e", "A=b", "-v", "/srv:/data", "vol:/data", "--restart", "always", "unless-stopped", "app:1.0", "alpine:3.19", "python:3.11-slim", "-t", "x:y", "-a", "-q", "-f", "--format", "{{.Names}}", "{{.State.ExitCode}}", "--network", "host", "-u", "root", "--privileged", "volume", "network", "images", "pull", "update", "kill", "sleep", "3600"}
 	pick := func(list []string) string { return list[random.Intn(len(list))] }
 
 	// A line is one to three commands joined by shell operators. Each command starts with a real name
@@ -65,7 +66,11 @@ func TestRandomInputNeverCrashesOrHangs(t *testing.T) {
 	if _, err := os.Stat(challengeDir); err != nil {
 		t.Skip("challenges-private is not checked out")
 	}
-	files, _ := filepath.Glob(filepath.Join(challengeDir, "*.yaml"))
+	files := []string{}
+	for _, dir := range TrackDirs(challengeDir) {
+		found, _ := filepath.Glob(filepath.Join(dir, "*.yaml"))
+		files = append(files, found...)
+	}
 	names := []string{}
 	for name := range builtins {
 		names = append(names, name)
@@ -185,6 +190,17 @@ func snapshot(machine *Machine) string {
 	}
 	for _, user := range machine.Users {
 		lines = append(lines, fmt.Sprintf("user %s %d %s %v home=%v", user.Name, user.UID, user.Shell, user.Groups, user.Home))
+	}
+	if docker := machine.Docker; docker != nil {
+		for _, container := range docker.Containers {
+			lines = append(lines, fmt.Sprintf("container %s id=%s image=%s state=%s exit=%d restarts=%d env=%v ports=%v mounts=%v policy=%s network=%s logs=%s", container.Name, container.ID[:12], container.Image, container.State, container.ExitCode, container.Restarts, container.Env, container.Ports, container.Mounts, container.Restart, container.Network, hash(strings.Join(container.Logs, "\n"))))
+		}
+		for ref, image := range docker.Images {
+			lines = append(lines, fmt.Sprintf("image %s id=%s local=%v size=%d files=%d", ref, image.ID[:12], image.Local, image.SizeMB, len(image.Files)))
+		}
+		for name, volume := range docker.Volumes {
+			lines = append(lines, fmt.Sprintf("volume %s files=%d", name, len(volume.Files)))
+		}
 	}
 	lines = append(lines, fmt.Sprintf("firewall %+v", machine.Firewall))
 	for unit, journal := range machine.Journal {

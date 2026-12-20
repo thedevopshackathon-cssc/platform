@@ -130,7 +130,7 @@ var everyday = []struct {
 		{"sudo apt install nginx", "already the newest"},
 		{"git status", "not found"},
 		{"python3 --version", ""},
-		{"docker ps", "not found"},
+		{"htop", "not found"},
 		{"dpkg -l", "nginx"},
 		{"ls --help", "Usage: ls"},
 		{"which ls", "/usr/bin/ls"},

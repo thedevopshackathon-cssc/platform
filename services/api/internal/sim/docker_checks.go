@@ -103,6 +103,14 @@ func (live *liveSession) dockerLeaf(name string, argument any) (bool, bool) {
 		}
 
 		return true, regexp.MustCompile("(?m)" + live.text(arguments["pattern"])).MatchString(strings.Join(container.Logs, "\n"))
+	case "container_on_current_image":
+		container := target()
+		if container == nil {
+			return true, false
+		}
+		image := docker.Images[container.Image]
+
+		return true, image != nil && container.ImageID == image.ID
 	case "container_host_folder_writable":
 		return true, docker.hostWritable(live.text(arguments["path"]), asInt(arguments["uid"], live.values))
 	case "container_state_is":
@@ -142,6 +150,15 @@ func (live *liveSession) dockerLeaf(name string, argument any) (bool, bool) {
 		container := target()
 
 		return true, container != nil && container.MemoryMB >= asInt(arguments["mb"], live.values)
+	case "image_builds_past_line":
+		context := live.text(arguments["context"])
+		content, found := live.machine.ReadFile(context + "/Dockerfile")
+		if !found {
+			return true, false
+		}
+		outcome := docker.buildFrom(context, content, nil, true, false)
+
+		return true, outcome.status == 0 || outcome.failLine > asInt(arguments["line"], live.values)
 	case "image_exists":
 		image := docker.image(live.text(argument))
 

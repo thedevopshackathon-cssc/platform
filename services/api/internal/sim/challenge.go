@@ -59,7 +59,9 @@ type DockerSpec struct {
 	Images     []DockerImageSpec     `yaml:"images"`
 	Containers []DockerContainerSpec `yaml:"containers"`
 	Volumes    []string              `yaml:"volumes"`
-	Networks   []string              `yaml:"networks"`
+	// ComposeDir is a folder with a compose file. Containers with a project and service are matched to it.
+	ComposeDir string   `yaml:"compose_dir"`
+	Networks   []string `yaml:"networks"`
 }
 
 // DockerImageSpec is one image. Local defaults to true; an image that is not local can still be pulled.
@@ -91,6 +93,9 @@ type DockerContainerSpec struct {
 	Cmd       []string          `yaml:"cmd"`
 	Running   *bool             `yaml:"running"`
 	State     string            `yaml:"state"`
+	Project   string            `yaml:"project"`
+	Service   string            `yaml:"service"`
+	Health    bool              `yaml:"healthcheck"`
 	ExitCode  int               `yaml:"exit_code"`
 	Logs      []string          `yaml:"logs"`
 	UpMinutes int               `yaml:"up_minutes"`

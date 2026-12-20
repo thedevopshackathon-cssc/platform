@@ -500,6 +500,15 @@ func (machine *Machine) buildDocker(spec MachineSpec, values Values) {
 		for _, alias := range definition.Aliases {
 			container.Aliases = append(container.Aliases, values.Text(alias))
 		}
+		container.Project, container.Service = values.Text(definition.Project), values.Text(definition.Service)
+		if definition.Health {
+			container.HealthCmd = "CMD-SHELL"
+		}
+		if container.Project != "" && spec.Docker.ComposeDir != "" {
+			if file, _, _, problem, _ := docker.loadCompose(values.Text(spec.Docker.ComposeDir), "", nil); problem == "" {
+				container.ConfigHash = serviceHash(file.Services[container.Service])
+			}
+		}
 		age := time.Duration(max(definition.UpMinutes, 1)) * time.Minute
 		container.Created = machine.Now.Add(-age - 5*time.Second)
 		docker.Containers = append(docker.Containers, container)

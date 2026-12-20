@@ -80,6 +80,10 @@ type DockerContainer struct {
 	proxy      *Proc
 	// StoppedByUser is set when someone ran docker stop or kill: a restart policy does not undo that.
 	StoppedByUser bool
+	// ImageID is the image the container was started from, so a rebuild under the same tag can be told apart.
+	ImageID string
+	// ConfigHash is what compose uses to tell whether a service changed since its container was made.
+	ConfigHash string
 }
 
 // DockerNetwork is a user defined or default network.
@@ -330,6 +334,7 @@ func (docker *DockerState) run(container *DockerContainer) {
 	container.Error = ""
 	container.OOM = false
 	container.StoppedByUser = false
+	container.ImageID = image0ID(docker, container)
 	container.Started = machine.Now
 	container.State = "running"
 	container.ExitCode = 0
@@ -435,7 +440,16 @@ func (docker *DockerState) run(container *DockerContainer) {
 			}
 		}
 		if mount := container.mountFor(folder); mount != nil && mount.Volume {
-			docker.volumeFor(mount.Source).Files[firstNonEmpty(keys["writes_file"], "data.db")] = "saved by " + container.Name
+			volume := docker.volumeFor(mount.Source)
+			file := firstNonEmpty(keys["writes_file"], "data.db")
+			if keys["init_logs"] != "" {
+				if _, existed := volume.Files[file]; existed {
+					container.log("PostgreSQL Database directory appears to contain a database; Skipping initialization")
+				} else {
+					container.log("The files belonging to this database system will be owned by user \"postgres\". Initializing a new database")
+				}
+			}
+			volume.Files[file] = "saved by " + container.Name
 		}
 	}
 
@@ -685,4 +699,13 @@ func isNumber(word string) bool {
 	}
 
 	return true
+}
+
+// image0ID is the id of the image a container is about to run, empty when the image is gone.
+func image0ID(docker *DockerState, container *DockerContainer) string {
+	if image := docker.Images[container.Image]; image != nil {
+		return image.ID
+	}
+
+	return ""
 }

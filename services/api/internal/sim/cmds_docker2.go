@@ -341,6 +341,22 @@ func (docker *DockerState) cmdBuild(c *cmd, args []string) result {
 	if !found {
 		return result{out: fmt.Sprintf("ERROR: failed to solve: failed to read dockerfile: open %s: no such file or directory\n", path.Base(dockerfilePath)), status: 1}
 	}
+	outcome := docker.buildFrom(context, content, set.values["tag"], set.bools["quiet"], true)
+
+	return result{out: outcome.out, status: outcome.status}
+}
+
+// buildOutcome is what a build produced. failLine is the Dockerfile line that stopped it, 0 when it finished.
+type buildOutcome struct {
+	out      string
+	status   int
+	failLine int
+	size     int
+}
+
+// buildFrom runs a build. With commit false nothing is stored: it only says how far the build would get.
+func (docker *DockerState) buildFrom(context string, content string, tags []string, quiet bool, commit bool) buildOutcome {
+	machine := docker.machine
 	patterns := []string{}
 	if text, ok := machine.ReadFile(context + "/.dockerignore"); ok {
 		for _, line := range strings.Split(text, "\n") {
@@ -364,7 +380,7 @@ func (docker *DockerState) cmdBuild(c *cmd, args []string) result {
 	var image *DockerImage
 	workdir := "/"
 	step := 0
-	fail := func(instruction buildInstruction, problem string) result {
+	fail := func(instruction buildInstruction, problem string) buildOutcome {
 		block := strings.Builder{}
 		block.WriteString(progress.String())
 		block.WriteString(fmt.Sprintf(" => ERROR [%d/%d] %s\n------\n > [%d/%d] %s:\n------\n", step, steps, instruction.Raw, step, steps, instruction.Raw))
@@ -378,7 +394,7 @@ func (docker *DockerState) cmdBuild(c *cmd, args []string) result {
 		}
 		block.WriteString("--------------------\nERROR: failed to solve: " + problem + "\n")
 
-		return result{out: block.String(), status: 1}
+		return buildOutcome{out: block.String(), status: 1, failLine: instruction.Line}
 	}
 
 	for _, instruction := range instructions {
@@ -405,7 +421,9 @@ func (docker *DockerState) cmdBuild(c *cmd, args []string) result {
 			if base == nil {
 				return fail(instruction, fmt.Sprintf("%s: failed to resolve source metadata for docker.io/library/%s: docker.io/library/%s: not found", normalizeRef(baseRef), normalizeRef(baseRef), normalizeRef(baseRef)))
 			}
-			base.Local = true
+			if commit {
+				base.Local = true
+			}
 			image = &DockerImage{User: base.User, WorkDir: base.WorkDir, Env: map[string]string{}, Cmd: base.Cmd, Entry: base.Entry, Expose: append([]int{}, base.Expose...), Files: map[string]string{}, SizeMB: base.SizeMB}
 			for key, value := range base.Env {
 				image.Env[key] = value
@@ -446,9 +464,8 @@ func (docker *DockerState) cmdBuild(c *cmd, args []string) result {
 		}
 	}
 	if image == nil {
-		return result{out: "ERROR: failed to solve: the Dockerfile has no FROM line\n", status: 1}
+		return buildOutcome{out: "ERROR: failed to solve: the Dockerfile has no FROM line\n", status: 1}
 	}
-	tags := set.values["tag"]
 	if len(tags) == 0 {
 		tags = []string{""}
 	}
@@ -457,19 +474,21 @@ func (docker *DockerState) cmdBuild(c *cmd, args []string) result {
 	image.Created = machine.Now
 	image.ID = docker.fakeID("image" + content)
 	progress.WriteString(" => exporting to image                                                            0.1s\n => => naming to docker.io/library/" + firstNonEmpty(tags[0], "<none>") + "                          0.0s\n")
-	for _, tag := range tags {
-		if tag == "" {
-			continue
+	if commit {
+		for _, tag := range tags {
+			if tag == "" {
+				continue
+			}
+			copied := *image
+			copied.Ref = normalizeRef(tag)
+			docker.Images[copied.Ref] = &copied
 		}
-		copied := *image
-		copied.Ref = normalizeRef(tag)
-		docker.Images[copied.Ref] = &copied
 	}
-	if set.bools["quiet"] {
-		return result{out: "sha256:" + image.ID + "\n"}
+	if quiet {
+		return buildOutcome{out: "sha256:" + image.ID + "\n", size: image.SizeMB}
 	}
 
-	return result{out: progress.String()}
+	return buildOutcome{out: progress.String(), size: image.SizeMB}
 }
 
 var globChars = regexp.MustCompile(`[*?\[]`)
@@ -486,10 +505,12 @@ func (docker *DockerState) buildCopy(image *DockerImage, instruction buildInstru
 		return fmt.Sprintf("dockerfile parse error on line %d: COPY requires at least two arguments", instruction.Line)
 	}
 	sources, destination := fields[:len(fields)-1], fields[len(fields)-1]
+	// A destination such as "." or "/app/" names a folder; anything else names the file to create.
+	asDirectory := strings.HasSuffix(destination, "/") || destination == "." || strings.HasSuffix(destination, "/.") || len(sources) > 1
 	if !strings.HasPrefix(destination, "/") {
 		destination = strings.TrimSuffix(workdir, "/") + "/" + destination
 	}
-	asDirectory := strings.HasSuffix(destination, "/") || len(sources) > 1
+	destination = path.Clean(destination)
 	for _, source := range sources {
 		cleaned := path.Clean(strings.TrimPrefix(source, "/"))
 		if strings.HasPrefix(cleaned, "..") {
@@ -520,7 +541,7 @@ func (docker *DockerState) buildCopy(image *DockerImage, instruction buildInstru
 				continue
 			}
 			target := destination
-			if asDirectory || strings.HasSuffix(destination, "/") {
+			if asDirectory {
 				target = strings.TrimSuffix(destination, "/") + "/" + path.Base(match)
 			}
 			image.Files[target] = node.Content
