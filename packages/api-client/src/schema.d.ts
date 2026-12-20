@@ -635,6 +635,8 @@ export interface components {
              * @description When the round ends if it keeps running (start plus length plus pauses). Moves later while paused.
              */
             endsAt?: string | null;
+            /** @description How many challenges the round has in all */
+            challengeCount?: number;
         };
         Login: {
             /** Format: email */

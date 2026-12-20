@@ -121,7 +121,7 @@ export function App()
         ) : null}
 
         {board && board.rows.length === 0 ? (
-          <InvestigationScene title="Next Case is Preparing" />
+          <InvestigationScene title="Big things are on the way" />
         ) : null}
         {board && board.rows.length > 0 && shown.length === 0 ? <Notice>No team is called "{search.trim()}".</Notice> : null}
 

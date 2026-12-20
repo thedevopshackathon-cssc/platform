@@ -4,17 +4,19 @@ import './investigation-scene.css';
 type InvestigationSceneProps = {
   // One short line under the picture. Three dots after it keep blinking.
   title: string;
+  // A smaller picture for a tile in a list, one for every challenge that is not open yet.
+  compact?: boolean;
 };
 
 // What the apps show while there is nothing to show yet: a case board in a dark room. A lamp sways over it, red string is pulled
 // between the cards, and the mascot, a detective owl with a magnifying glass, studies the card nobody has filled in yet. Colours come from the theme variables and
 // every part keeps still for people who ask for less motion.
-export function InvestigationScene({ title }: InvestigationSceneProps)
+export function InvestigationScene({ title, compact = false }: InvestigationSceneProps)
 {
   const id = useId().replace(/:/g, '');
 
   return (
-    <div className="scene" role="status">
+    <div className={compact ? 'scene scene--compact' : 'scene'} role="status">
       <svg className="scene__art" viewBox="0 0 420 270" aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id={`${id}-beam`} x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">

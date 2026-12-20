@@ -308,6 +308,9 @@ type RoundState struct {
 	// EndsAt is when the round ends if nothing else is paused: the start plus the round length plus every pause so far.
 	// While the round is paused it moves later by the second, so the time left stays put.
 	EndsAt *time.Time
+	// ChallengeCount is how many challenges the round has in all, released or not, so the portal can show a locked tile for each
+	// one that is not open yet.
+	ChallengeCount int
 }
 
 // RoundStates returns both rounds.
@@ -326,6 +329,9 @@ func (service *Service) RoundStates(ctx context.Context) ([]RoundState, error) {
 			return nil, err
 		}
 		state.PlannedStart, state.EndsAt = service.roundClock(state, pausedAt, pausedSeconds)
+		if err := service.Store.Pool.QueryRow(ctx, `SELECT count(DISTINCT id) FROM challenges WHERE round = $1`, state.Round).Scan(&state.ChallengeCount); err != nil {
+			return nil, err
+		}
 		states = append(states, state)
 	}
 
