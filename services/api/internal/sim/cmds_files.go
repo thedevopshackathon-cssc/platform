@@ -34,6 +34,7 @@ func init() {
 	registerExtra()
 	registerDocker()
 	registerKubectl()
+	registerGit()
 	builtins["passwd"] = cmdPasswd
 }
 

@@ -40,6 +40,7 @@ type Machine struct {
 	Nginx       *NginxState
 	Docker      *DockerState
 	K8s         *K8sState
+	Repo        *RepoState
 	ChallengeID string
 	Values      Values
 	Seed        int64

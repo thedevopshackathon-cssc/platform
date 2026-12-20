@@ -51,8 +51,20 @@ type MachineSpec struct {
 	Firewall   *FirewallSpec          `yaml:"firewall"`
 	Docker     *DockerSpec            `yaml:"docker"`
 	Kubernetes *K8sSpec               `yaml:"kubernetes"`
+	Repo       *RepoSpec              `yaml:"repo"`
 	Resolver   *ResolverSpec          `yaml:"resolver"`
 	SSHKey     *SSHKeySpec            `yaml:"ssh_keypair"`
+}
+
+// RepoSpec is a git repository in a folder of the machine, with its first commit already pushed to origin.
+type RepoSpec struct {
+	Root           string            `yaml:"root"`
+	Org            string            `yaml:"org"`
+	Name           string            `yaml:"name"`
+	Message        string            `yaml:"message"`
+	Secrets        map[string]string `yaml:"secrets"`
+	PushMinutesAgo int               `yaml:"push_minutes_ago"`
+	PushRuns       bool              `yaml:"push_runs"`
 }
 
 // K8sSpec is the cluster at the start: the images it can pull and the steps that led to the current state, oldest first.

@@ -146,6 +146,7 @@ func NewMachine(challenge *Challenge, values Values, seed int64) (*Machine, erro
 
 	machine.buildDocker(spec, values)
 	machine.buildKubernetes(spec, values)
+	machine.buildRepo(spec, values)
 	machine.buildNetwork(spec, values)
 	machine.buildServices(spec, values)
 	machine.buildProcesses(spec, values)
@@ -599,5 +600,34 @@ func (machine *Machine) buildKubernetes(spec MachineSpec, values Values) {
 	}
 	for _, config := range k.ConfigMaps {
 		k.Baseline["configmap/"+config.NS+"/"+config.Name] = config.Hash
+	}
+}
+
+// buildRepo makes the repository of a challenge: the working folder becomes the first commit, already pushed to origin main.
+func (machine *Machine) buildRepo(spec MachineSpec, values Values) {
+	if spec.Repo == nil {
+		return
+	}
+	definition := spec.Repo
+	repo := newRepoState(machine, values.Text(definition.Root), values.Text(definition.Org), values.Text(definition.Name))
+	machine.Repo = repo
+	for name, value := range definition.Secrets {
+		repo.Secrets[values.Text(name)] = values.Text(value)
+	}
+	machine.FS.MkdirAll(repo.Root+"/.git", "learner", "learner", 0o755, machine.Now)
+	work := repo.worktree()
+	for name, content := range work {
+		repo.Index[name] = content
+		repo.Baseline[name] = hash(content)
+	}
+	at := machine.Now.Add(-time.Duration(definition.PushMinutesAgo) * time.Minute)
+	created := repo.commit(firstNonEmpty(values.Text(definition.Message), "Initial commit"), at)
+	repo.Remote["main"] = created.ID
+	repo.Tracking["main"] = true
+	if definition.PushRuns {
+		now := machine.Now
+		machine.Now = at
+		repo.onPush("main", created)
+		machine.Now = now
 	}
 }

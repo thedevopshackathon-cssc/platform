@@ -23,7 +23,8 @@ func soup(random *rand.Rand, paths []string, names []string) string {
 	punctuation := []string{"|", ";", "&&", "||", ">", ">>", "$(", ")", "$HOME", "'", "\"", "*", "?", "~", "\\", "{{x}}", "`", "&", "<", "\t", "\x00", "\x7f", "é", "日本", "\r", "!!", "${HOME}", "$?", "for x in 1 2; do echo $x; done", "if true; then echo a; fi", "~root", "su", "-", "--help", "-A1", "-o"}
 	words := []string{"nginx", "root", "learner", "80", "22", "0", "-1", "99999", "localhost", "/", ".", "..", "x", "sudo", "ufw", "allow", "start", "stop", "status", "enable", "reload",
 		"docker", "run", "ps", "logs", "compose", "up", "down", "exec", "build", "inspect", "rm", "-d", "--name", "-p", "8080:80", "80:80", "-e", "A=b", "-v", "/srv:/data", "vol:/data", "--restart", "always", "unless-stopped", "app:1.0", "alpine:3.19", "python:3.11-slim", "-t", "x:y", "-a", "-q", "-f", "--format", "{{.Names}}", "{{.State.ExitCode}}", "--network", "host", "-u", "root", "--privileged", "volume", "network", "images", "pull", "update", "kill", "sleep", "3600",
-		"kubectl", "get", "pods", "pod", "deploy", "deployment/x", "svc", "endpoints", "events", "describe", "logs", "-n", "apply", "-f", "rollout", "status", "undo", "history", "restart", "set", "image", "env", "resources", "scale", "--replicas=2", "delete", "namespace", "cm", "patch", "-p", "{\"spec\":{}}", "exec", "--", "-o", "wide", "yaml", "json", "name", "-A", "-l", "app=x", "--show-labels", "--previous", "run", "--image=x:1", "config", "get-contexts", "cluster-info"}
+		"kubectl", "get", "pods", "pod", "deploy", "deployment/x", "svc", "endpoints", "events", "describe", "logs", "-n", "apply", "-f", "rollout", "status", "undo", "history", "restart", "set", "image", "env", "resources", "scale", "--replicas=2", "delete", "namespace", "cm", "patch", "-p", "{\"spec\":{}}", "exec", "--", "-o", "wide", "yaml", "json", "name", "-A", "-l", "app=x", "--show-labels", "--previous", "run", "--image=x:1", "config", "get-contexts", "cluster-info",
+		"git", "status", "add", "-A", "commit", "-m", "msg", "log", "--oneline", "branch", "switch", "-c", "push", "origin", "main", "merge", "gh", "run", "list", "view", "--log-failed", "--log", "secret", "set", "--body", "npm", "install", "ci", "test", "mv", "restore", "--staged", "diff"}
 	pick := func(list []string) string { return list[random.Intn(len(list))] }
 
 	// A line is one to three commands joined by shell operators. Each command starts with a real name
@@ -216,6 +217,15 @@ func snapshot(machine *Machine) string {
 		}
 		for _, config := range k.ConfigMaps {
 			lines = append(lines, fmt.Sprintf("configmap %s/%s data=%v", config.NS, config.Name, config.Data))
+		}
+	}
+	if repo := machine.Repo; repo != nil {
+		lines = append(lines, fmt.Sprintf("repo branch=%s branches=%v remote=%v commits=%d index=%d", repo.Branch, repo.Branches, repo.Remote, len(repo.Commits), len(repo.Index)))
+		for _, run := range repo.Runs {
+			lines = append(lines, fmt.Sprintf("run %d %s %s %s invalid=%q", run.ID, run.Workflow, run.Branch, run.Conclusion, run.Invalid))
+		}
+		for name := range repo.Secrets {
+			lines = append(lines, "secret "+name)
 		}
 	}
 	lines = append(lines, fmt.Sprintf("firewall %+v", machine.Firewall))
