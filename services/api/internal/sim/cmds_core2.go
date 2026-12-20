@@ -752,6 +752,8 @@ func sedRun(text string, scripts []string, quiet bool, extended bool) (string, s
 	return result, ""
 }
 
+var sedTextCommand = regexp.MustCompile(`^(?:\d+|\$|/(?:\\.|[^/])*/)?(?:,(?:\d+|\$|/(?:\\.|[^/])*/))?\s*[aic]\\?`)
+
 func splitSedScript(script string) []string {
 	pieces, current := []string{}, strings.Builder{}
 	inSubstitute, delimiters := false, 0
@@ -777,6 +779,11 @@ func splitSedScript(script string) []string {
 			if delimiters == 3 {
 				inSubstitute = false
 			}
+		}
+		// The text of a, i and c runs to the end of the line, so a semicolon in it is just text.
+		if character == ';' && !inSubstitute && sedTextCommand.MatchString(current.String()) {
+			current.WriteByte(character)
+			continue
 		}
 		if (character == ';' || character == '\n') && !inSubstitute {
 			if strings.TrimSpace(current.String()) != "" {
@@ -873,9 +880,13 @@ func parseSedCommand(piece string, convert func(string) string) (sedCommand, str
 		command.occurrence, _ = strconv.Atoi(digits)
 	case 'd', 'p':
 	case 'a', 'i', 'c':
-		text := strings.TrimSpace(rest[1:])
-		text = strings.TrimPrefix(text, "\\")
-		command.text = strings.TrimSpace(text)
+		text := strings.TrimLeft(rest[1:], " ")
+		if strings.HasPrefix(text, "\\") {
+			// a\ keeps the spaces after the backslash, as GNU sed does.
+			command.text = strings.TrimPrefix(text, "\\")
+		} else {
+			command.text = strings.TrimSpace(text)
+		}
 	default:
 		return command, "-e expression #1, char 1: unknown command: `" + string(command.name) + "'"
 	}

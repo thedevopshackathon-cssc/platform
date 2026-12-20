@@ -39,6 +39,9 @@ type Proc struct {
 	ServeDir     string // for a simple web server
 	// ContainerName is set on the docker-proxy process of a published port.
 	ContainerName string
+	// Routes are the answers of a small web application listening on a port, and Banner is its front page.
+	Routes map[string]Route
+	Banner string
 }
 
 func (machine *Machine) spawn(proc *Proc) *Proc {

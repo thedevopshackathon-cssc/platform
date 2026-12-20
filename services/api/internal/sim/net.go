@@ -233,51 +233,13 @@ type httpResult struct {
 	Code    int
 	Body    string
 	ConnErr string
+	// Delay is how many seconds the server takes to answer.
+	Delay int
 }
 
-// httpGet connects to a port. fromOutside means a client on another machine, which the firewall filters.
+// httpGet connects to a port and asks for "/". fromOutside means a client on another machine, which the firewall filters.
 func (machine *Machine) httpGet(host string, port int, fromOutside bool) httpResult {
-	if fromOutside && !machine.firewallAllowsExternal(port) {
-		return httpResult{ConnErr: "Connection timed out"}
-	}
-	for _, proc := range machine.Procs {
-		for _, listen := range proc.Listens {
-			if listen.Port != port || (fromOutside && listen.Addr != "0.0.0.0") {
-				continue
-			}
-			if proc.Name == "docker-proxy" && machine.Docker != nil {
-				if served, ok := machine.Docker.serve(port); ok {
-					return served
-				}
-
-				continue
-			}
-			if proc.Name == "nginx" {
-				if code, body, ok := machine.nginxServe(port, fromOutside, host); ok {
-					return httpResult{Code: code, Body: body}
-				}
-
-				continue
-			}
-			if proc.ServeDir != "" {
-				if content, found := machine.ReadFile(proc.ServeDir + "/index.html"); found {
-					return httpResult{Code: 200, Body: content}
-				}
-
-				return httpResult{Code: 404, Body: "Error response\nError code: 404\n"}
-			}
-
-			return httpResult{Code: 200, Body: ""}
-		}
-	}
-
-	if machine.K8s != nil {
-		if served, ok := machine.K8s.serveNodePort(port); ok {
-			return served
-		}
-	}
-
-	return httpResult{ConnErr: "Connection refused"}
+	return machine.httpRequest(host, port, "/", fromOutside)
 }
 
 // firewallAllowsExternal is the firewall check for traffic from another machine: no firewall means allowed.

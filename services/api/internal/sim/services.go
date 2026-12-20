@@ -20,6 +20,8 @@ type Service struct {
 	Active      string // active, inactive, failed, activating
 	Enabled     bool
 	Listens     []Listen
+	Routes      map[string]Route
+	Banner      string
 	Builtin     bool
 	stopping    bool
 	Masked      bool
@@ -153,7 +155,7 @@ func (machine *Machine) startExec(service *Service) string {
 	if len(fields) > 0 {
 		name = path.Base(fields[0])
 	}
-	proc := &Proc{Name: name, Cmdline: service.Exec, User: service.User, Unit: service.Name, Listens: listens}
+	proc := &Proc{Name: name, Cmdline: service.Exec, User: service.User, Unit: service.Name, Listens: listens, Routes: service.Routes, Banner: service.Banner}
 	if match := execDirPattern.FindStringSubmatch(service.Exec); match != nil {
 		proc.ServeDir = match[1]
 	}

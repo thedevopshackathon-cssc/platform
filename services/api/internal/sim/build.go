@@ -147,6 +147,7 @@ func NewMachine(challenge *Challenge, values Values, seed int64) (*Machine, erro
 	machine.buildDocker(spec, values)
 	machine.buildKubernetes(spec, values)
 	machine.buildRepo(spec, values)
+	machine.buildWorld(spec, values)
 	machine.buildNetwork(spec, values)
 	machine.buildServices(spec, values)
 	machine.buildProcesses(spec, values)
@@ -228,7 +229,7 @@ func (machine *Machine) buildNetwork(spec MachineSpec, values Values) {
 			machine.FS.nodes["/etc/resolv.conf"].Content = text
 		}
 		if local := spec.Resolver.LocalDNS; local != nil {
-			machine.LocalDNSAt = local.Listen
+			machine.LocalDNSAt = values.Text(local.Listen)
 			for name, address := range local.Records {
 				machine.LocalDNS[strings.ToLower(values.Text(name))] = values.Text(address)
 			}
@@ -282,6 +283,9 @@ func (machine *Machine) buildServices(spec MachineSpec, values Values) {
 		if service.Description == "" {
 			service.Description = name + " service"
 		}
+		if len(definition.Routes) > 0 || definition.Banner != "" {
+			service.Routes, service.Banner = routesOf(definition.Routes, values), values.Text(definition.Banner)
+		}
 		if definition.Listens != nil {
 			text := values.Text(fmt.Sprint(definition.Listens))
 			listen := Listen{Addr: "0.0.0.0", Port: atoi(text)}
@@ -316,6 +320,9 @@ func (machine *Machine) buildProcesses(spec MachineSpec, values Values) {
 		}
 		if definition.Listens != nil {
 			proc.Listens = []Listen{{Addr: "0.0.0.0", Port: asInt(definition.Listens, values)}}
+		}
+		if len(definition.Routes) > 0 || definition.Banner != "" {
+			proc.Routes, proc.Banner = routesOf(definition.Routes, values), values.Text(definition.Banner)
 		}
 		machine.spawn(proc)
 		for zombie := 0; zombie < definition.Zombies; zombie++ {
@@ -629,5 +636,37 @@ func (machine *Machine) buildRepo(spec MachineSpec, values Values) {
 		machine.Now = at
 		repo.onPush("main", created)
 		machine.Now = now
+	}
+}
+
+func routesOf(specs map[string]RouteSpec, values Values) map[string]Route {
+	routes := map[string]Route{}
+	for name, route := range specs {
+		routes[values.Text(name)] = Route{Status: route.Status, Body: strings.ReplaceAll(values.Text(route.Body), "\\n", "\n"), Delay: route.Delay}
+	}
+
+	return routes
+}
+
+// buildWorld creates the other machines of the lab network.
+func (machine *Machine) buildWorld(spec MachineSpec, values Values) {
+	machine.World = map[string]*RemoteHost{}
+	if spec.World == nil {
+		return
+	}
+	for _, definition := range spec.World.Hosts {
+		host := &RemoteHost{IP: values.Text(definition.IP), Ports: map[int]*RemotePort{}}
+		for _, port := range definition.Ports {
+			remote := &RemotePort{State: firstNonEmpty(port.State, "open"), Banner: values.Text(port.Banner), Routes: routesOf(port.Routes, values)}
+			if port.TLS != nil {
+				names := []string{}
+				for _, name := range port.TLS.Names {
+					names = append(names, values.Text(name))
+				}
+				remote.TLS = &RemoteTLS{Names: names, NotAfter: machine.Now.Add(time.Duration(asInt(port.TLS.DaysLeft, values)) * 24 * time.Hour), Issuer: values.Text(port.TLS.Issuer)}
+			}
+			host.Ports[port.Port] = remote
+		}
+		machine.World[host.IP] = host
 	}
 }

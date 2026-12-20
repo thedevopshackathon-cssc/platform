@@ -276,6 +276,39 @@ func (live *liveSession) answerValue(step Step) (string, error) {
 
 		return strconv.Itoa(count), nil
 
+	case "file_match":
+		file, expression, _ := strings.Cut(argument, "|")
+		matcher, err := regexp.Compile(expression)
+		if err != nil {
+			return "none", nil
+		}
+		lines := strings.Split(machine.fileText(file), "\n")
+		for index := len(lines) - 1; index >= 0; index-- {
+			if match := matcher.FindStringSubmatch(lines[index]); match != nil {
+				return match[len(match)-1], nil
+			}
+		}
+
+		return "none", nil
+
+	case "hosts_ip":
+		if address, found := machine.hostsLookup(argument); found {
+			return address, nil
+		}
+
+		return "none", nil
+	case "cert_days_expired":
+		address, found := machine.resolveName(argument)
+		if !found {
+			return "none", nil
+		}
+		if host := machine.World[address]; host != nil {
+			if remote := host.Ports[443]; remote != nil && remote.TLS != nil {
+				return strconv.Itoa(int(machine.Now.Sub(remote.TLS.NotAfter).Hours() / 24)), nil
+			}
+		}
+
+		return "none", nil
 	case "nameserver":
 		if servers := machine.resolvers(); len(servers) > 0 {
 			return servers[0], nil

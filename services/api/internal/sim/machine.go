@@ -41,6 +41,7 @@ type Machine struct {
 	Docker      *DockerState
 	K8s         *K8sState
 	Repo        *RepoState
+	World       map[string]*RemoteHost
 	ChallengeID string
 	Values      Values
 	Seed        int64

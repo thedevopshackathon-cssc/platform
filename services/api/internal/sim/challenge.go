@@ -52,8 +52,40 @@ type MachineSpec struct {
 	Docker     *DockerSpec            `yaml:"docker"`
 	Kubernetes *K8sSpec               `yaml:"kubernetes"`
 	Repo       *RepoSpec              `yaml:"repo"`
+	World      *WorldSpec             `yaml:"world"`
 	Resolver   *ResolverSpec          `yaml:"resolver"`
 	SSHKey     *SSHKeySpec            `yaml:"ssh_keypair"`
+}
+
+// RouteSpec is one answer of a small web application.
+type RouteSpec struct {
+	Status int    `yaml:"status"`
+	Body   string `yaml:"body"`
+	Delay  int    `yaml:"delay_seconds"`
+}
+
+// WorldSpec lists the other machines of the lab network.
+type WorldSpec struct {
+	Hosts []RemoteHostSpec `yaml:"hosts"`
+}
+
+// RemoteHostSpec is one machine and its ports.
+type RemoteHostSpec struct {
+	IP    string           `yaml:"ip"`
+	Ports []RemotePortSpec `yaml:"ports"`
+}
+
+// RemotePortSpec is one port. State is open, closed or filtered. DaysLeft is negative for a certificate that has expired.
+type RemotePortSpec struct {
+	Port   int                  `yaml:"port"`
+	State  string               `yaml:"state"`
+	Banner string               `yaml:"banner"`
+	Routes map[string]RouteSpec `yaml:"routes"`
+	TLS    *struct {
+		Names    []string `yaml:"names"`
+		DaysLeft any      `yaml:"days_left"`
+		Issuer   string   `yaml:"issuer"`
+	} `yaml:"tls"`
 }
 
 // RepoSpec is a git repository in a folder of the machine, with its first commit already pushed to origin.
@@ -162,27 +194,31 @@ type FileSpec struct {
 
 // ServiceSpec is a systemd style unit.
 type ServiceSpec struct {
-	State       string `yaml:"state"`
-	Enabled     *bool  `yaml:"enabled"`
-	Exec        string `yaml:"exec"`
-	Listens     any    `yaml:"listens"`
-	User        string `yaml:"user"`
-	Restart     string `yaml:"restart"`
-	Description string `yaml:"description"`
+	Routes      map[string]RouteSpec `yaml:"routes"`
+	Banner      string               `yaml:"banner"`
+	State       string               `yaml:"state"`
+	Enabled     *bool                `yaml:"enabled"`
+	Exec        string               `yaml:"exec"`
+	Listens     any                  `yaml:"listens"`
+	User        string               `yaml:"user"`
+	Restart     string               `yaml:"restart"`
+	Description string               `yaml:"description"`
 }
 
 // ProcessSpec is a background process present at the start.
 type ProcessSpec struct {
-	Name         string    `yaml:"name"`
-	User         string    `yaml:"user"`
-	Listens      any       `yaml:"listens"`
-	CPU          int       `yaml:"cpu_percent"`
-	Ignores      []string  `yaml:"ignores"`
-	Zombies      int       `yaml:"zombie_children"`
-	HoldsOpen    []string  `yaml:"holds_open"`
-	HoldsDeleted *HeldSpec `yaml:"holds_deleted"`
-	RespawnedBy  string    `yaml:"respawned_by"`
-	Unit         string    `yaml:"unit"`
+	Routes       map[string]RouteSpec `yaml:"routes"`
+	Banner       string               `yaml:"banner"`
+	Name         string               `yaml:"name"`
+	User         string               `yaml:"user"`
+	Listens      any                  `yaml:"listens"`
+	CPU          int                  `yaml:"cpu_percent"`
+	Ignores      []string             `yaml:"ignores"`
+	Zombies      int                  `yaml:"zombie_children"`
+	HoldsOpen    []string             `yaml:"holds_open"`
+	HoldsDeleted *HeldSpec            `yaml:"holds_deleted"`
+	RespawnedBy  string               `yaml:"respawned_by"`
+	Unit         string               `yaml:"unit"`
 }
 
 // HeldSpec is a deleted file a process still holds.

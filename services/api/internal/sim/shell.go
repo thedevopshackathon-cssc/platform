@@ -188,11 +188,17 @@ func (shell *Shell) Exec(line string) string {
 	status := 0
 	skip := false
 	segment := []token{}
+	// $? is read when its command runs, so "false; echo $?" prints 1.
+	current := shell.lastStatus
 	flush := func(connector string) {
 		if len(segment) > 0 && !skip {
+			for index := range segment {
+				segment[index].text = strings.ReplaceAll(segment[index].text, statusMarker, strconv.Itoa(current))
+			}
 			piece := shell.pipeline(segment)
 			output.WriteString(piece.out)
 			status = piece.status
+			current = piece.status
 		}
 		skip = connector == "&&" && status != 0 || connector == "||" && status == 0
 		segment = []token{}
@@ -210,11 +216,14 @@ func (shell *Shell) Exec(line string) string {
 	return prefix + output.String()
 }
 
+// statusMarker stands for $? until the command that uses it runs.
+const statusMarker = "\x01STATUS\x01"
+
 // variable returns the value of a shell variable, or of the special parameters $? and $$.
 func (shell *Shell) variable(name string) string {
 	switch name {
 	case "?":
-		return strconv.Itoa(shell.lastStatus)
+		return statusMarker
 	case "$":
 		return "1234"
 	case "PWD":

@@ -128,7 +128,7 @@ var everyday = []struct {
 		{"sudo apt update", "Reading package lists"},
 		{"sudo apt install htop", "Temporary failure"},
 		{"sudo apt install nginx", "already the newest"},
-		{"git status", "not found"},
+		{"git status", "not a git repository"},
 		{"python3 --version", ""},
 		{"htop", "not found"},
 		{"dpkg -l", "nginx"},
