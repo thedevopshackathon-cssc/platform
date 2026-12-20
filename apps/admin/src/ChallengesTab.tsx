@@ -21,7 +21,7 @@ export function ChallengesTab()
   const releases = useLoad(() => unwrap(api.client.GET('/admin/releases')), []);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [label, setLabel] = useState('');
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<'release' | 'back' | null>(null);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
@@ -35,7 +35,9 @@ export function ChallengesTab()
   }, [challenges.reload]);
 
   const list = useMemo(() => challenges.data ?? [], [challenges.data]);
-  const chosen = useMemo(() => list.filter((item) => selected.has(item.id)), [list, selected]);
+  // The ticked challenges split in two: locked ones can be released, released ones can be taken back.
+  const chosen = useMemo(() => list.filter((item) => selected.has(item.id) && !item.released), [list, selected]);
+  const chosenReleased = useMemo(() => list.filter((item) => selected.has(item.id) && item.released), [list, selected]);
 
   // The challenges grouped by track, easy ones first inside each track. A track with no challenges is left out.
   const groups = useMemo(() =>
@@ -91,7 +93,34 @@ export function ChallengesTab()
   {
     // One key per confirmation, so a double click cannot release twice.
     setKey(crypto.randomUUID());
-    setConfirming(true);
+    setConfirming('release');
+  };
+
+  // Closes the ticked released challenges again. Points and progress stay, and releasing them later brings everything back.
+  const takeBack = async () =>
+  {
+    setBusy(true);
+
+    try
+    {
+      const result = await unwrap(api.client.POST('/admin/releases/take-back', {
+        body: { round: 1, challengeIds: chosenReleased.map((item) => item.id), confirm: true },
+      }));
+
+      setMessage({ kind: 'success', text: `Took back ${result.takenBack} challenge${result.takenBack === 1 ? '' : 's'}. Teams no longer see them. Release them again to bring them back.` });
+      setSelected(new Set());
+      challenges.reload();
+      releases.reload();
+    }
+    catch (error)
+    {
+      setMessage({ kind: 'error', text: error instanceof ApiError ? error.message : 'Taking the challenges back failed.' });
+    }
+    finally
+    {
+      setBusy(false);
+      setConfirming(null);
+    }
   };
 
   const release = async () =>
@@ -118,13 +147,13 @@ export function ChallengesTab()
     finally
     {
       setBusy(false);
-      setConfirming(false);
+      setConfirming(null);
     }
   };
 
   return (
     <>
-      <PageHead title="Challenges" lead="Pick challenges and release them. Nothing opens by itself, and a released challenge cannot be taken back." />
+      <PageHead title="Challenges" lead="Tick challenges and release them, or tick released ones and take them back. Nothing opens or closes by itself." />
       {message ? <Notice kind={message.kind}>{message.text}</Notice> : null}
       {challenges.loading && !challenges.data ? <Spinner /> : null}
       {challenges.error ? <Notice kind="error">{challenges.error.message}</Notice> : null}
@@ -135,6 +164,9 @@ export function ChallengesTab()
         actions={(
           <div className="admin-release-controls">
             <input className="ak-input admin-label" aria-label="Release label" placeholder="Label, for example Wave 2" value={label} onChange={(event) => setLabel(event.target.value)} />
+            <AppButton variant="ghost" disabled={chosenReleased.length === 0} onClick={() => setConfirming('back')}>
+              Take back {chosenReleased.length || ''}
+            </AppButton>
             <AppButton disabled={chosen.length === 0} onClick={startRelease}>
               Release {chosen.length || ''} now
             </AppButton>
@@ -158,7 +190,8 @@ export function ChallengesTab()
           {groups.map((group) =>
           {
             const locked = group.items.filter((item) => !item.released).map((item) => item.id);
-            const allChosen = locked.length > 0 && locked.every((id) => selected.has(id));
+            const everyId = group.items.map((item) => item.id);
+            const allChosen = everyId.length > 0 && everyId.every((id) => selected.has(id));
 
             return (
               <tbody key={group.id}>
@@ -166,7 +199,7 @@ export function ChallengesTab()
                   <th scope="colgroup" colSpan={7}>
                     <div className="admin-track-head">
                       <label className="admin-track-pick">
-                        <input type="checkbox" aria-label={`Select every locked ${group.name} challenge`} disabled={locked.length === 0} checked={allChosen} onChange={(event) => toggleTrack(locked, event.target.checked)} />
+                        <input type="checkbox" aria-label={`Select every ${group.name} challenge`} checked={allChosen} onChange={(event) => toggleTrack(everyId, event.target.checked)} />
                         <span>{group.name}</span>
                       </label>
                       <span className="admin-muted">
@@ -178,7 +211,7 @@ export function ChallengesTab()
                 {group.items.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <input type="checkbox" aria-label={`Select ${item.id}`} disabled={item.released} checked={selected.has(item.id)} onChange={() => toggle(item.id)} />
+                      <input type="checkbox" aria-label={`Select ${item.id}`} checked={selected.has(item.id)} onChange={() => toggle(item.id)} />
                     </td>
                     <td>
                       <strong>{item.title}</strong>
@@ -210,7 +243,7 @@ export function ChallengesTab()
         </ul>
       </Panel>
 
-      <ConfirmDialog open={confirming} title={`Release ${chosen.length} challenge${chosen.length === 1 ? '' : 's'} to every team?`} confirmLabel="Release now" busy={busy} onConfirm={() => void release()} onCancel={() => setConfirming(false)}>
+      <ConfirmDialog open={confirming === 'release'} title={`Release ${chosen.length} challenge${chosen.length === 1 ? '' : 's'} to every team?`} confirmLabel="Release now" busy={busy} onConfirm={() => void release()} onCancel={() => setConfirming(null)}>
         <p>This opens them for all teams at once and cannot be undone.</p>
         <ul>
           {chosen.map((item) => (
@@ -220,6 +253,21 @@ export function ChallengesTab()
         <Field label="Label" htmlFor="release-label-confirm">
           <input id="release-label-confirm" className="ak-input" value={label} onChange={(event) => setLabel(event.target.value)} placeholder="optional" />
         </Field>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirming === 'back'}
+        title={`Take back ${chosenReleased.length} challenge${chosenReleased.length === 1 ? '' : 's'}?`}
+        confirmLabel="Take back"
+        busy={busy}
+        onConfirm={() => void takeBack()}
+        onCancel={() => setConfirming(null)}
+      >
+        <p>Every team stops seeing these at once and cannot open them. Points and progress stay, and releasing them again brings everything back.</p>
+        <ul>
+          {chosenReleased.map((item) => (
+            <li key={item.id}>{item.title}</li>
+          ))}
+        </ul>
       </ConfirmDialog>
     </>
   );

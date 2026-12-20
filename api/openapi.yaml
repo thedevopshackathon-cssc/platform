@@ -478,7 +478,7 @@ paths:
       summary: Release a wave or selected challenges now
       operationId: adminCreateRelease
       description: |
-        One-way and idempotent. Repeating the same `Idempotency-Key` returns the original release. Already
+        Idempotent (a release can be taken back with `/admin/releases/take-back`). Repeating the same `Idempotency-Key` returns the original release. Already
         released challenges in the request give 409. `released_at` is the server clock and starts the bonus window.
         Writes an audit log row and pushes a `release` event to every team.
       security: [{ adminCookie: [] }]
@@ -516,6 +516,46 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Release' }
         '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/releases/take-back:
+    post:
+      tags: [admin]
+      summary: Take released challenges back
+      operationId: adminTakeBack
+      description: |
+        Closes released challenges again. Teams stop seeing them at once and cannot open them. Points, progress and machines are
+        kept, and releasing the challenge again brings everything back. Writes an audit log row and pushes a `release` event.
+      security: [{ adminCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [round, challengeIds, confirm]
+              properties:
+                round: { type: integer, enum: [1, 2] }
+                challengeIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 24
+                  uniqueItems: true
+                  items: { type: string }
+                confirm: { type: boolean, description: Must be true. }
+      responses:
+        '200':
+          description: How many challenges were taken back
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [round, challengeIds, takenBack]
+                properties:
+                  round: { type: integer }
+                  challengeIds: { type: array, items: { type: string } }
+                  takenBack: { type: integer }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: Not confirmed }
 
   /admin/rounds/{round}/{action}:
     post:

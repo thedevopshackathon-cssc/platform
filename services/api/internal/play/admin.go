@@ -223,6 +223,25 @@ func (service *Service) releaseItems(ctx context.Context, releaseID string) ([]s
 }
 
 // ListReleases returns the release actions, newest first.
+// TakeBack closes released challenges again. Teams stop seeing them at once and cannot open them. Points, progress and the
+// machines stay as they were, and releasing a challenge again brings everything back. It is written to the audit log.
+func (service *Service) TakeBack(ctx context.Context, adminID string, round int, ids []string) (int, error) {
+	if round != 1 && round != 2 || len(ids) == 0 {
+		return 0, ErrInvalid
+	}
+	tag, err := service.Store.Pool.Exec(ctx, `DELETE FROM release_items WHERE round = $1 AND challenge_id = ANY($2)`, round, ids)
+	if err != nil {
+		return 0, err
+	}
+	if tag.RowsAffected() == 0 {
+		return 0, ErrConflict
+	}
+	service.Audit(ctx, adminID, "release.take_back", itoa(round), map[string]any{"round": round, "challenges": ids})
+	service.Hub.Publish(eventFor("all", "release", map[string]any{"challengeIds": ids, "takenBack": true}))
+
+	return int(tag.RowsAffected()), nil
+}
+
 func (service *Service) ListReleases(ctx context.Context) ([]Release, error) {
 	rows, err := service.Store.Pool.Query(ctx, `SELECT r.id::text, r.round, r.label, r.released_at, a.email FROM releases r JOIN admin_users a ON a.id = r.released_by ORDER BY r.released_at DESC`)
 	if err != nil {

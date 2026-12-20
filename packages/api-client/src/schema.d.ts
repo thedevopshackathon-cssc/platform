@@ -437,11 +437,32 @@ export interface paths {
         put?: never;
         /**
          * Release a wave or selected challenges now
-         * @description One-way and idempotent. Repeating the same `Idempotency-Key` returns the original release. Already
+         * @description Idempotent (a release can be taken back with `/admin/releases/take-back`). Repeating the same `Idempotency-Key` returns the original release. Already
          *     released challenges in the request give 409. `released_at` is the server clock and starts the bonus window.
          *     Writes an audit log row and pushes a `release` event to every team.
          */
         post: operations["adminCreateRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/releases/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take released challenges back
+         * @description Closes released challenges again. Teams stop seeing them at once and cannot open them. Points, progress and machines are
+         *     kept, and releasing the challenge again brings everything back. Writes an audit log row and pushes a `release` event.
+         */
+        post: operations["adminTakeBack"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1617,6 +1638,48 @@ export interface operations {
                 };
             };
             409: components["responses"]["Conflict"];
+        };
+    };
+    adminTakeBack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {integer} */
+                    round: 1 | 2;
+                    challengeIds: string[];
+                    /** @description Must be true. */
+                    confirm: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description How many challenges were taken back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        round: number;
+                        challengeIds: string[];
+                        takenBack: number;
+                    };
+                };
+            };
+            409: components["responses"]["Conflict"];
+            /** @description Not confirmed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     adminRoundAction: {

@@ -128,6 +128,28 @@ func (server *Server) adminCreateRelease(w http.ResponseWriter, r *http.Request,
 	writeJSON(w, status, releaseJSON(release.ID, release.Round, release.Label, release.ChallengeIDs, release.ReleasedAt, release.ReleasedBy))
 }
 
+// adminTakeBack closes released challenges again. Unlike a release it needs no idempotency key: closing twice changes nothing.
+func (server *Server) adminTakeBack(w http.ResponseWriter, r *http.Request, current *adminContext) {
+	var body struct {
+		Round        int      `json:"round"`
+		ChallengeIDs []string `json:"challengeIds"`
+		Confirm      bool     `json:"confirm"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if !body.Confirm {
+		writeProblem(w, http.StatusUnprocessableEntity, "confirm_required", "Confirm taking the challenges back first.", nil)
+		return
+	}
+	count, err := server.Play.TakeBack(r.Context(), current.Admin.ID, body.Round, body.ChallengeIDs)
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"round": body.Round, "challengeIds": body.ChallengeIDs, "takenBack": count})
+}
+
 func (server *Server) adminRoundAction(w http.ResponseWriter, r *http.Request, current *adminContext) {
 	round, err := strconv.Atoi(r.PathValue("round"))
 	if err != nil {

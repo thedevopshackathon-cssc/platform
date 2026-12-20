@@ -85,6 +85,7 @@ func (server *Server) Handler() http.Handler {
 	handle("GET "+apiPrefix+"/admin/challenges", server.admin(server.adminChallenges))
 	handle("GET "+apiPrefix+"/admin/releases", server.admin(server.adminReleases))
 	handle("POST "+apiPrefix+"/admin/releases", server.admin(server.adminCreateRelease))
+	handle("POST "+apiPrefix+"/admin/releases/take-back", server.admin(server.adminTakeBack))
 	handle("GET "+apiPrefix+"/admin/announcements", server.admin(server.adminAnnouncements))
 	handle("POST "+apiPrefix+"/admin/announcements", server.admin(server.adminCreateAnnouncement))
 	handle("GET "+apiPrefix+"/admin/audit-log", server.admin(server.adminAuditLog))

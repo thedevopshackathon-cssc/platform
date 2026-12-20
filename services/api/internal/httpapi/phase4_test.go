@@ -383,3 +383,62 @@ func TestCookingPageHidesEveryChallengeUntilItIsSwitchedOff(t *testing.T) {
 		t.Fatalf("the challenge should open again, got %d", status)
 	}
 }
+
+// An organiser can take a released challenge back. Teams stop seeing it, points and progress stay, and releasing it again
+// brings it back.
+func TestTakeBackHidesAReleasedChallengeAndReleaseBringsItBack(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	team, _ := harness.approvedTeam(admin, "Alpha", "alpha@example.test")
+	admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-takeback-1")
+	admin.call("POST", "/admin/rounds/1/start", nil)
+
+	// A team earns a point first.
+	_, opened, _ := team.call("POST", "/challenges/"+challenge+"/open", nil)
+	term := team.openTerminal(opened["sessionId"].(string))
+	hostname := term.run("hostname")
+	status, body, _ := team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
+	expect(t, status, 200, body)
+	earned := pointsOf(t, team)
+	if earned == 0 {
+		t.Fatal("the team should have a point")
+	}
+
+	// Without confirm nothing happens.
+	status, _, _ = admin.call("POST", "/admin/releases/take-back", map[string]any{"round": 1, "challengeIds": []string{challenge}})
+	if status != 422 {
+		t.Fatalf("taking back without confirm must be refused, got %d", status)
+	}
+
+	status, body, _ = admin.call("POST", "/admin/releases/take-back", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true})
+	expect(t, status, 200, body)
+	if body["takenBack"].(float64) != 1 {
+		t.Fatalf("one challenge should be taken back: %v", body)
+	}
+	_, _, list := team.call("GET", "/challenges", nil)
+	if len(list) != 0 {
+		t.Fatal("a challenge that was taken back must not be listed")
+	}
+	status, _, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	if status != 404 {
+		t.Fatalf("a challenge that was taken back must not open, got %d", status)
+	}
+	if got := pointsOf(t, team); got != earned {
+		t.Fatalf("points must stay after a take back, got %v want %v", got, earned)
+	}
+
+	// Taking it back twice is refused, there is nothing left to take back.
+	status, _, _ = admin.call("POST", "/admin/releases/take-back", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true})
+	if status != 409 {
+		t.Fatalf("taking back twice should say conflict, got %d", status)
+	}
+
+	// Releasing again brings it back with the progress.
+	status, body, _ = admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "release-key-takeback-2")
+	expect(t, status, 201, body)
+	_, _, list = team.call("GET", "/challenges", nil)
+	if len(list) != 1 || list[0].(map[string]any)["stepsPassed"].(float64) != 1 {
+		t.Fatalf("the challenge should be back with its progress: %v", list)
+	}
+}

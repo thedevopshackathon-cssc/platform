@@ -972,6 +972,10 @@ Open (use the default until the human decides):
 
 ## 19. Build log (update at the end of every phase)
 
+### 20 December 2026: take back a release
+
+Decision changed: a release is no longer one-way. In the admin Challenges tab an organiser ticks released challenges and presses "Take back" (with a confirmation). Teams stop seeing them at once and cannot open them; points, progress and machines stay; releasing again brings everything back (the first-solver bonus window starts again from the new release, and a bonus already paid is not paid twice). Written to the audit log as `release.take_back`. Endpoint `POST /admin/releases/take-back`; test `TestTakeBackHidesAReleasedChallengeAndReleaseBringsItBack`. Section 17 of this brief still says releases are one-way in its older entries: this entry replaces them.
+
 ### 20 December 2026: the cooking page and the waiting scene
 
 - Admin, Round tab: "Show the cooking page" and "Show the challenges again". While the cooking page is on, the portal shows no challenges at all, released ones included, only the waiting scene (the detective owl at the case board) with "Big things are on the way . . .". The server hides the challenges too (list, open and verify are refused), so it is not only the screen. It is a plain switch on the round (`preparing`, migration 0004), unlike a release it can be undone, and nobody loses progress. Tested in `TestCookingPageHidesEveryChallengeUntilItIsSwitchedOff`.
