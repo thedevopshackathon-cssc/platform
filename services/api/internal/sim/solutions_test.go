@@ -56,7 +56,7 @@ type SolutionFile struct {
 	} `yaml:"alternatives"`
 }
 
-var promptPattern = regexp.MustCompile(`learner@[^:\s]+:[^$\n]*\$ `)
+var promptPattern = regexp.MustCompile(`(?:\x1b\[[0-9;]*m)*(?:learner|root)@[^:\s\x1b]+(?:\x1b\[[0-9;]*m)*:(?:\x1b\[[0-9;]*m)*[^$#\n\x1b]*(?:\x1b\[[0-9;]*m)*[$#] `)
 
 // player drives one session the way a learner would, keeping a transcript for failure messages.
 type player struct {

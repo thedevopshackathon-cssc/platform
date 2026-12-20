@@ -269,6 +269,9 @@ func (term *terminal) run(command string) string {
 		out = out[:index]
 	}
 
+	// The prompt is coloured, so the colour code that opens it is left at the end of the output.
+	out = trailingColour.ReplaceAllString(out, "")
+
 	return strings.TrimSpace(out)
 }
 
@@ -295,6 +298,8 @@ func (term *terminal) sendKeys(keys string, wanted string) string {
 
 var _ = bufio.NewReader
 var _ = regexp.MustCompile
+
+var trailingColour = regexp.MustCompile(`(?:\x1b\[[0-9;]*m)+$`)
 
 var regexp5 = regexp.MustCompile(`called (\S+) joins the`)
 

@@ -148,7 +148,8 @@ func (live *liveSession) prompt() string {
 		sign = "#"
 	}
 
-	return user + "@" + live.machine.Hostname + ":" + folder + sign + " "
+	// The prompt is coloured like a real Ubuntu shell: user and host in bold green, the folder in bold blue.
+	return "\x1b[1;32m" + user + "@" + live.machine.Hostname + "\x1b[0m:\x1b[1;34m" + folder + "\x1b[0m" + sign + " "
 }
 
 func (sim *Sim) find(sessionID string) (*liveSession, error) {
