@@ -972,6 +972,10 @@ Open (use the default until the human decides):
 
 ## 19. Build log (update at the end of every phase)
 
+### 20 December 2026: browser test of the new tracks
+
+All 24 challenges were released and tested in the real portal. Docker challenge 1 was played from question 1 to 13 in the browser (25 of 25): typed answers, a wrong typed answer, a wrong multiple choice answer, a wrong container setting that failed the check, the correct fix, and `clear`. The CI/CD, Kubernetes and networking challenges were opened and played in the terminal (git, gh, kubectl events, `curl -v`, nano save at the new size, Reset machine with its confirmation, the Story tab, the pager with all six track labels). Found and fixed: the 80 column terminal wrapped `docker ps` and `kubectl` tables into a mess (the terminal is now 120 by 30, and nano, `tput` and `ls` follow it), and a vocabulary word that opens a sentence read "the Commissioner" in lower case (a capital letter is now added at the start of a sentence in prose; commands, paths and hostnames are untouched).
+
 ### 20 December 2026: the other five tracks (research, simulator, 12 challenges)
 
 Research first, then build. The common beginner problems of each tool were gathered from public troubleshooting guides and forum threads (sources and the table of "what people get stuck on" are in `challenges-private/research/scenarios.md`), and every challenge is built on one or more of them, chained so a fix shows the next fault, with a decoy and rejected shortcuts. Wording is for beginners and the answer steps read the live machine.
