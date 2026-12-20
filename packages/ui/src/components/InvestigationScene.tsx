@@ -2,16 +2,14 @@ import { useId } from 'react';
 import './investigation-scene.css';
 
 type InvestigationSceneProps = {
+  // One short line under the picture. Three dots after it keep blinking.
   title: string;
-  body?: string;
-  // The small line under the picture, with three dots that keep blinking, for example "The GCPD is on it".
-  status?: string;
 };
 
 // What the apps show while there is nothing to show yet: a case board in a dark room. A lamp sways over it, red string is pulled
-// between the cards, a magnifying glass keeps looking and a mug steams on the desk. Colours come from the theme variables and
+// between the cards, and the mascot, a detective owl with a magnifying glass, studies the card nobody has filled in yet. Colours come from the theme variables and
 // every part keeps still for people who ask for less motion.
-export function InvestigationScene({ title, body, status }: InvestigationSceneProps)
+export function InvestigationScene({ title }: InvestigationSceneProps)
 {
   const id = useId().replace(/:/g, '');
 
@@ -62,14 +60,37 @@ export function InvestigationScene({ title, body, status }: InvestigationScenePr
         <circle cx="322" cy="70" r="4.5" className="scene__pin scene__pin--c" />
         <circle cx="170" cy="140" r="4.5" className="scene__pin scene__pin--d" />
 
-        <g className="scene__glass">
-          <circle cx="0" cy="0" r="17" className="scene__lens" />
-          <path d="M12 12L30 30" className="scene__handle" />
-        </g>
-
         <rect x="52" y="196" width="316" height="14" className="scene__tape" fill={`url(#${id}-tape)`} />
 
         <path d="M20 236H400" className="scene__desk" />
+
+        <g className="scene__owl" transform="translate(98 236) scale(1.35)">
+          <path d="M-8 0h-6M-8 0v-4M8 0h6M8 0v-4" className="scene__foot" />
+          <ellipse cx="0" cy="-36" rx="25" ry="33" className="scene__paper" />
+          <ellipse cx="0" cy="-30" rx="14" ry="21" className="scene__belly" />
+          <path d="M-7 -40l3 3 3-3M1 -40l3 3 3-3M-3 -28l3 3 3-3M-7 -18l3 3 3-3M1 -18l3 3 3-3" className="scene__ink scene__feather" />
+          <path d="M-25 -46c-10 8-12 22-4 32l10-6z" className="scene__paper" />
+          <g className="scene__lens-arm">
+            <path d="M24 -44c9 6 11 16 6 22l-9-4z" className="scene__paper" />
+            <path d="M28 -30l14 -14" className="scene__handle" />
+            <circle cx="50" cy="-52" r="11" className="scene__lens" />
+          </g>
+          <g className="scene__head">
+            <circle cx="0" cy="-76" r="23" className="scene__paper" />
+            <g className="scene__eyes">
+              <circle cx="-9.5" cy="-78" r="8.5" className="scene__eye" />
+              <circle cx="9.5" cy="-78" r="8.5" className="scene__eye" />
+              <g className="scene__pupils">
+                <circle cx="-9.5" cy="-78" r="3.6" className="scene__pupil" />
+                <circle cx="9.5" cy="-78" r="3.6" className="scene__pupil" />
+              </g>
+            </g>
+            <path d="M0 -73l-4.5 6h9z" className="scene__beak" />
+            <ellipse cx="0" cy="-95" rx="30" ry="6" className="scene__hat" />
+            <path d="M-16 -95c0-12 3-19 16-19s16 7 16 19z" className="scene__hat" />
+            <path d="M-16.5 -100h33" className="scene__band" />
+          </g>
+        </g>
 
         <g className="scene__mug">
           <path d="M318 214h34v18a8 8 0 0 1-8 8h-18a8 8 0 0 1-8-8z" className="scene__paper" />
@@ -80,18 +101,14 @@ export function InvestigationScene({ title, body, status }: InvestigationScenePr
         </g>
       </svg>
 
-      <h2 className="scene__title">{title}</h2>
-      {body ? <p className="scene__body">{body}</p> : null}
-      {status ? (
-        <p className="scene__status">
-          {status}
-          <span className="scene__dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-        </p>
-      ) : null}
+      <h2 className="scene__title">
+        {title}
+        <span className="scene__dots" aria-hidden="true">
+          <i>.</i>
+          <i>.</i>
+          <i>.</i>
+        </span>
+      </h2>
     </div>
   );
 }

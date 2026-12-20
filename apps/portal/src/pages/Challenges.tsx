@@ -69,11 +69,7 @@ export function Challenges()
       {list.error ? <Notice kind="error">{list.error.message}</Notice> : null}
 
       {list.data && list.data.length === 0 ? (
-        <InvestigationScene
-          title="The GCPD is preparing the next case"
-          body="Nothing is open yet. Challenges appear here the moment the organisers release them, and this page updates by itself."
-          status="Investigating"
-        />
+        <InvestigationScene title="Next Case is Preparing" />
       ) : null}
 
       <div className="portal-cards">

@@ -121,11 +121,7 @@ export function App()
         ) : null}
 
         {board && board.rows.length === 0 ? (
-          <InvestigationScene
-            title="The case files are still closed"
-            body="No points have been scored yet. The first team to solve a step will appear here, and the board updates by itself."
-            status="The GCPD is watching"
-          />
+          <InvestigationScene title="Next Case is Preparing" />
         ) : null}
         {board && board.rows.length > 0 && shown.length === 0 ? <Notice>No team is called "{search.trim()}".</Notice> : null}
 

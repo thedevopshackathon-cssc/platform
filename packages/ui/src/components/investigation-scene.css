@@ -61,21 +61,8 @@
   stroke-width: 1.4;
 }
 
-.scene__glass {
-  transform: translate(266px, 156px);
-}
 
-.scene__lens {
-  fill: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  stroke: var(--color-text);
-  stroke-width: 3;
-}
 
-.scene__handle {
-  stroke: var(--color-text);
-  stroke-width: 5;
-  stroke-linecap: round;
-}
 
 .scene__desk {
   stroke: var(--color-border);
@@ -95,39 +82,76 @@
   opacity: 0.5;
 }
 
+.scene__belly {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+
+.scene__feather {
+  stroke-width: 1.6;
+  opacity: 0.7;
+}
+
+.scene__foot {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.scene__eye {
+  fill: #f4f1e8;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.5;
+}
+
+.scene__pupil {
+  fill: #0b0d12;
+}
+
+.scene__beak {
+  fill: var(--color-accent);
+}
+
+.scene__hat {
+  fill: #14161c;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.scene__band {
+  stroke: var(--color-accent);
+  stroke-width: 4;
+}
+
+.scene__lens {
+  fill: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  stroke: var(--color-text);
+  stroke-width: 3;
+}
+
+.scene__handle {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
 .scene__title {
   margin-top: 0.4rem;
+  display: inline-flex;
+  align-items: baseline;
   font-family: var(--font-display);
   font-size: clamp(1.4rem, 3vw, 2rem);
   font-weight: 800;
   letter-spacing: -0.01em;
 }
 
-.scene__body {
-  max-width: 44ch;
-  color: var(--color-text-secondary);
-  line-height: 1.55;
-}
 
-.scene__status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--color-accent);
-  font-weight: 600;
-}
 
-.scene__dots {
-  display: inline-flex;
-  gap: 0.25rem;
-}
 
-.scene__dots i {
-  width: 0.35rem;
-  height: 0.35rem;
-  border-radius: 50%;
-  background: currentColor;
-}
 
 @media (prefers-reduced-motion: no-preference) {
   .scene__beam {
@@ -182,8 +206,26 @@
     animation-delay: 1.2s;
   }
 
-  .scene__glass {
-    animation: scene-look 9s ease-in-out infinite;
+  .scene__head {
+    transform-box: view-box;
+    transform-origin: 0 -60px;
+    animation: scene-tilt 6s ease-in-out infinite;
+  }
+
+  .scene__eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: scene-blink 5s infinite;
+  }
+
+  .scene__pupils {
+    animation: scene-glance 6s ease-in-out infinite;
+  }
+
+  .scene__lens-arm {
+    transform-box: view-box;
+    transform-origin: 24px -40px;
+    animation: scene-inspect 3.2s ease-in-out infinite;
   }
 
   .scene__steam {
@@ -256,21 +298,48 @@
   }
 }
 
-@keyframes scene-look {
-  0% {
-    transform: translate(100px, 150px);
-  }
-
-  35% {
-    transform: translate(238px, 112px);
-  }
-
-  65% {
-    transform: translate(300px, 150px);
-  }
-
+@keyframes scene-tilt {
+  0%,
   100% {
-    transform: translate(100px, 150px);
+    transform: rotate(-4deg);
+  }
+
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes scene-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes scene-glance {
+  0%,
+  100% {
+    transform: translateX(2.5px);
+  }
+
+  50% {
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes scene-inspect {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+
+  50% {
+    transform: rotate(8deg);
   }
 }
 
@@ -318,4 +387,17 @@
   40% {
     opacity: 1;
   }
+}
+
+.scene__dots {
+  display: inline-flex;
+  gap: 0.35em;
+  margin-left: 0.5em;
+  color: var(--color-accent);
+}
+
+.scene__dots i {
+  font-size: 1.5em;
+  font-style: normal;
+  line-height: 0.9;
 }
