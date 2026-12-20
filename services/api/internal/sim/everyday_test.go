@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/terminal"
 )
 
 // everyday lists commands people type all the time, with text the answer must contain.
@@ -231,5 +233,47 @@ func TestEscapeDoesNotEatTheNextKey(t *testing.T) {
 	out, delivered := typeKeys(t, line, "\x1bls /etc\r")
 	if len(delivered) != 1 || delivered[0] != "ls /etc\n" || strings.Contains(out, "command not found") {
 		t.Fatalf("Escape then ls should run ls, got %q delivered %q", out, delivered)
+	}
+}
+
+func TestMistypedSubcommandsGetTheHintRealToolsGive(t *testing.T) {
+	sim := newSim(t)
+	session, err := sim.Start(context.Background(), terminal.StartRequest{TeamID: "typo-team", ChallengeID: "cicd-the-workflow-that-never-starts", Seed: 5, PackVersion: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	send(t, sim, session, "cd press-site\n")
+
+	cases := []struct {
+		line string
+		want []string
+	}{
+		{"gh run lsit", []string{`unknown command "lsit" for "gh run"`, "Did you mean this?", "list", "Usage:  gh run"}},
+		{"gh runn list", []string{`unknown command "runn" for "gh"`, "run"}},
+		{"git stauts", []string{"'stauts' is not a git command", "The most similar command is", "status"}},
+		{"git comit -m x", []string{"The most similar command is", "commit"}},
+		{"gh run list", []string{"no runs found"}},
+	}
+	for _, step := range cases {
+		out := send(t, sim, session, step.line+"\n")
+		for _, want := range step.want {
+			if !strings.Contains(out, want) {
+				t.Errorf("%q: want %q in %q", step.line, want, out)
+			}
+		}
+	}
+
+	// The same for kubectl, on a challenge that has a cluster.
+	cluster, err := sim.Start(context.Background(), terminal.StartRequest{TeamID: "typo-team-k8s", ChallengeID: "k8s-the-pod-that-wont-run", Seed: 5, PackVersion: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for line, want := range map[string]string{"kubectl gte pods": "get", "kubectl dscribe pod x": "describe", "kubectl zzzzzz": "unknown command"} {
+		out := send(t, sim, cluster, line+"\n")
+		if !strings.Contains(out, want) {
+			t.Errorf("%q: want %q in %q", line, want, out)
+		}
 	}
 }

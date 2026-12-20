@@ -89,7 +89,15 @@ func cmdGit(c *cmd) result {
 		return repo.config(args)
 	}
 
-	return result{out: fmt.Sprintf("git: '%s' is not a git command. See 'git --help'.\n", sub), status: 1}
+	// A mistyped word gets the same hint real git gives.
+	hint := ""
+	if close := closestWords(sub, []string{"status", "add", "commit", "branch", "switch", "checkout", "push", "pull", "merge", "mv", "log", "diff", "restore", "remote", "config", "init", "clone", "fetch", "rm", "stash", "tag", "reset"}); len(close) == 1 {
+		hint = "\nThe most similar command is\n\t" + close[0] + "\n"
+	} else if len(close) > 1 {
+		hint = "\nThe most similar commands are\n\t" + strings.Join(close, "\n\t") + "\n"
+	}
+
+	return result{out: fmt.Sprintf("git: '%s' is not a git command. See 'git --help'.\n%s", sub, hint), status: 1}
 }
 
 func (repo *RepoState) config(args []string) result {
@@ -785,7 +793,7 @@ func cmdGh(c *cmd) result {
 		return result{out: "github.com\n  ✓ Logged in to github.com account gcpd-night (keyring)\n  - Active account: true\n  - Git operations protocol: https\n"}
 	case "run":
 		if len(c.args) < 2 {
-			return result{out: "usage: gh run <command>\n", status: 1}
+			return result{out: ghRunUsage, status: 1}
 		}
 		switch c.args[1] {
 		case "list":
@@ -814,6 +822,8 @@ func cmdGh(c *cmd) result {
 		case "view":
 			return repo.runView(c.args[2:], now)
 		}
+
+		return result{out: fmt.Sprintf("unknown command \"%s\" for \"gh run\"\n%s\n%s", c.args[1], didYouMean(c.args[1], []string{"list", "view", "watch", "rerun", "cancel", "delete", "download"}), ghRunUsage), status: 1}
 	case "secret":
 		return repo.secretCommand(c.args[1:], now)
 	case "workflow":
@@ -834,8 +844,11 @@ func cmdGh(c *cmd) result {
 		}
 	}
 
-	return result{out: "unknown command for gh in this lab\n", status: 1}
+	return result{out: fmt.Sprintf("unknown command \"%s\" for \"gh\"\n%s\nUsage:  gh <command> <subcommand> [flags]\n\nCore commands:\n  auth, run, secret, workflow\n", c.args[0], didYouMean(c.args[0], []string{"auth", "run", "secret", "workflow", "repo", "pr", "issue"})), status: 1}
 }
+
+// ghRunUsage is what gh prints for a word it does not know after gh run.
+const ghRunUsage = "Usage:  gh run <command> [flags]\n\nAvailable commands:\n  list:  List recent workflow runs\n  view:  View a summary of a workflow run\n"
 
 func workflowName(content string) string {
 	var document map[string]any

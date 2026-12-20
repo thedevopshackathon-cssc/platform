@@ -165,7 +165,7 @@ func cmdKubectl(c *cmd) result {
 		return result{out: "error: kubectl edit is not available in this lab terminal. Change the manifest file and run kubectl apply -f, or use kubectl set, scale or patch.\n", status: 1}
 	}
 
-	return result{out: fmt.Sprintf("error: unknown command \"%s\" for \"kubectl\"\n\nDid you mean this?\n\tget\n\nRun 'kubectl --help' for usage.\n", sub), status: 1}
+	return result{out: fmt.Sprintf("error: unknown command \"%s\" for \"kubectl\"\n%s\nRun 'kubectl --help' for usage.\n", sub, didYouMean(sub, []string{"get", "describe", "logs", "apply", "create", "delete", "set", "scale", "rollout", "exec", "patch", "run", "config", "edit", "label", "annotate", "expose", "version"})), status: 1}
 }
 
 func (k *K8sState) cmdConfig(parsed *kubeArgs) result {
