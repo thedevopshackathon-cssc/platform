@@ -368,17 +368,38 @@ var placeholderPattern = regexp.MustCompile(`\{\{\s*([a-z_.0-9]+)\s*\}\}`)
 // Values holds resolved seed variables and vocab words for one team.
 type Values map[string]string
 
-// Text replaces every {{placeholder}}, repeating because a seed pick may itself hold a vocab placeholder.
+// Text replaces every {{placeholder}}, repeating because a seed pick may itself hold a vocab placeholder. A word that opens a
+// sentence gets a capital letter, so "the Commissioner" reads "The Commissioner" at the start of a sentence.
 func (values Values) Text(text string) string {
 	for round := 0; round < 5; round++ {
-		replaced := placeholderPattern.ReplaceAllStringFunc(text, func(match string) string {
-			name := placeholderPattern.FindStringSubmatch(match)[1]
-			if value, found := values[name]; found {
-				return value
+		var rebuilt strings.Builder
+		last := 0
+
+		for _, span := range placeholderPattern.FindAllStringSubmatchIndex(text, -1) {
+			// Step 1: the text before this placeholder is kept as it is.
+			rebuilt.WriteString(text[last:span[0]])
+			last = span[1]
+
+			// Step 2: an unknown placeholder stays, a known one is replaced.
+			value, found := values[text[span[2]:span[3]]]
+			if !found {
+				rebuilt.WriteString(text[span[0]:span[1]])
+
+				continue
 			}
 
-			return match
-		})
+			// Step 3: a vocabulary word that opens a sentence of prose gets a capital letter.
+			name := text[span[2]:span[3]]
+			inProse := span[1] < len(text) && text[span[1]] == ' '
+			if strings.HasPrefix(name, "vocab.") && inProse && opensSentence(text[:span[0]]) {
+				value = capitaliseFirst(value)
+			}
+
+			rebuilt.WriteString(value)
+		}
+
+		rebuilt.WriteString(text[last:])
+		replaced := rebuilt.String()
 		if replaced == text {
 			break
 		}
@@ -387,6 +408,30 @@ func (values Values) Text(text string) string {
 	}
 
 	return text
+}
+
+// opensSentence says whether a sentence begins right after the given text: the very start, a new line, or a full stop, question
+// mark or exclamation mark followed by a space.
+func opensSentence(before string) bool {
+	if before == "" || strings.HasSuffix(before, "\n") {
+		return true
+	}
+
+	trimmed := strings.TrimRight(before, " ")
+	if trimmed == before {
+		return false
+	}
+
+	return strings.HasSuffix(trimmed, ".") || strings.HasSuffix(trimmed, "!") || strings.HasSuffix(trimmed, "?")
+}
+
+// capitaliseFirst turns the first letter of a word into a capital.
+func capitaliseFirst(word string) string {
+	for position, letter := range word {
+		return strings.ToUpper(string(letter)) + word[position+len(string(letter)):]
+	}
+
+	return word
 }
 
 // ResolveSeeds picks every seed variable from the team seed. Same seed, same values, in any process.
