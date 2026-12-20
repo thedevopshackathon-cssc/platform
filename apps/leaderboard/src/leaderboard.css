@@ -368,3 +368,31 @@
     font-size: 0.9rem;
   }
 }
+
+/* The venue screen at /countdown. */
+.ak-main:has(> .clock) {
+  display: grid;
+  min-height: calc(100vh - var(--ak-header) - 1px);
+  place-items: center;
+}
+
+.clock {
+  display: grid;
+  justify-items: center;
+  gap: 1.2rem;
+  width: 100%;
+  text-align: center;
+}
+
+.clock__title {
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 6vw, 5.5rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.clock__note {
+  font-size: clamp(1rem, 1.8vw, 1.6rem);
+  color: var(--color-text-secondary);
+}

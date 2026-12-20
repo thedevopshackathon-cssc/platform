@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -33,6 +34,7 @@ type Event struct {
 	TeamMaxSize int
 	Scoring     Scoring
 	Round1      Round
+	Round2      Round
 }
 
 // Scoring holds the percentages from config/event.yaml.
@@ -45,7 +47,10 @@ type Scoring struct {
 
 // Round holds the settings of one round.
 type Round struct {
-	WaveSize int
+	WaveSize      int
+	DurationHours float64
+	// PlannedStart is the date in config/event.yaml. The real start is whenever the organisers press Start.
+	PlannedStart time.Time
 }
 
 type eventFile struct {
@@ -62,10 +67,18 @@ type eventFile struct {
 		HintCostPercent          int `yaml:"hintCostPercent"`
 		LeaderboardFreezeMinutes int `yaml:"leaderboardFreezeMinutes"`
 	} `yaml:"scoring"`
+	Dates struct {
+		Round1Start string `yaml:"round1Start"`
+		Round2Start string `yaml:"round2Start"`
+	} `yaml:"dates"`
 	Rounds struct {
 		Round1 struct {
-			WaveSize int `yaml:"waveSize"`
+			WaveSize      int     `yaml:"waveSize"`
+			DurationHours float64 `yaml:"durationHours"`
 		} `yaml:"round1"`
+		Round2 struct {
+			DurationHours float64 `yaml:"durationHours"`
+		} `yaml:"round2"`
 	} `yaml:"rounds"`
 }
 
@@ -137,8 +150,19 @@ func loadEvent(file string) (Event, error) {
 			HintCostPercent:          parsed.Scoring.HintCostPercent,
 			LeaderboardFreezeMinutes: parsed.Scoring.LeaderboardFreezeMinutes,
 		},
-		Round1: Round{WaveSize: parsed.Rounds.Round1.WaveSize},
+		Round1: Round{WaveSize: parsed.Rounds.Round1.WaveSize, DurationHours: parsed.Rounds.Round1.DurationHours, PlannedStart: parseDate(parsed.Dates.Round1Start)},
+		Round2: Round{DurationHours: parsed.Rounds.Round2.DurationHours, PlannedStart: parseDate(parsed.Dates.Round2Start)},
 	}, nil
+}
+
+// parseDate reads one date from the event file. A missing or unreadable date is the zero time, which means "not planned".
+func parseDate(text string) time.Time {
+	moment, err := time.Parse(time.RFC3339, text)
+	if err != nil {
+		return time.Time{}
+	}
+
+	return moment
 }
 
 // Load2ForTest reads only the event file; tests use it so they need no environment variables.

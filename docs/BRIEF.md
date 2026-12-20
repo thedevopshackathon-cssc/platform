@@ -972,6 +972,14 @@ Open (use the default until the human decides):
 
 ## 19. Build log (update at the end of every phase)
 
+### 20 December 2026: the countdown screen, and three features dropped
+
+- Decided by the owner: AI help is allowed in public, so the job is to make answers hard to get in one shot, not to detect perfect or fast attempts. The review page (`/admin/review/attempts`) is dropped. Teams ask the organisers in the WhatsApp group, so the admin health page is dropped. Release plans are announced in the same group, so the "next release planned" note is dropped (the column and API field exist but nothing uses them).
+- Built: the venue countdown at `/countdown` on the leaderboard host. It shows "Round 1 starts in" (planned start from `config/event.yaml`), then "Round 1 ends in" while running, a frozen "paused" clock, and "ended". It follows the server clock, not the projector's.
+- The clock: migration `0003_round_clock.sql` adds `paused_at` and `paused_seconds`. `GET /event` rounds now carry `plannedStartAt` and `endsAt` (start + `durationHours` + pauses; while paused it moves later every second so the time left stays still). Starting, pausing and ending are still organiser actions; nothing here is a timer that changes a round.
+- One reusable `Countdown` (`packages/ui`) serves the public site and the venue screen. New options: `show` (which tiles, seconds included), `clockOffsetMs`, `frozenAtIso`, `size="large"`. The site's hero uses the defaults and looks as before.
+- Test: `TestRoundClockShowsTheEndAndMovesWhilePaused`.
+
 ### End of day, 19 December 2026: what changed today
 
 Order of work: Phase 2 contracts and simulator spike, the 12 Linux challenges, the full simulator and nano, Phase 3, Phase 4, then the front end rework. Details of each part are in the entries below this one; this is the day in one place.

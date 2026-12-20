@@ -625,6 +625,16 @@ export interface components {
             endedAt?: string | null;
             frozen: boolean;
             nextReleaseNote?: string | null;
+            /**
+             * Format: date-time
+             * @description The planned start from config/event.yaml. The real start is the organisers' Start button.
+             */
+            plannedStartAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the round ends if it keeps running (start plus length plus pauses). Moves later while paused.
+             */
+            endsAt?: string | null;
         };
         Login: {
             /** Format: email */

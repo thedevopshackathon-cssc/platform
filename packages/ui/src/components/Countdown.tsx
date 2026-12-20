@@ -10,13 +10,23 @@ export type CountdownTarget = {
   display: string;
 };
 
+type UnitName = 'days' | 'hours' | 'minutes' | 'seconds';
+
 type CountdownProps = {
   targets: CountdownTarget[];
   builtAtIso: string;
-  units: { days: string; hours: string; minutes: string };
+  units: { days: string; hours: string; minutes: string; seconds?: string };
   endedText: string;
   // When false the label and date are kept for screen readers only.
   showLabels?: boolean;
+  // Which tiles to show, in order. The default is days, hours and minutes, as on the public site.
+  show?: UnitName[];
+  // Milliseconds to add to this computer's clock, so a screen follows the server's time instead of its own.
+  clockOffsetMs?: number;
+  // Hold the count at this moment instead of letting it run, for a paused round.
+  frozenAtIso?: string;
+  // "large" is for a projector or a TV.
+  size?: 'normal' | 'large';
 };
 
 function pad(value: number): string
@@ -24,13 +34,23 @@ function pad(value: number): string
   return String(value).padStart(2, '0');
 }
 
-// Counts down to the next milestone in days, hours and minutes. The label and the date
-// are real text, so the page is complete without JavaScript. The numbers appear after
-// the page loads, and are hidden from screen readers so they do not announce every tick.
-export function Countdown({ targets, builtAtIso, units, endedText, showLabels = true }: CountdownProps)
+// Counts down to the next milestone. The label and the date are real text, so the page is complete without
+// JavaScript. The numbers appear after the page loads, and are hidden from screen readers so they do not
+// announce every tick. One component serves the public site, the venue screen and anything else that needs a clock.
+export function Countdown({
+  targets,
+  builtAtIso,
+  units,
+  endedText,
+  showLabels = true,
+  show = ['days', 'hours', 'minutes'],
+  clockOffsetMs = 0,
+  frozenAtIso,
+  size = 'normal',
+}: CountdownProps)
 {
   const now = useNow();
-  const reference = now ?? Date.parse(builtAtIso);
+  const reference = frozenAtIso ? Date.parse(frozenAtIso) : (now ?? Date.parse(builtAtIso)) + clockOffsetMs;
   const next = targets.find((target) => Date.parse(target.iso) > reference);
 
   if (!next)
@@ -40,20 +60,23 @@ export function Countdown({ targets, builtAtIso, units, endedText, showLabels = 
 
   // Until the browser has the real time, show zeros. The numbers are hidden then, and
   // this keeps the server HTML and the first browser render identical.
-  const remainingMinutes = now === null ? 0 : Math.max(0, Math.floor((Date.parse(next.iso) - now) / 60000));
-  const parts = [
-    { key: 'days', value: Math.floor(remainingMinutes / 1440), label: units.days },
-    { key: 'hours', value: Math.floor((remainingMinutes % 1440) / 60), label: units.hours },
-    { key: 'minutes', value: remainingMinutes % 60, label: units.minutes },
-  ];
+  const ready = now !== null || Boolean(frozenAtIso);
+  const remainingSeconds = ready ? Math.max(0, Math.floor((Date.parse(next.iso) - reference) / 1000)) : 0;
+  const values: Record<UnitName, number> = {
+    days: Math.floor(remainingSeconds / 86400),
+    hours: show.includes('days') ? Math.floor((remainingSeconds % 86400) / 3600) : Math.floor(remainingSeconds / 3600),
+    minutes: Math.floor((remainingSeconds % 3600) / 60),
+    seconds: remainingSeconds % 60,
+  };
+  const parts = show.map((key) => ({ key, value: values[key], label: units[key] ?? '' }));
 
   return (
-    <div className="countdown">
+    <div className={size === 'large' ? 'countdown countdown--large' : 'countdown'}>
       <p className={showLabels ? 'countdown__label' : 'sr-only'}>{next.label}</p>
       <p className={showLabels ? 'countdown__date' : 'sr-only'}>
         <time dateTime={next.iso}>{next.display}</time>
       </p>
-      <ul className="countdown__units" data-ready={now !== null} aria-hidden="true">
+      <ul className="countdown__units" data-ready={ready} aria-hidden="true">
         {parts.map((part) => (
           <li key={part.key} className="countdown__unit">
             <span className="countdown__number">{pad(part.value)}</span>

@@ -98,6 +98,38 @@
   color: var(--color-accent);
 }
 
+/* The venue screen: the same tiles, much bigger. */
+.countdown--large {
+  gap: 1rem;
+}
+
+.countdown--large .countdown__label {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3.4vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+}
+
+.countdown--large .countdown__date {
+  font-size: clamp(1rem, 1.6vw, 1.4rem);
+}
+
+.countdown--large .countdown__units {
+  gap: clamp(0.8rem, 2vw, 2rem);
+  margin-top: 1.5rem;
+}
+
+.countdown--large .countdown__number {
+  min-width: clamp(7rem, 20vw, 17rem);
+  font-size: clamp(4.4rem, 13vw, 11rem);
+  border-radius: 1.4rem;
+}
+
+.countdown--large .countdown__unit-label {
+  font-size: clamp(0.9rem, 1.6vw, 1.5rem);
+}
+
 .countdown__ended {
   font-family: var(--font-display);
   font-stretch: 78%;

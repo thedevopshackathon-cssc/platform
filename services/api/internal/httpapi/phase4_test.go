@@ -263,3 +263,69 @@ func TestAdminResetsMachinesButKeepsPoints(t *testing.T) {
 		t.Fatalf("points must stay, got %v", got)
 	}
 }
+
+// The countdown screen needs the time left. It comes from the start, the round length in config/event.yaml and every pause,
+// and it is public, so the leaderboard host can show it.
+func TestRoundClockShowsTheEndAndMovesWhilePaused(t *testing.T) {
+	database := newDatabase(t)
+	harness := start(t, database)
+	admin := harness.loginAdmin()
+	viewer := harness.newClient()
+
+	roundOf := func() map[string]any {
+		status, body, _ := viewer.call("GET", "/event", nil)
+		expect(t, status, 200, body)
+
+		return body["rounds"].([]any)[0].(map[string]any)
+	}
+	instant := func(round map[string]any, key string) time.Time {
+		text, _ := round[key].(string)
+		moment, err := time.Parse(time.RFC3339Nano, text)
+		if err != nil {
+			t.Fatalf("%s must be a time, got %v: %v", key, round[key], err)
+		}
+
+		return moment
+	}
+
+	// Before the start: a planned start, but no end yet.
+	before := roundOf()
+	if before["endsAt"] != nil {
+		t.Fatalf("a round that has not started has no end time: %v", before)
+	}
+	instant(before, "plannedStartAt")
+
+	status, body, _ := admin.call("POST", "/admin/rounds/1/start", nil)
+	expect(t, status, 200, body)
+	running := roundOf()
+	length := instant(running, "endsAt").Sub(instant(running, "startedAt"))
+	if length != time.Duration(3.5*float64(time.Hour)) {
+		t.Fatalf("round 1 lasts 3.5 hours in config/event.yaml, the clock says %v", length)
+	}
+
+	// A pause: while paused the end keeps moving later, and after the resume it stays where the pause left it.
+	status, body, _ = admin.call("POST", "/admin/rounds/1/pause", nil)
+	expect(t, status, 200, body)
+	time.Sleep(2200 * time.Millisecond)
+	paused := roundOf()
+	if !instant(paused, "endsAt").After(instant(running, "endsAt").Add(2 * time.Second)) {
+		t.Fatalf("a paused round pushes its end later: %v then %v", running["endsAt"], paused["endsAt"])
+	}
+	status, body, _ = admin.call("POST", "/admin/rounds/1/resume", nil)
+	expect(t, status, 200, body)
+	resumed := roundOf()
+	first := instant(resumed, "endsAt")
+	time.Sleep(1100 * time.Millisecond)
+	if !instant(roundOf(), "endsAt").Equal(first) {
+		t.Fatalf("a running round keeps its end time still")
+	}
+	if first.Sub(instant(running, "endsAt")) < 2*time.Second {
+		t.Fatalf("the two paused seconds must be added to the end: %v", first.Sub(instant(running, "endsAt")))
+	}
+
+	status, body, _ = admin.call("POST", "/admin/rounds/1/end", nil)
+	expect(t, status, 200, body)
+	if roundOf()["endsAt"] != nil {
+		t.Fatalf("an ended round has no end time to count down to")
+	}
+}

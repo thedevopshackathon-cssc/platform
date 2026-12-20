@@ -303,11 +303,16 @@ type RoundState struct {
 	EndedAt   *time.Time
 	Frozen    bool
 	NextNote  *string
+	// PlannedStart is the date from config/event.yaml, for the countdown before the round starts.
+	PlannedStart *time.Time
+	// EndsAt is when the round ends if nothing else is paused: the start plus the round length plus every pause so far.
+	// While the round is paused it moves later by the second, so the time left stays put.
+	EndsAt *time.Time
 }
 
 // RoundStates returns both rounds.
 func (service *Service) RoundStates(ctx context.Context) ([]RoundState, error) {
-	rows, err := service.Store.Pool.Query(ctx, `SELECT round, status, started_at, ended_at, frozen, next_release_note FROM round_state ORDER BY round`)
+	rows, err := service.Store.Pool.Query(ctx, `SELECT round, status, started_at, ended_at, frozen, next_release_note, paused_at, paused_seconds FROM round_state ORDER BY round`)
 	if err != nil {
 		return nil, err
 	}
@@ -315,13 +320,37 @@ func (service *Service) RoundStates(ctx context.Context) ([]RoundState, error) {
 	states := []RoundState{}
 	for rows.Next() {
 		var state RoundState
-		if err := rows.Scan(&state.Round, &state.Status, &state.StartedAt, &state.EndedAt, &state.Frozen, &state.NextNote); err != nil {
+		var pausedAt *time.Time
+		var pausedSeconds int
+		if err := rows.Scan(&state.Round, &state.Status, &state.StartedAt, &state.EndedAt, &state.Frozen, &state.NextNote, &pausedAt, &pausedSeconds); err != nil {
 			return nil, err
 		}
+		state.PlannedStart, state.EndsAt = service.roundClock(state, pausedAt, pausedSeconds)
 		states = append(states, state)
 	}
 
 	return states, rows.Err()
+}
+
+// roundClock works out the planned start and the end time of one round for the countdown screens.
+func (service *Service) roundClock(state RoundState, pausedAt *time.Time, pausedSeconds int) (*time.Time, *time.Time) {
+	settings := service.Config.Event.Round1
+	if state.Round == 2 {
+		settings = service.Config.Event.Round2
+	}
+	var planned *time.Time
+	if !settings.PlannedStart.IsZero() {
+		planned = &settings.PlannedStart
+	}
+	if state.StartedAt == nil || state.Status == "ended" || settings.DurationHours <= 0 {
+		return planned, nil
+	}
+	ends := state.StartedAt.Add(time.Duration(settings.DurationHours*float64(time.Hour)) + time.Duration(pausedSeconds)*time.Second)
+	if pausedAt != nil && state.Status == "paused" {
+		ends = ends.Add(time.Since(*pausedAt))
+	}
+
+	return planned, &ends
 }
 
 // RoundAction starts, pauses, resumes or ends a round, or freezes the leaderboard.
@@ -356,7 +385,10 @@ func (service *Service) RoundAction(ctx context.Context, adminID string, round i
 		tag, err := service.Store.Pool.Exec(ctx, `
 			UPDATE round_state SET status = $3,
 			    started_at = CASE WHEN $3 = 'running' AND started_at IS NULL THEN now() ELSE started_at END,
-			    ended_at = CASE WHEN $3 = 'ended' THEN now() ELSE ended_at END
+			    ended_at = CASE WHEN $3 = 'ended' THEN now() ELSE ended_at END,
+			    paused_seconds = CASE WHEN $2 = 'paused' AND $3 = 'running' AND paused_at IS NOT NULL
+			                          THEN paused_seconds + floor(extract(epoch FROM now() - paused_at))::int ELSE paused_seconds END,
+			    paused_at = CASE WHEN $3 = 'paused' THEN now() ELSE NULL END
 			WHERE round = $1 AND ($2 = '' OR status = $2) AND status <> 'ended'`, round, change[0], change[1])
 		if err != nil {
 			return nil, err
