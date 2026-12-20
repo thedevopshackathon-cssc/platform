@@ -488,6 +488,21 @@
   color: var(--color-text-secondary);
 }
 
+.portal-task__story-link {
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.portal-task__story-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .portal-task__foot {
   display: flex;
   align-items: center;

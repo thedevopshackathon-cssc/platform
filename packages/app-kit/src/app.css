@@ -113,9 +113,39 @@ body {
   color: var(--color-text);
 }
 
+/* The same yellow underline that slides in on the public website menu, so every site menu behaves alike. */
+.ak-nav a,
+.ak-nav button {
+  position: relative;
+}
+
+.ak-nav a::after,
+.ak-nav button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.8rem 0.2rem;
+  height: 2px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ak-nav a:hover::after,
+.ak-nav button:hover::after,
+.ak-nav a[aria-current='page']::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ak-nav a::after,
+  .ak-nav button::after {
+    transition: none;
+  }
+}
+
 .ak-nav a[aria-current='page'] {
   color: var(--color-text);
-  background: var(--color-surface);
 }
 
 .ak-header__actions a {

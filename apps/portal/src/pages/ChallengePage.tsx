@@ -126,7 +126,13 @@ export function ChallengePage()
         <div className="portal-task__body">
           <p className="portal-task__title">
             <Badge tone={challenge.difficulty}>{challenge.difficulty}</Badge>
-            <span>{challenge.title}</span>
+            {tab === 'task' && challenge.story ? (
+              <button type="button" className="portal-task__story-link" onClick={() => setTab('story')}>
+                Read the story for the background
+              </button>
+            ) : (
+              <span>{challenge.title}</span>
+            )}
           </p>
 
           {closedReason ? <Notice kind="info">{closedReason}</Notice> : null}
