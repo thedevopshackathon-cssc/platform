@@ -68,3 +68,27 @@
   letter-spacing: 0.06em;
   user-select: all;
 }
+
+/* One band per track in the challenge list, with a tick that picks every locked challenge of the track. */
+.admin-track-row th {
+  background: var(--color-raised);
+  border-top: 1px solid var(--color-border);
+  padding: 0.7rem 1rem;
+  text-align: left;
+}
+
+.admin-track-head {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.admin-track-pick {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 1rem;
+  font-weight: 700;
+  gap: 0.6rem;
+}

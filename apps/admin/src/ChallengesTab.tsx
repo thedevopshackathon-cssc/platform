@@ -3,6 +3,17 @@ import { ApiError, unwrap } from '@hackathon/api-client';
 import { AppButton, Badge, ConfirmDialog, Field, Notice, PageHead, Panel, Spinner, formatTime, useLoad } from '@hackathon/app-kit';
 import { api } from './api.ts';
 
+// The tracks in the order the event lists them, with the names organisers read.
+const TRACKS: { id: string; name: string }[] = [
+  { id: 'linux', name: 'Linux' },
+  { id: 'docker', name: 'Docker' },
+  { id: 'kubernetes', name: 'Kubernetes' },
+  { id: 'cicd', name: 'CI/CD' },
+  { id: 'networking', name: 'Networking and web servers' },
+  { id: 'incident', name: 'Incident triage' },
+];
+const DIFFICULTY_ORDER: Record<string, number> = { easy: 0, medium: 1, hard: 2 };
+
 // Release challenges. Releasing is one way: a released challenge stays open for every team.
 export function ChallengesTab()
 {
@@ -25,6 +36,40 @@ export function ChallengesTab()
 
   const list = useMemo(() => challenges.data ?? [], [challenges.data]);
   const chosen = useMemo(() => list.filter((item) => selected.has(item.id)), [list, selected]);
+
+  // The challenges grouped by track, easy ones first inside each track. A track with no challenges is left out.
+  const groups = useMemo(() =>
+  {
+    const known = TRACKS.map((track) => track.id);
+    const names = new Map(TRACKS.map((track) => [track.id, track.name]));
+    const trackIds = [...known, ...Array.from(new Set(list.map((item) => item.track))).filter((id) => !known.includes(id))];
+
+    return trackIds
+      .map((id) => ({
+        id,
+        name: names.get(id) ?? id,
+        items: list
+          .filter((item) => item.track === id)
+          .sort((
+            left,
+            right,
+          ) => (DIFFICULTY_ORDER[left.difficulty] ?? 3) - (DIFFICULTY_ORDER[right.difficulty] ?? 3) || left.title.localeCompare(right.title)),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [list]);
+
+  // Ticks or clears every locked challenge of one track.
+  const toggleTrack = (
+    ids: string[],
+    on: boolean,
+  ) => setSelected((current) =>
+  {
+    const next = new Set(current);
+
+    ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+
+    return next;
+  });
 
   const toggle = (id: string) => setSelected((current) =>
   {
@@ -103,7 +148,6 @@ export function ChallengesTab()
                 <span className="ak-visually-hidden">Select</span>
               </th>
               <th scope="col">Challenge</th>
-              <th scope="col">Track</th>
               <th scope="col">Difficulty</th>
               <th scope="col">Points</th>
               <th scope="col">State</th>
@@ -111,27 +155,47 @@ export function ChallengesTab()
               <th scope="col">Solved</th>
             </tr>
           </thead>
-          <tbody>
-            {list.map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <input type="checkbox" aria-label={`Select ${item.id}`} disabled={item.released} checked={selected.has(item.id)} onChange={() => toggle(item.id)} />
-                </td>
-                <td>
-                  <strong>{item.title}</strong>
-                  <div className="admin-muted">{item.id}</div>
-                </td>
-                <td>{item.track}</td>
-                <td>
-                  <Badge tone={item.difficulty}>{item.difficulty}</Badge>
-                </td>
-                <td>{item.points}</td>
-                <td>{item.released ? <Badge tone="success">Released {formatTime(item.releasedAt)}</Badge> : <Badge>Locked</Badge>}</td>
-                <td>{item.teamsOpened ?? 0}</td>
-                <td>{item.teamsSolved ?? 0}</td>
-              </tr>
-            ))}
-          </tbody>
+          {groups.map((group) =>
+          {
+            const locked = group.items.filter((item) => !item.released).map((item) => item.id);
+            const allChosen = locked.length > 0 && locked.every((id) => selected.has(id));
+
+            return (
+              <tbody key={group.id}>
+                <tr className="admin-track-row">
+                  <th scope="colgroup" colSpan={7}>
+                    <div className="admin-track-head">
+                      <label className="admin-track-pick">
+                        <input type="checkbox" aria-label={`Select every locked ${group.name} challenge`} disabled={locked.length === 0} checked={allChosen} onChange={(event) => toggleTrack(locked, event.target.checked)} />
+                        <span>{group.name}</span>
+                      </label>
+                      <span className="admin-muted">
+                        {group.items.length - locked.length} of {group.items.length} released
+                      </span>
+                    </div>
+                  </th>
+                </tr>
+                {group.items.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <input type="checkbox" aria-label={`Select ${item.id}`} disabled={item.released} checked={selected.has(item.id)} onChange={() => toggle(item.id)} />
+                    </td>
+                    <td>
+                      <strong>{item.title}</strong>
+                      <div className="admin-muted">{item.id}</div>
+                    </td>
+                    <td>
+                      <Badge tone={item.difficulty}>{item.difficulty}</Badge>
+                    </td>
+                    <td>{item.points}</td>
+                    <td>{item.released ? <Badge tone="success">Released {formatTime(item.releasedAt)}</Badge> : <Badge>Locked</Badge>}</td>
+                    <td>{item.teamsOpened ?? 0}</td>
+                    <td>{item.teamsSolved ?? 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            );
+          })}
         </table>
       </Panel>
 
