@@ -124,7 +124,7 @@ func cmdTput(c *cmd) result {
 		return result{out: "90\n"}
 	}
 	if len(c.args) > 0 && c.args[0] == "lines" {
-		return result{out: "30\n"}
+		return result{out: "24\n"}
 	}
 
 	return result{}

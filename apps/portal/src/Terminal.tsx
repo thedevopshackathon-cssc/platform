@@ -20,7 +20,7 @@ type TerminalViewProps = {
 };
 
 // The team's machine in the browser. Keystrokes go to the server, which edits the line and runs the commands. The screen is
-// fixed at 90 by 30, the size nano draws for, so wide tables such as docker ps fit.
+// fixed at 90 by 24, the size nano draws for, so wide tables such as docker ps fit.
 export function TerminalView({
   streamUrl,
   extra,
@@ -41,7 +41,7 @@ export function TerminalView({
     // Step 1: the screen, coloured from the theme.
     const screen = new Terminal({
       cols: 90,
-      rows: 30,
+      rows: 24,
       cursorBlink: true,
       fontFamily: cssVariable('--font-terminal') || cssVariable('--font-mono') || 'monospace',
       fontSize: 14,
@@ -75,7 +75,7 @@ export function TerminalView({
 
     element.addEventListener('mousedown', noSelect, true);
 
-    // Make the 90 by 30 screen fit the pane by adjusting the font size. The terminal measures its new letter size a moment
+    // Make the 90 by 24 screen fit the pane by adjusting the font size. The terminal measures its new letter size a moment
     // after a change, so the fit runs again on the next frames until the size stops changing.
     let frame = 0;
     const fitFont = (round = 0) =>
@@ -90,7 +90,7 @@ export function TerminalView({
       const current = screen.options.fontSize ?? 14;
       const widthScale = (element.clientWidth - 24) / grid.offsetWidth;
       const heightScale = element.clientHeight > 0 ? (element.clientHeight - 16) / grid.offsetHeight : widthScale;
-      const target = Math.max(9, Math.min(26, Math.floor(current * Math.min(widthScale, heightScale) * 10) / 10));
+      const target = Math.max(9, Math.min(30, Math.floor(current * Math.min(widthScale, heightScale) * 10) / 10));
 
       if (Math.abs(target - current) > 0.2)
       {

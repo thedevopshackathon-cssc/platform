@@ -980,7 +980,7 @@ Open (use the default until the human decides):
 
 ### 20 December 2026: browser test of the new tracks
 
-All 24 challenges were released and tested in the real portal. Docker challenge 1 was played from question 1 to 13 in the browser (25 of 25): typed answers, a wrong typed answer, a wrong multiple choice answer, a wrong container setting that failed the check, the correct fix, and `clear`. The CI/CD, Kubernetes and networking challenges were opened and played in the terminal (git, gh, kubectl events, `curl -v`, nano save at the new size, Reset machine with its confirmation, the Story tab, the pager with all six track labels). Found and fixed: the 80 column terminal wrapped `docker ps` and `kubectl` tables into a mess (the terminal is now 90 by 30, and nano, `tput` and `ls` follow it), and a vocabulary word that opens a sentence read "the Commissioner" in lower case (a capital letter is now added at the start of a sentence in prose; commands, paths and hostnames are untouched).
+All 24 challenges were released and tested in the real portal. Docker challenge 1 was played from question 1 to 13 in the browser (25 of 25): typed answers, a wrong typed answer, a wrong multiple choice answer, a wrong container setting that failed the check, the correct fix, and `clear`. The CI/CD, Kubernetes and networking challenges were opened and played in the terminal (git, gh, kubectl events, `curl -v`, nano save at the new size, Reset machine with its confirmation, the Story tab, the pager with all six track labels). Found and fixed: the 80 column terminal wrapped `docker ps` and `kubectl` tables into a mess (the terminal is now 90 by 24, and nano, `tput` and `ls` follow it), and a vocabulary word that opens a sentence read "the Commissioner" in lower case (a capital letter is now added at the start of a sentence in prose; commands, paths and hostnames are untouched).
 
 ### 20 December 2026: the other five tracks (research, simulator, 12 challenges)
 
@@ -1067,7 +1067,7 @@ Decisions taken (change them if wrong):
   no admin paths, the leaderboard host is read only). So cookies are never cross origin.
 - All api settings use the `HK_` prefix (`HK_DATABASE_URL` and so on) so another project's variables on a machine cannot leak in.
 - A team's seed is HMAC(session secret, team, challenge). Changing `HK_SESSION_SECRET` changes every machine; set it once.
-- The terminal is 90 by 30 (it was 80 by 24 until 20 December, when docker ps and kubectl tables wrapped into a mess) and the portal shrinks the font to fit it, because nano draws for that size.
+- The terminal is 90 by 24 (it was 80 by 24 until 20 December, when docker ps and kubectl tables wrapped into a mess) and the portal shrinks the font to fit it, because nano draws for that size.
 - Browsers treat Ctrl+X as cut, so the portal terminal sends it explicitly; Ctrl+C copies only when text is selected.
 - Verify is limited to about 2 a second per team (burst 6). Steps unlock in order in the screen only; the api accepts any step.
 - Hosting is still open. The images and compose file run on any Linux server with Docker.

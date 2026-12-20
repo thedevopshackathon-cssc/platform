@@ -31,7 +31,7 @@ Where an option or command is not supported it prints a realistic error. It neve
 ## The nano editor
 
 `nano FILE` (or `sudo nano FILE`) switches the session to keystroke mode: the client sends raw bytes and gets back ANSI screen
-updates (alternate screen, inverse title bar, 90 by 30, shortcut footer). Supported keys: typing and Enter, Backspace and Delete,
+updates (alternate screen, inverse title bar, 90 by 24, shortcut footer). Supported keys: typing and Enter, Backspace and Delete,
 arrows, Home, End, Page Up and Down (and Ctrl+A, E, Y, V, B, F, N, P), `^O` write out (with the file name prompt), `^X` exit
 (with the Save modified buffer question, Y, N, `^C`), `^K` cut line and `^U` paste, `^W` search, `^_` go to line (`line,column`),
 `^C` show position. `^G`, `^R`, `^T`, `^\` and `^J` show a "not available" message. Saving keeps the file's owner and mode and
@@ -42,7 +42,7 @@ arrive in two pieces are handled. Replay works, because the keystrokes are in th
 
 - `nano` (also `pico`) is a full screen editor, see below. `vim` and `vi` print a message pointing at nano.
 - No here-documents (`<<EOF`) and no job control (`&`, `fg`).
-- The screen is fixed at 90 by 30, and long lines are cut at the right edge with `$` instead of scrolling sideways.
+- The screen is fixed at 90 by 24, and long lines are cut at the right edge with `$` instead of scrolling sideways.
 - The shell takes whole typed lines. A web client has to do the line editing (echo, backspace, history) itself, and switch to raw
   keystrokes while `InEditor` is true.
 - `wc` only supports `-l`; `grep` has `-q -c -i -v` and `-r` is accepted but does not recurse; `find` supports the predicates used by the labs.
