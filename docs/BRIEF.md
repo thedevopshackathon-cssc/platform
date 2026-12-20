@@ -979,7 +979,7 @@ Decision changed: a release is no longer one-way. In the admin Challenges tab an
 ### 20 December 2026: the cooking page and the waiting scene
 
 - Admin, Round tab: "Show the cooking page" and "Show the challenges again". While the cooking page is on, the portal shows no challenges at all, released ones included, only the waiting scene (the detective owl at the case board) with "Big things are on the way . . .". The server hides the challenges too (list, open and verify are refused), so it is not only the screen. It is a plain switch on the round (`preparing`, migration 0004), unlike a release it can be undone, and nobody loses progress. Tested in `TestCookingPageHidesEveryChallengeUntilItIsSwitchedOff`.
-- Portal list: every challenge of the round that is not open yet gets a locked tile with the same scene, so the list always shows the whole round (the round reports `challengeCount`). The leaderboard shows the scene when no points are scored. The scene is `InvestigationScene` in `packages/ui`.
+- Portal list: only open challenges are shown, so a challenge that is taken back disappears as if it was never there and the pages close up (no locked tiles; the earlier locked tile idea was dropped on 20 December). With nothing open the list shows the waiting scene. The leaderboard shows the scene when no points are scored. The scene is `InvestigationScene` in `packages/ui`.
 
 ### 20 December 2026: stories, admin grouping and a design critique
 

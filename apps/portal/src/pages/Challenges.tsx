@@ -19,7 +19,7 @@ const trackNames: Record<string, string> = {
   incident: 'Incident triage',
 };
 
-// What a locked tile says.
+// What the waiting scene says.
 const bigThings = 'Big things are on the way';
 
 export function Challenges()
@@ -54,19 +54,10 @@ export function Challenges()
     left,
     right,
   ) => order[left.difficulty] - order[right.difficulty] || left.title.localeCompare(right.title));
-  // Every challenge of the round that is not open yet gets a locked tile after the open ones, so the page always shows the whole round.
-  const lockedCount = Math.max(0, (round?.challengeCount ?? 0) - challenges.length);
-  const tiles: ({ kind: 'open'; challenge: Summary } | { kind: 'locked'; key: string })[] = [
-    ...challenges.map((challenge) => ({ kind: 'open' as const, challenge })),
-    ...Array.from({ length: lockedCount }, (
-      blank,
-      index,
-    ) => ({ kind: 'locked' as const, key: `locked-${index}` })),
-  ];
-  const pages = Math.max(1, Math.ceil(tiles.length / perPage));
+  const pages = Math.max(1, Math.ceil(challenges.length / perPage));
   const cooking = Boolean(round?.preparing);
   const page = Math.min(Math.max(Number(search.get('page')) || 1, 1), pages);
-  const visible = tiles.slice((page - 1) * perPage, page * perPage);
+  const visible = challenges.slice((page - 1) * perPage, page * perPage);
 
   // While an organiser has the cooking page on, nothing else is shown: no heading, no tiles, only the waiting scene.
   if (cooking)
@@ -91,14 +82,16 @@ export function Challenges()
       {list.loading && !list.data ? <Spinner /> : null}
       {list.error ? <Notice kind="error">{list.error.message}</Notice> : null}
 
+      {list.data && list.data.length === 0 && !round?.preparing ? (
+        <div className="portal-cooking">
+          <InvestigationScene title={bigThings} />
+        </div>
+      ) : null}
+
       <div className="portal-cards">
-        {visible.map((tile) => (tile.kind === 'open' ? (
-          <ChallengeCard key={tile.challenge.id} challenge={tile.challenge} />
-        ) : (
-          <div key={tile.key} className="portal-card portal-card--locked">
-            <InvestigationScene compact title={bigThings} />
-          </div>
-        )))}
+        {visible.map((challenge) => (
+          <ChallengeCard key={challenge.id} challenge={challenge} />
+        ))}
       </div>
 
       <Pager page={page} pages={pages} onChange={(next) => setSearch(next === 1 ? {} : { page: String(next) })} />

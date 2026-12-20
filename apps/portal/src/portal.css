@@ -1046,18 +1046,6 @@
   }
 }
 
-/* A locked tile: the case board and the owl in the place of a challenge that is not open yet. It is not a link. */
-.portal-card--locked {
-  display: grid;
-  place-items: center;
-  cursor: default;
-}
-
-.portal-card--locked:hover {
-  transform: none;
-  border-color: var(--ak-line);
-}
-
 /* The cooking page: the waiting scene alone, in the middle of the screen. */
 .portal-cooking {
   display: grid;
