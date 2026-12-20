@@ -972,6 +972,29 @@ Open (use the default until the human decides):
 
 ## 19. Build log (update at the end of every phase)
 
+### End of day, 20 December 2026
+
+Round 1 is complete and tested end to end. What exists: the public site, the portal (teams), the admin app, the leaderboard, the venue countdown screen, the Go API with the simulator, and 24 Round 1 challenges (Linux 12, Docker 4, Kubernetes 3, CI/CD 2, networking 2, incident 1), each with a Gotham story, a solution file with shortcuts and alternatives, and a manual test guide (`challenges-private/TEST-GUIDE.md`).
+
+Done today, in the order it happened (details in the entries below):
+- Dropped three Phase 4 leftovers, built the reusable countdown and the venue screen.
+- Researched common beginner problems for Docker, Kubernetes, CI/CD, networking and incident work; built 12 challenges and the simulator engines they need (docker, compose, kubectl, git, gh, GitHub Actions, curl, openssl, nginx proxying).
+- Rewrote all 24 stories, grouped the admin challenge list by track, ran an impeccable critique of the new screens and fixed it.
+- Played all 24 challenges through the real portal page with the test team's own values (25 of 25 each), plus wrong answers and several break paths. Bugs found and fixed: long pastes refused, wide tables wrapped, lowercase sentence starts, a page overflow with announcements, small click targets.
+- Terminal: 90 by 24, a narrower terminal font, coloured prompt, tab header, 3 to 5 split with the challenge panel, mistyped `gh`, `git` and `kubectl` words get "did you mean".
+- Waiting scene: a detective owl at a GCPD case board, "Big things are on the way . . .", used on the leaderboard (no scores) and the portal list (nothing open), and an admin switch, the cooking page, that hides every challenge from teams.
+- Take back: released challenges can be taken back from the admin list and released again later.
+- Menus in every app share the website's sliding underline; the leaderboard header uses plain links like the other apps.
+
+Decisions made today: AI use is allowed, so there is no review of fast or perfect attempts; support and release news go through the WhatsApp group (no health page, no "next release" note); no hints in Round 1; releases are reversible (take back); the cooking page is an organiser switch, not a timer.
+
+Plan for 21 December 2026:
+1. Owner plays the 24 challenges by hand with `TEST-GUIDE.md` and reports wording, fairness and difficulty problems; fix them. Decide the points (all are 25 now, so hard and easy pay the same).
+2. Close the one known gap: a terminal already open on a taken-back challenge keeps accepting typing until the page closes.
+3. Phase 1 leftovers on the public site: real dates, prizes, partners, rules and links; a transparent logo and a share image; branch protection in GitHub (owner); check the GitHub Actions run (the `gh` tool is not installed here).
+4. Hosting decision, then spike (b) (Docker, Sysbox and k3d start time on a real Linux server) and spike (c) (150 simultaneous connections on a bare server).
+5. Start Round 2: the runner for real machines, hints (Round 2 only), the 15 finals challenges.
+
 ### 20 December 2026: take back a release
 
 Decision changed: a release is no longer one-way. In the admin Challenges tab an organiser ticks released challenges and presses "Take back" (with a confirmation). Teams stop seeing them at once and cannot open them; points, progress and machines stay; releasing again brings everything back (the first-solver bonus window starts again from the new release, and a bonus already paid is not paid twice). Written to the audit log as `release.take_back`. Endpoint `POST /admin/releases/take-back`; test `TestTakeBackHidesAReleasedChallengeAndReleaseBringsItBack`. Section 17 of this brief still says releases are one-way in its older entries: this entry replaces them.
