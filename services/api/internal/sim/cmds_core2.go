@@ -203,7 +203,7 @@ func cmdLs(c *cmd) result {
 			for _, width := range columnWidth {
 				total += width + 2
 			}
-			if total-2 > 120 && columns > 1 {
+			if total-2 > 90 && columns > 1 {
 				continue
 			}
 			for row := 0; row < rows; row++ {

@@ -29,7 +29,7 @@ type editorPrompt struct {
 
 const (
 	screenRows = 30
-	screenCols = 120
+	screenCols = 90
 	textRows   = 26
 )
 
@@ -440,7 +440,7 @@ func (editor *Editor) search(text string) {
 	editor.message = fmt.Sprintf("[ \"%s\" not found ]", text)
 }
 
-// render draws the whole 120 by 30 screen and places the cursor.
+// render draws the whole 90 by 30 screen and places the cursor.
 func (editor *Editor) render() string {
 	// Keep the cursor row inside the window.
 	if editor.row < editor.top {
