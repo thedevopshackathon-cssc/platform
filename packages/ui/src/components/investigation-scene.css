@@ -1,0 +1,321 @@
+.scene {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  padding-block: clamp(1.5rem, 5vw, 3rem);
+  text-align: center;
+}
+
+.scene__art {
+  width: min(100%, 30rem);
+  height: auto;
+  overflow: visible;
+}
+
+.scene__board {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 2;
+}
+
+.scene__paper {
+  fill: var(--color-raised);
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.5;
+}
+
+.scene__ink {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.scene__unknown {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 5;
+}
+
+.scene__question {
+  fill: var(--color-accent);
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.scene__string {
+  fill: none;
+  stroke: var(--color-error);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.scene__pin {
+  fill: var(--color-error);
+  stroke: #fff;
+  stroke-opacity: 0.55;
+  stroke-width: 1.4;
+}
+
+.scene__glass {
+  transform: translate(266px, 156px);
+}
+
+.scene__lens {
+  fill: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  stroke: var(--color-text);
+  stroke-width: 3;
+}
+
+.scene__handle {
+  stroke: var(--color-text);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.scene__desk {
+  stroke: var(--color-border);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.scene__beam {
+  transform-origin: 210px -60px;
+}
+
+.scene__steam {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.scene__title {
+  margin-top: 0.4rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.scene__body {
+  max-width: 44ch;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+}
+
+.scene__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.scene__dots {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.scene__dots i {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene__beam {
+    animation: scene-sway 7s ease-in-out infinite alternate;
+  }
+
+  .scene__card {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: scene-card 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .scene__card--one {
+    animation-delay: 0.2s;
+  }
+
+  .scene__card--two {
+    animation-delay: 0.5s;
+  }
+
+  .scene__card--three {
+    animation-delay: 0.8s;
+  }
+
+  .scene__card--four {
+    animation-delay: 2.9s;
+  }
+
+  .scene__card--four .scene__question {
+    animation: scene-flicker 2.6s steps(1) infinite 3.6s;
+  }
+
+  .scene__string {
+    animation: scene-pull 2.6s ease-in-out 1.2s both;
+  }
+
+  .scene__pin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: scene-pin 2.4s ease-in-out infinite;
+  }
+
+  .scene__pin--b {
+    animation-delay: 0.4s;
+  }
+
+  .scene__pin--c {
+    animation-delay: 0.8s;
+  }
+
+  .scene__pin--d {
+    animation-delay: 1.2s;
+  }
+
+  .scene__glass {
+    animation: scene-look 9s ease-in-out infinite;
+  }
+
+  .scene__steam {
+    animation: scene-steam 3s ease-in infinite;
+  }
+
+  .scene__steam--two {
+    animation-delay: 1s;
+  }
+
+  .scene__steam--three {
+    animation-delay: 2s;
+  }
+
+  .scene__dots i {
+    animation: scene-dot 1.2s ease-in-out infinite;
+  }
+
+  .scene__dots i:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .scene__dots i:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+}
+
+@keyframes scene-sway {
+  from {
+    transform: rotate(-3deg);
+    opacity: 0.8;
+  }
+
+  to {
+    transform: rotate(3deg);
+    opacity: 1;
+  }
+}
+
+@keyframes scene-card {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes scene-pull {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes scene-pin {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes scene-look {
+  0% {
+    transform: translate(100px, 150px);
+  }
+
+  35% {
+    transform: translate(238px, 112px);
+  }
+
+  65% {
+    transform: translate(300px, 150px);
+  }
+
+  100% {
+    transform: translate(100px, 150px);
+  }
+}
+
+@keyframes scene-flicker {
+  0%,
+  72% {
+    opacity: 1;
+  }
+
+  76%,
+  84% {
+    opacity: 0.25;
+  }
+
+  80%,
+  88%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes scene-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  35% {
+    opacity: 0.55;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes scene-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}

@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { unwrap, type Schemas } from '@hackathon/api-client';
-import { Badge, Notice, Pager, Panel, Spinner, openEventStream, useLoad } from '@hackathon/app-kit';
+import { Badge, Notice, Pager, Spinner, openEventStream, useLoad } from '@hackathon/app-kit';
+import { InvestigationScene } from '@hackathon/ui';
 import { api } from '../api.ts';
 
 type Summary = Schemas['ChallengeSummary'];
@@ -58,7 +59,7 @@ export function Challenges()
     <>
       <h1 className="portal-heading">Challenges</h1>
 
-      {round && round.status !== 'running' ? (
+      {round && round.status !== 'running' && !(list.data && list.data.length === 0) ? (
         <Notice kind="info">
           {round.status === 'not_started' ? 'The round has not started yet.' : round.status === 'paused' ? 'The round is paused.' : 'The round has ended.'}
         </Notice>
@@ -68,9 +69,11 @@ export function Challenges()
       {list.error ? <Notice kind="error">{list.error.message}</Notice> : null}
 
       {list.data && list.data.length === 0 ? (
-        <Panel>
-          <p>Nothing is open yet. Challenges open when the organisers release them.</p>
-        </Panel>
+        <InvestigationScene
+          title="The GCPD is preparing the next case"
+          body="Nothing is open yet. Challenges appear here the moment the organisers release them, and this page updates by itself."
+          status="Investigating"
+        />
       ) : null}
 
       <div className="portal-cards">

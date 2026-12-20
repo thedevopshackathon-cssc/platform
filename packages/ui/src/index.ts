@@ -8,6 +8,7 @@ export { Countdown, type CountdownTarget } from './components/Countdown.tsx';
 export { Reveal } from './components/Reveal.tsx';
 export { PhotoStrip, type StripPhoto } from './components/PhotoStrip.tsx';
 export { EmptyState } from './components/EmptyState.tsx';
+export { InvestigationScene } from './components/InvestigationScene.tsx';
 
 export { ParticleText } from './effects/ParticleText.tsx';
 export { RevealMesh } from './effects/RevealMesh.tsx';

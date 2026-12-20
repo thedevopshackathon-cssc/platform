@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ArrowsDownUp, Globe, GraduationCap, MagnifyingGlass
 import type { Schemas } from '@hackathon/api-client';
 import theme from 'virtual:app-theme';
 import { Notice, Pager, Shell, openEventStream } from '@hackathon/app-kit';
+import { InvestigationScene } from '@hackathon/ui';
 
 type Board = Schemas['Leaderboard'];
 type Row = Board['rows'][number];
@@ -119,7 +120,13 @@ export function App()
           </ol>
         ) : null}
 
-        {board && board.rows.length === 0 ? <Notice>No points scored yet. The first team to solve a step will appear here.</Notice> : null}
+        {board && board.rows.length === 0 ? (
+          <InvestigationScene
+            title="The case files are still closed"
+            body="No points have been scored yet. The first team to solve a step will appear here, and the board updates by itself."
+            status="The GCPD is watching"
+          />
+        ) : null}
         {board && board.rows.length > 0 && shown.length === 0 ? <Notice>No team is called "{search.trim()}".</Notice> : null}
 
         {visible.length > 0 ? (
