@@ -49,8 +49,52 @@ type MachineSpec struct {
 	Fill      []FillSpec             `yaml:"fill"`
 	Archives  []ArchiveSpec          `yaml:"archives"`
 	Firewall  *FirewallSpec          `yaml:"firewall"`
+	Docker    *DockerSpec            `yaml:"docker"`
 	Resolver  *ResolverSpec          `yaml:"resolver"`
 	SSHKey    *SSHKeySpec            `yaml:"ssh_keypair"`
+}
+
+// DockerSpec is the Docker state at the start: images known to the machine, containers, volumes.
+type DockerSpec struct {
+	Images     []DockerImageSpec     `yaml:"images"`
+	Containers []DockerContainerSpec `yaml:"containers"`
+	Volumes    []string              `yaml:"volumes"`
+	Networks   []string              `yaml:"networks"`
+}
+
+// DockerImageSpec is one image. Local defaults to true; an image that is not local can still be pulled.
+type DockerImageSpec struct {
+	Ref        string            `yaml:"ref"`
+	SizeMB     int               `yaml:"size_mb"`
+	Local      *bool             `yaml:"local"`
+	User       string            `yaml:"user"`
+	WorkDir    string            `yaml:"workdir"`
+	Env        map[string]string `yaml:"env"`
+	Cmd        []string          `yaml:"cmd"`
+	Entrypoint []string          `yaml:"entrypoint"`
+	Expose     []string          `yaml:"expose"`
+	Files      map[string]string `yaml:"files"`
+	AgeDays    int               `yaml:"age_days"`
+}
+
+// DockerContainerSpec is one container at the start. A container that is not running was stopped with ExitCode.
+type DockerContainerSpec struct {
+	Name      string            `yaml:"name"`
+	Image     string            `yaml:"image"`
+	Env       map[string]string `yaml:"env"`
+	Ports     []string          `yaml:"ports"`
+	Mounts    []string          `yaml:"mounts"`
+	Restart   string            `yaml:"restart"`
+	User      string            `yaml:"user"`
+	Network   string            `yaml:"network"`
+	Aliases   []string          `yaml:"aliases"`
+	Cmd       []string          `yaml:"cmd"`
+	Running   *bool             `yaml:"running"`
+	State     string            `yaml:"state"`
+	ExitCode  int               `yaml:"exit_code"`
+	Logs      []string          `yaml:"logs"`
+	UpMinutes int               `yaml:"up_minutes"`
+	Memory    string            `yaml:"memory"`
 }
 
 // UserSpec is one account (or several, with repeat).
@@ -168,7 +212,11 @@ func LoadChallenge(directory string, id string) (*Challenge, error) {
 	if !challengeIDPattern.MatchString(id) {
 		return nil, fmt.Errorf("sim: invalid challenge id %q", id)
 	}
-	data, err := os.ReadFile(filepath.Join(directory, id+".yaml"))
+	file, err := ChallengeFile(directory, id)
+	if err != nil {
+		return nil, fmt.Errorf("sim: read challenge %s: %w", id, err)
+	}
+	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, fmt.Errorf("sim: read challenge %s: %w", id, err)
 	}
@@ -179,6 +227,41 @@ func LoadChallenge(directory string, id string) (*Challenge, error) {
 	}
 
 	return &challenge, nil
+}
+
+// TrackDirs lists the folders that hold challenge files: the folder given, plus its sibling track folders
+// (linux, docker, kubernetes and so on) that contain challenge files. The solutions and research folders are never challenges.
+func TrackDirs(directory string) []string {
+	dirs := []string{directory}
+	parent := filepath.Dir(directory)
+	entries, err := os.ReadDir(parent)
+	if err != nil {
+		return dirs
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() || name == "solutions" || name == "research" || strings.HasPrefix(name, ".") || filepath.Join(parent, name) == filepath.Clean(directory) {
+			continue
+		}
+		files, err := filepath.Glob(filepath.Join(parent, name, "*.yaml"))
+		if err == nil && len(files) > 0 {
+			dirs = append(dirs, filepath.Join(parent, name))
+		}
+	}
+
+	return dirs
+}
+
+// ChallengeFile finds the file of one challenge in any track folder.
+func ChallengeFile(directory string, id string) (string, error) {
+	for _, dir := range TrackDirs(directory) {
+		candidate := filepath.Join(dir, id+".yaml")
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate, nil
+		}
+	}
+
+	return "", fmt.Errorf("no challenge file %s.yaml", id)
 }
 
 // LoadVocab reads the vocab map of a theme pack.

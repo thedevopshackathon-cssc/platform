@@ -50,6 +50,9 @@ func (live *liveSession) answerValue(step Step) (string, error) {
 	name, argument, _ := strings.Cut(strings.TrimSuffix(step.AnswerFrom, ")"), "(")
 	argument = strings.TrimSpace(live.values.Text(argument))
 	machine := live.machine
+	if text, handled := live.dockerAnswer(name, argument, step); handled {
+		return text, nil
+	}
 
 	switch name {
 	case "seed":

@@ -38,6 +38,7 @@ type Machine struct {
 	Baseline    map[string]string // path to content hash at start, for file_unchanged
 	CronWrote   map[string]time.Time
 	Nginx       *NginxState
+	Docker      *DockerState
 	ChallengeID string
 	Values      Values
 	Seed        int64

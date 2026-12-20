@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -61,7 +60,11 @@ func (service *Service) SyncCatalog(ctx context.Context) error {
 		return err
 	}
 	for _, challenge := range challenges {
-		file, err := os.ReadFile(filepath.Join(service.Config.ChallengeDir, challenge.ID+".yaml"))
+		path, err := service.Sim.FilePath(challenge.ID)
+		if err != nil {
+			return err
+		}
+		file, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}

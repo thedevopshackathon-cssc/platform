@@ -32,6 +32,9 @@ func (live *liveSession) args(value any) map[string]any {
 func (live *liveSession) leaf(name string, argument any) (bool, error) {
 	machine := live.machine
 	arguments := live.args(argument)
+	if handled, passed := live.dockerLeaf(name, argument); handled {
+		return passed, nil
+	}
 	switch name {
 	case "all":
 		for _, child := range argument.([]any) {

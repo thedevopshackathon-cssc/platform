@@ -245,6 +245,13 @@ func (machine *Machine) httpGet(host string, port int, fromOutside bool) httpRes
 			if listen.Port != port || (fromOutside && listen.Addr != "0.0.0.0") {
 				continue
 			}
+			if proc.Name == "docker-proxy" && machine.Docker != nil {
+				if served, ok := machine.Docker.serve(port); ok {
+					return served
+				}
+
+				continue
+			}
 			if proc.Name == "nginx" {
 				if code, body, ok := machine.nginxServe(port, fromOutside, host); ok {
 					return httpResult{Code: code, Body: body}

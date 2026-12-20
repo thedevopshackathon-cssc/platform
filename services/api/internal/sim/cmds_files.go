@@ -32,6 +32,7 @@ func init() {
 		builtins[program] = func(c *cmd) result { return accounts(c, program) }
 	}
 	registerExtra()
+	registerDocker()
 	builtins["passwd"] = cmdPasswd
 }
 
@@ -422,10 +423,25 @@ func chownCommon(c *cmd, name string, owner string, group string) result {
 	} else {
 		owner, group, _ = strings.Cut(spec, ":")
 	}
-	if owner != "" && machine.FindUser(owner) == nil {
+	// A number stands for a user id or a group id: it becomes that account's name when one exists, and stays a number otherwise.
+	if owner != "" && isNumber(owner) {
+		for _, user := range machine.Users {
+			if strconv.Itoa(user.UID) == owner {
+				owner = user.Name
+			}
+		}
+	}
+	if group != "" && isNumber(group) {
+		for groupName, id := range machine.Groups {
+			if strconv.Itoa(id) == group {
+				group = groupName
+			}
+		}
+	}
+	if owner != "" && machine.FindUser(owner) == nil && !isNumber(owner) {
 		return result{out: fmt.Sprintf("%s: invalid user: '%s'\n", name, spec), status: 1}
 	}
-	if group != "" {
+	if group != "" && !isNumber(group) {
 		if _, exists := machine.Groups[group]; !exists {
 			return result{out: fmt.Sprintf("%s: invalid group: '%s'\n", name, spec), status: 1}
 		}

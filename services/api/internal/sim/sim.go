@@ -477,23 +477,30 @@ func (sim *Sim) Preview(id string, seed int64) (*ChallengeInfo, error) {
 
 // Catalog lists the basic facts of every challenge file in the folder, for loading the database.
 func (sim *Sim) Catalog() ([]Challenge, error) {
-	entries, err := os.ReadDir(sim.config.ChallengeDir)
-	if err != nil {
-		return nil, err
-	}
 	found := []Challenge{}
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".yaml") {
-			continue
-		}
-		challenge, err := sim.challenge(strings.TrimSuffix(entry.Name(), ".yaml"))
+	for _, dir := range TrackDirs(sim.config.ChallengeDir) {
+		entries, err := os.ReadDir(dir)
 		if err != nil {
 			return nil, err
 		}
-		found = append(found, *challenge)
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".yaml") {
+				continue
+			}
+			challenge, err := sim.challenge(strings.TrimSuffix(entry.Name(), ".yaml"))
+			if err != nil {
+				return nil, err
+			}
+			found = append(found, *challenge)
+		}
 	}
 
 	return found, nil
+}
+
+// FilePath is the path of a challenge file, for the catalog loader.
+func (sim *Sim) FilePath(id string) (string, error) {
+	return ChallengeFile(sim.config.ChallengeDir, id)
 }
 
 // Prompt is the shell prompt of a session, for terminals that redraw the line.

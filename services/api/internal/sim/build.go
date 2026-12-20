@@ -144,6 +144,7 @@ func NewMachine(challenge *Challenge, values Values, seed int64) (*Machine, erro
 		}
 	}
 
+	machine.buildDocker(spec, values)
 	machine.buildNetwork(spec, values)
 	machine.buildServices(spec, values)
 	machine.buildProcesses(spec, values)
@@ -430,3 +431,91 @@ func (machine *Machine) generateLog(path string) string {
 const skelBashrc = "# ~/.bashrc: executed by bash(1) for non-login shells.\n\n# If not running interactively, don't do anything\ncase $- in\n    *i*) ;;\n      *) return;;\nesac\n\nHISTCONTROL=ignoreboth\nHISTSIZE=1000\nHISTFILESIZE=2000\n\nalias ll='ls -alF'\nalias la='ls -A'\nalias l='ls -CF'\n"
 
 const skelProfile = "# ~/.profile: executed by the command interpreter for login shells.\n\nif [ -n \"$BASH_VERSION\" ]; then\n    if [ -f \"$HOME/.bashrc\" ]; then\n\t. \"$HOME/.bashrc\"\n    fi\nfi\n"
+
+// buildDocker creates the Docker engine of a challenge: its images, then its containers (started in the order given).
+func (machine *Machine) buildDocker(spec MachineSpec, values Values) {
+	if spec.Docker == nil {
+		return
+	}
+	docker := newDockerState(machine)
+	machine.Docker = docker
+	machine.addGroup("docker")
+	if learner := machine.FindUser("learner"); learner != nil {
+		learner.Groups = append(learner.Groups, "docker")
+	}
+	for _, definition := range spec.Docker.Images {
+		image := &DockerImage{Ref: normalizeRef(values.Text(definition.Ref)), SizeMB: definition.SizeMB, Local: definition.Local == nil || *definition.Local, User: values.Text(definition.User), WorkDir: values.Text(definition.WorkDir), Env: map[string]string{}, Files: map[string]string{}, Created: machine.Now.Add(-time.Duration(max(definition.AgeDays, 1)) * 24 * time.Hour)}
+		for key, value := range definition.Env {
+			image.Env[key] = values.Text(value)
+		}
+		for _, word := range definition.Cmd {
+			image.Cmd = append(image.Cmd, values.Text(word))
+		}
+		for _, word := range definition.Entrypoint {
+			image.Entry = append(image.Entry, values.Text(word))
+		}
+		for file, content := range definition.Files {
+			image.Files[values.Text(file)] = values.Text(content)
+		}
+		for _, port := range definition.Expose {
+			image.Expose = append(image.Expose, atoi(values.Text(port)))
+		}
+		image.ID = docker.fakeID(image.Ref)
+		docker.Images[image.Ref] = image
+	}
+	for _, name := range spec.Docker.Volumes {
+		docker.volumeFor(values.Text(name))
+	}
+	for _, name := range spec.Docker.Networks {
+		docker.Networks[values.Text(name)] = &DockerNetwork{Name: values.Text(name), Subnet: fmt.Sprintf("172.%d.0.0/16", 18+len(docker.Networks))}
+	}
+	for _, definition := range spec.Docker.Containers {
+		container := &DockerContainer{ID: docker.fakeID(definition.Name), Name: values.Text(definition.Name), Image: normalizeRef(values.Text(definition.Image)), Env: map[string]string{}, Restart: firstNonEmpty(definition.Restart, "no"), Network: firstNonEmpty(values.Text(definition.Network), "bridge"), User: values.Text(definition.User), MemoryMB: parseMemory(definition.Memory), State: "created"}
+		for key, value := range definition.Env {
+			container.Env[key] = values.Text(value)
+		}
+		if image := docker.Images[container.Image]; image != nil {
+			for key, value := range image.Env {
+				if _, set := container.Env[key]; !set {
+					container.Env[key] = value
+				}
+			}
+			if container.User == "" {
+				container.User = image.User
+			}
+		}
+		for _, word := range definition.Cmd {
+			container.Cmd = append(container.Cmd, values.Text(word))
+		}
+		for _, text := range definition.Ports {
+			if port, problem := parsePort(values.Text(text)); problem == "" {
+				container.Ports = append(container.Ports, port)
+			}
+		}
+		for _, text := range definition.Mounts {
+			if mount, problem := docker.parseMount(values.Text(text), "/"); problem == "" {
+				container.Mounts = append(container.Mounts, mount)
+			}
+		}
+		for _, alias := range definition.Aliases {
+			container.Aliases = append(container.Aliases, values.Text(alias))
+		}
+		age := time.Duration(max(definition.UpMinutes, 1)) * time.Minute
+		container.Created = machine.Now.Add(-age - 5*time.Second)
+		docker.Containers = append(docker.Containers, container)
+		if definition.State == "created" {
+			continue
+		}
+		if definition.Running != nil && !*definition.Running {
+			container.State, container.ExitCode = "exited", definition.ExitCode
+			container.Started, container.Finished = machine.Now.Add(-age), machine.Now.Add(-age+20*time.Second)
+			for _, line := range definition.Logs {
+				container.log(values.Text(line))
+			}
+			continue
+		}
+		docker.run(container)
+		container.Started, container.Finished = machine.Now.Add(-age), machine.Now.Add(-age)
+		container.ReadyAt = container.Started.Add(time.Duration(container.ReadyAfter) * time.Second)
+	}
+}

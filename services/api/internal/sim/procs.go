@@ -37,6 +37,8 @@ type Proc struct {
 	RespawnedBy  string // cron file that starts it again
 	Unit         string // service that owns it
 	ServeDir     string // for a simple web server
+	// ContainerName is set on the docker-proxy process of a published port.
+	ContainerName string
 }
 
 func (machine *Machine) spawn(proc *Proc) *Proc {
@@ -117,6 +119,9 @@ func (machine *Machine) Advance(duration time.Duration) {
 	for elapsed := time.Duration(0); elapsed < duration; elapsed += time.Second {
 		machine.Now = machine.Now.Add(time.Second)
 		machine.restartDueServices()
+		if machine.Docker != nil {
+			machine.Docker.tick()
+		}
 		if machine.Now.Second() == 0 {
 			machine.runCron()
 		}
