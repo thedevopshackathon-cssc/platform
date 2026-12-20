@@ -121,10 +121,10 @@ func cmdTput(c *cmd) result {
 		return cmdClear(c)
 	}
 	if len(c.args) > 0 && c.args[0] == "cols" {
-		return result{out: "80\n"}
+		return result{out: "120\n"}
 	}
 	if len(c.args) > 0 && c.args[0] == "lines" {
-		return result{out: "24\n"}
+		return result{out: "30\n"}
 	}
 
 	return result{}

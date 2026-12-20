@@ -1057,7 +1057,7 @@ Decisions taken (change them if wrong):
   no admin paths, the leaderboard host is read only). So cookies are never cross origin.
 - All api settings use the `HK_` prefix (`HK_DATABASE_URL` and so on) so another project's variables on a machine cannot leak in.
 - A team's seed is HMAC(session secret, team, challenge). Changing `HK_SESSION_SECRET` changes every machine; set it once.
-- The terminal is 80 by 24 and the portal shrinks the font to fit it, because nano draws for that size.
+- The terminal is 120 by 30 (it was 80 by 24 until 20 December, when docker ps and kubectl tables wrapped into a mess) and the portal shrinks the font to fit it, because nano draws for that size.
 - Browsers treat Ctrl+X as cut, so the portal terminal sends it explicitly; Ctrl+C copies only when text is selected.
 - Verify is limited to about 2 a second per team (burst 6). Steps unlock in order in the screen only; the api accepts any step.
 - Hosting is still open. The images and compose file run on any Linux server with Docker.

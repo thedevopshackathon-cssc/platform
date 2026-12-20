@@ -28,9 +28,9 @@ type editorPrompt struct {
 }
 
 const (
-	screenRows = 24
-	screenCols = 80
-	textRows   = 20
+	screenRows = 30
+	screenCols = 120
+	textRows   = 26
 )
 
 // OpenEditor prepares an editor for a file. A message is returned instead when the editor cannot start.
@@ -440,7 +440,7 @@ func (editor *Editor) search(text string) {
 	editor.message = fmt.Sprintf("[ \"%s\" not found ]", text)
 }
 
-// render draws the whole 80 by 24 screen and places the cursor.
+// render draws the whole 120 by 30 screen and places the cursor.
 func (editor *Editor) render() string {
 	// Keep the cursor row inside the window.
 	if editor.row < editor.top {
