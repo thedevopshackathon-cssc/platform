@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, unwrap } from '@hackathon/api-client';
 import { AppButton, AuthLayout, Field, Notice, Panel } from '@hackathon/app-kit';
 import { api } from '../api.ts';
@@ -24,7 +24,7 @@ export function Register()
   const [fields, setFields] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const navigate = useNavigate();
 
   const changeMember = (
     index: number,
@@ -52,7 +52,8 @@ export function Register()
           members: members.map((member) => ({ name: member.name, email: member.email, university: member.university, year: Number(member.year), phone: member.phone || undefined })),
         },
       }));
-      setDone(true);
+      // The leader now enters the 6 digit code that was emailed to them.
+      navigate('/verify', { state: { email: email.trim(), justRegistered: true } });
     }
     catch (error)
     {
@@ -72,28 +73,11 @@ export function Register()
     }
   };
 
-  if (done)
-  {
-    return (
-      <AuthLayout
-        title="Team registered"
-        steps={['Your registration is saved.', 'The organisers approve your team.', 'Then log in and wait for the round to start.']}
-      >
-        <Notice kind="success">
-          <strong>{teamName}</strong> is registered. The organisers will approve it. Once approved, log in with {email}.
-        </Notice>
-        <Link className="portal-link" to="/login">
-          Go to log in
-        </Link>
-      </AuthLayout>
-    );
-  }
-
   return (
     <AuthLayout
       tall
       title="Register your team"
-      steps={['The team leader fills this in once.', 'The organisers approve your team.', 'On the day, log in and start fixing servers.']}
+      steps={['The team leader fills this in once.', 'Confirm the leader email with the code we send.', 'On the day, log in and start fixing servers.']}
     >
       <p className="ak-lead portal-register-lead">The team leader fills this in once. Up to {maxMembers} people. The leader is the first person listed.</p>
       <form onSubmit={(event) => void submit(event)} noValidate>
@@ -103,7 +87,7 @@ export function Register()
             <input id="team-name" className="ak-input" value={teamName} onChange={(event) => setTeamName(event.target.value)} required />
           </Field>
           <div className="ak-grid-2">
-            <Field label="Leader email (your login)" htmlFor="team-email" error={fields.email}>
+            <Field label="Leader email (your login, we send a code here)" htmlFor="team-email" error={fields.email}>
               <input id="team-email" className="ak-input" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
             </Field>
             <Field label="Password" htmlFor="team-password" error={fields.password} hint="At least 10 characters.">

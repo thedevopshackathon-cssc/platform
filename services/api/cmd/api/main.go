@@ -14,6 +14,7 @@ import (
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/auth"
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/config"
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/events"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/mail"
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/httpapi"
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/play"
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/sim"
@@ -51,6 +52,11 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	service := play.New(storage, simulator, auth.NewSessions(storage.Pool, settings.SessionSecret), events.NewHub(), settings)
+	if settings.SMTPHost != "" {
+		service.Mailer = &mail.SMTP{Host: settings.SMTPHost, Port: settings.SMTPPort, Username: settings.SMTPUser, Password: settings.SMTPPassword, From: settings.SMTPFrom}
+	} else {
+		logger.Warn("HK_SMTP_HOST is not set: verification codes are only written to this log, no email is sent")
+	}
 	if err := service.SyncCatalog(ctx); err != nil {
 		return err
 	}

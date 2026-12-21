@@ -34,6 +34,8 @@ type Server struct {
 	loginByAddress *auth.Limiter
 	loginByEmail   *auth.Limiter
 	registerLimit  *auth.Limiter
+	verifyLimit    *auth.Limiter
+	resendLimit    *auth.Limiter
 	wsLimit        *auth.Limiter
 }
 
@@ -44,6 +46,8 @@ func New(service *play.Service, config *config.Config, logger *slog.Logger) *Ser
 		loginByAddress: auth.NewLimiter(2*time.Second, 10),
 		loginByEmail:   auth.NewLimiter(6*time.Second, 5),
 		registerLimit:  auth.NewLimiter(10*time.Second, 5),
+		verifyLimit:    auth.NewLimiter(3*time.Second, 10),
+		resendLimit:    auth.NewLimiter(20*time.Second, 5),
 		wsLimit:        auth.NewLimiter(10*time.Millisecond, 8000),
 	}
 }
@@ -62,6 +66,8 @@ func (server *Server) Handler() http.Handler {
 	handle("GET "+apiPrefix+"/leaderboard/stream", server.leaderboardStream)
 
 	handle("POST "+apiPrefix+"/auth/register", server.register)
+	handle("POST "+apiPrefix+"/auth/verify-email", server.verifyEmail)
+	handle("POST "+apiPrefix+"/auth/resend-code", server.resendCode)
 	handle("POST "+apiPrefix+"/auth/login", server.login)
 	handle("POST "+apiPrefix+"/auth/logout", server.logout)
 	handle("POST "+apiPrefix+"/auth/change-password", server.team(server.changePassword))

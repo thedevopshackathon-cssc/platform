@@ -36,6 +36,12 @@ services:
       HK_ADMIN_PASSWORD: ${HK_ADMIN_PASSWORD:?set HK_ADMIN_PASSWORD in infra/.env}
       HK_COOKIE_SECURE: ${HK_COOKIE_SECURE:-false}
       HK_TRUST_PROXY: "true"
+      # Mail server for the email verification codes. Leave HK_SMTP_HOST empty to only log codes (local work).
+      HK_SMTP_HOST: ${HK_SMTP_HOST:-}
+      HK_SMTP_PORT: ${HK_SMTP_PORT:-587}
+      HK_SMTP_USER: ${HK_SMTP_USER:-}
+      HK_SMTP_PASSWORD: ${HK_SMTP_PASSWORD:-}
+      HK_SMTP_FROM: ${HK_SMTP_FROM:-}
     volumes:
       # The private challenge repository, checked out on the server. Read only.
       - ${HK_CHALLENGES_PATH:?set HK_CHALLENGES_PATH to the challenges-private checkout}:/data/challenges:ro

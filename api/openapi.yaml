@@ -65,7 +65,7 @@ paths:
   /auth/register:
     post:
       tags: [auth]
-      summary: Team leader registers a team (status starts as pending)
+      summary: Team leader registers a team (status starts as pending; a 6 digit code is emailed to the leader)
       operationId: registerTeam
       requestBody:
         required: true
@@ -74,12 +74,68 @@ paths:
             schema: { $ref: '#/components/schemas/RegisterTeam' }
       responses:
         '201':
-          description: Registered, awaiting approval
+          description: Registered, awaiting email verification
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TeamSummary' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/verify-email:
+    post:
+      tags: [auth]
+      summary: Enter the 6 digit code from the registration email; the right code approves the team
+      operationId: verifyEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: { type: string }
+                code: { type: string, description: 'Six digits' }
+      responses:
+        '200':
+          description: Verified (also returned when the team was already approved)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verified: { type: boolean }
+        '422':
+          description: Wrong or expired code (`bad_code`), or too many wrong codes so a new one is needed (`code_locked`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/resend-code:
+    post:
+      tags: [auth]
+      summary: Email a new code. Always answers the same, so it cannot reveal which emails are registered. Limited to one a minute and five an hour per team.
+      operationId: resendCode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string }
+      responses:
+        '202':
+          description: Accepted (a code is sent only if the team exists, is still pending and is under the limit)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sent: { type: boolean }
         '429': { $ref: '#/components/responses/RateLimited' }
 
   /auth/login:
@@ -100,7 +156,7 @@ paths:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: Team is pending, rejected or disqualified (`code` says which)
+          description: Email not verified (`email_not_verified`), rejected or disqualified (`code` says which)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }

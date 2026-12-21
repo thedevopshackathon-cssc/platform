@@ -56,6 +56,60 @@ func (server *Server) register(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, teamJSON{ID: team.ID, Name: team.Name, Status: team.Status})
 }
 
+// verifyEmail checks the 6 digit code from the registration email and approves the team.
+func (server *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
+	if !server.sameOrigin(r) {
+		writeProblem(w, http.StatusForbidden, "csrf", "The request was refused.", nil)
+		return
+	}
+	var body struct {
+		Email string `json:"email"`
+		Code  string `json:"code"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if !server.verifyLimit.Allow(server.clientAddress(r)) {
+		w.Header().Set("Retry-After", "3")
+		writeProblem(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Wait a moment.", nil)
+		return
+	}
+	err := server.Play.VerifyEmail(r.Context(), body.Email, body.Code)
+	switch {
+	case errors.Is(err, play.ErrBadCode):
+		writeProblem(w, http.StatusUnprocessableEntity, "bad_code", "That code is wrong or has expired.", nil)
+	case errors.Is(err, play.ErrCodeLocked):
+		writeProblem(w, http.StatusUnprocessableEntity, "code_locked", "Too many wrong codes. Ask for a new code.", nil)
+	case err != nil:
+		server.fail(w, r, err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"verified": true})
+	}
+}
+
+// resendCode emails a new code. It always answers the same way, so it cannot be used to find out which emails are registered.
+func (server *Server) resendCode(w http.ResponseWriter, r *http.Request) {
+	if !server.sameOrigin(r) {
+		writeProblem(w, http.StatusForbidden, "csrf", "The request was refused.", nil)
+		return
+	}
+	var body struct {
+		Email string `json:"email"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if !server.resendLimit.Allow(server.clientAddress(r)) {
+		w.Header().Set("Retry-After", "20")
+		writeProblem(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Wait a moment.", nil)
+		return
+	}
+	if err := server.Play.SendVerificationCode(r.Context(), body.Email); err != nil {
+		server.Logger.Error("could not send the verification code", "error", err)
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"sent": true})
+}
+
 type loginBody struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
@@ -81,7 +135,7 @@ func (server *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusUnauthorized, "bad_login", "Wrong email or password.", nil)
 		return
 	case errors.Is(err, play.ErrTeamPending):
-		writeProblem(w, http.StatusForbidden, "team_pending", "Your team is waiting for approval by the organisers.", nil)
+		writeProblem(w, http.StatusForbidden, "email_not_verified", "Verify your email first. Enter the 6 digit code we sent you.", nil)
 		return
 	case errors.Is(err, play.ErrTeamRejected):
 		writeProblem(w, http.StatusForbidden, "team_rejected", "Your team registration was not approved.", nil)

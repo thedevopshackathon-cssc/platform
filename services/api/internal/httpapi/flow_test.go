@@ -47,8 +47,8 @@ func TestRegistrationApprovalAndLogin(t *testing.T) {
 	// Cannot log in before approval; a wrong password is the same as an unknown email.
 	status, body, _ = team.call("POST", "/auth/login", map[string]any{"email": "owls@example.test", "password": "a long enough password"})
 	expect(t, status, 403, body)
-	if body["code"] != "team_pending" {
-		t.Fatalf("expected team_pending, got %v", body["code"])
+	if body["code"] != "email_not_verified" {
+		t.Fatalf("expected email_not_verified, got %v", body["code"])
 	}
 	status, body, _ = team.call("POST", "/auth/login", map[string]any{"email": "owls@example.test", "password": "wrong wrong wrong"})
 	expect(t, status, 401, body)

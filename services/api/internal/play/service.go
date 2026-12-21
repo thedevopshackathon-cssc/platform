@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"sync"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/auth"
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/config"
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/events"
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/mail"
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/sim"
 	"github.com/thedevopshackathon-cssc/platform/services/api/internal/store"
 )
@@ -25,6 +27,8 @@ type Service struct {
 	Hasher   *auth.Hasher
 	Hub      *events.Hub
 	Config   *config.Config
+	// Mailer sends verification codes. Set it to an SMTP sender at start-up; the default only writes to the log.
+	Mailer mail.Sender
 
 	verifyLimiter *auth.Limiter
 
@@ -47,6 +51,7 @@ func New(storage *store.Store, simulator *sim.Sim, sessions *auth.Sessions, hub 
 		Hasher:        auth.NewHasher(4),
 		Hub:           hub,
 		Config:        config,
+		Mailer:        mail.Log{Logger: slog.Default()},
 		verifyLimiter: auth.NewLimiter(500*time.Millisecond, 6),
 		live:          map[string]*liveTerminal{},
 		locks:         map[string]*sync.Mutex{},

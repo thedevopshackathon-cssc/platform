@@ -42,7 +42,19 @@ export function Login()
       <p className="portal-login__lead">Please enter your details to continue</p>
 
       <form className="portal-login__form" onSubmit={(event) => void submit(event)} noValidate>
-        {problem ? <Notice kind={problem.code === 'team_pending' ? 'info' : 'error'}>{problem.message}</Notice> : null}
+        {problem ? (
+          <Notice kind={problem.code === 'email_not_verified' ? 'info' : 'error'}>
+            {problem.message}
+            {problem.code === 'email_not_verified' ? (
+              <>
+                {' '}
+                <Link to="/verify" state={{ email }}>
+                  Enter the code
+                </Link>
+              </>
+            ) : null}
+          </Notice>
+        ) : null}
 
         <label className="ak-visually-hidden" htmlFor="login-email">
           Email

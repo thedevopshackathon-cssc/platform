@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/mail"
 	"strings"
 	"time"
@@ -46,7 +47,9 @@ func (errs FieldErrors) Error() string { return "play: invalid fields" }
 // Is lets errors.Is match any FieldErrors against ErrInvalid.
 func (errs FieldErrors) Is(target error) bool { return target == ErrInvalid }
 
-// Register creates a team in the pending state. An organiser must approve it before it can log in.
+// Register creates a team in the pending state and emails its leader a verification code. The team cannot log in until the
+// code is entered (VerifyEmail), which approves it. If the email cannot be sent the team is still saved and the leader can
+// ask for another code.
 func (service *Service) Register(ctx context.Context, input RegisterInput) (*Team, error) {
 	problems := FieldErrors{}
 	name := strings.TrimSpace(input.TeamName)
@@ -117,6 +120,9 @@ func (service *Service) Register(ctx context.Context, input RegisterInput) (*Tea
 	if err != nil {
 		return nil, err
 	}
+	if err := service.SendVerificationCode(ctx, team.Email); err != nil {
+		slog.Error("could not send the verification code", "team", team.ID, "error", err)
+	}
 
 	return team, nil
 }
@@ -124,7 +130,7 @@ func (service *Service) Register(ctx context.Context, input RegisterInput) (*Tea
 // Login errors that tell a real team why it cannot get in.
 var (
 	ErrBadLogin     = errors.New("play: wrong email or password")
-	ErrTeamPending  = errors.New("play: team is waiting for approval")
+	ErrTeamPending  = errors.New("play: team has not verified its email")
 	ErrTeamRejected = errors.New("play: team was rejected")
 	ErrTeamBanned   = errors.New("play: team is disqualified")
 )

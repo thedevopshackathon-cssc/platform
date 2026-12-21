@@ -24,7 +24,13 @@ type Config struct {
 	AllowedOrigins []string // for WebSocket origin checks and CORS in development
 	AdminEmail     string   // created at start-up when no admin exists
 	AdminPassword  string
-	Event          Event
+	// Mail server for verification codes. With no host set, codes are only written to the api log (local work).
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUser     string
+	SMTPPassword string
+	SMTPFrom     string // for example "The DevOps Hackathon <hello@example.org>"
+	Event        Event
 }
 
 // Event is the part of config/event.yaml the api uses.
@@ -101,7 +107,12 @@ func Load() (*Config, error) {
 		SessionSecret: os.Getenv("HK_SESSION_SECRET"),
 		AdminEmail:    os.Getenv("HK_ADMIN_EMAIL"),
 		AdminPassword: os.Getenv("HK_ADMIN_PASSWORD"),
+		SMTPHost:      os.Getenv("HK_SMTP_HOST"),
+		SMTPUser:      os.Getenv("HK_SMTP_USER"),
+		SMTPPassword:  os.Getenv("HK_SMTP_PASSWORD"),
+		SMTPFrom:      os.Getenv("HK_SMTP_FROM"),
 	}
+	config.SMTPPort, _ = strconv.Atoi(env("HK_SMTP_PORT", "587"))
 	config.CookieSecure, _ = strconv.ParseBool(env("HK_COOKIE_SECURE", "false"))
 	config.TrustProxy, _ = strconv.ParseBool(env("HK_TRUST_PROXY", "false"))
 	for _, origin := range strings.Split(os.Getenv("HK_ALLOWED_ORIGINS"), ",") {

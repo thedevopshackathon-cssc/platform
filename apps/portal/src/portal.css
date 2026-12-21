@@ -807,6 +807,27 @@
   font-size: 1.1rem;
 }
 
+.portal-verify__code {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 1.6rem;
+  letter-spacing: 0.5em;
+  /* The last digit is not pushed off centre by the trailing letter space. */
+  padding-left: 1.7rem;
+}
+
+.portal-verify__link {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+.portal-login__forgot:disabled {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  cursor: default;
+}
+
 .portal-login__foot {
   margin-top: 1.8rem;
   color: var(--color-text-secondary);

@@ -67,8 +67,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Team leader registers a team (status starts as pending) */
+        /** Team leader registers a team (status starts as pending; a 6 digit code is emailed to the leader) */
         post: operations["registerTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter the 6 digit code from the registration email; the right code approves the team */
+        post: operations["verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/resend-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email a new code. Always answers the same, so it cannot reveal which emails are registered. Limited to one a minute and five an hour per team. */
+        post: operations["resendCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1055,7 +1089,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Registered, awaiting approval */
+            /** @description Registered, awaiting email verification */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1066,6 +1100,75 @@ export interface operations {
             };
             409: components["responses"]["Conflict"];
             422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                    /** @description Six digits */
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Verified (also returned when the team was already approved) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        verified?: boolean;
+                    };
+                };
+            };
+            /** @description Wrong or expired code (`bad_code`), or too many wrong codes so a new one is needed (`code_locked`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    resendCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted (a code is sent only if the team exists, is still pending and is under the limit) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sent?: boolean;
+                    };
+                };
+            };
             429: components["responses"]["RateLimited"];
         };
     };
@@ -1092,7 +1195,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Team is pending, rejected or disqualified (`code` says which) */
+            /** @description Email not verified (`email_not_verified`), rejected or disqualified (`code` says which) */
             403: {
                 headers: {
                     [name: string]: unknown;

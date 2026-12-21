@@ -8,10 +8,14 @@ type Action = 'approve' | 'reject' | 'disqualify' | 'reinstate';
 
 const statusTone = { pending: 'warning', approved: 'success', rejected: 'error', disqualified: 'error' } as const;
 
+// A team is "pending" until its leader enters the code from the registration email. Entering the code approves the team by
+// itself; "Verify manually" is only for a leader whose email never arrives (organisers check by WhatsApp first).
+const statusLabel: Record<string, string> = { pending: 'awaiting email code', approved: 'approved', rejected: 'rejected', disqualified: 'disqualified' };
+
 // Which buttons make sense for each status.
 const actionsFor: Record<string, Array<{ action: Action; label: string; variant: 'primary' | 'ghost' | 'danger' }>> = {
   pending: [
-    { action: 'approve', label: 'Approve', variant: 'primary' },
+    { action: 'approve', label: 'Verify manually', variant: 'ghost' },
     { action: 'reject', label: 'Reject', variant: 'danger' },
   ],
   approved: [{ action: 'disqualify', label: 'Disqualify', variant: 'danger' }],
@@ -111,7 +115,7 @@ export function TeamsTab()
 
   return (
     <>
-      <PageHead title="Teams" lead={teams.data ? `${teams.data.length} registered, ${pending} waiting for approval.` : ''} />
+      <PageHead title="Teams" lead={teams.data ? `${teams.data.length} registered, ${pending} waiting for their email code.` : ''} />
       {message ? <Notice kind="error">{message}</Notice> : null}
       {teams.loading && !teams.data ? <Spinner /> : null}
       {teams.error ? <Notice kind="error">{teams.error.message}</Notice> : null}
@@ -137,7 +141,7 @@ export function TeamsTab()
                     <div className="admin-muted">{team.leaderEmail}</div>
                   </td>
                   <td>
-                    <Badge tone={statusTone[team.status]}>{team.status}</Badge>
+                    <Badge tone={statusTone[team.status]}>{statusLabel[team.status] ?? team.status}</Badge>
                   </td>
                   <td>
                     <details>
