@@ -99,3 +99,11 @@
   font-size: 0.9rem;
   line-height: 1.5;
 }
+
+.admin-edit-member {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--color-border);
+}

@@ -138,6 +138,56 @@ paths:
                   sent: { type: boolean }
         '429': { $ref: '#/components/responses/RateLimited' }
 
+  /auth/forgot-password:
+    post:
+      tags: [auth]
+      summary: Email a password reset code to an approved team's leader. Always answers the same.
+      operationId: forgotPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string }
+      responses:
+        '202':
+          description: Accepted (a code is sent only if the team exists and is approved)
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503':
+          description: Too many emails are being sent right now (`mail_busy`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /auth/reset-password:
+    post:
+      tags: [auth]
+      summary: Set a new password with the emailed code; every other login of the team ends
+      operationId: resetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code, newPassword]
+              properties:
+                email: { type: string }
+                code: { type: string }
+                newPassword: { type: string, format: password, minLength: 10 }
+      responses:
+        '200':
+          description: Password changed
+        '422':
+          description: Wrong or expired code (`bad_code`), too many wrong codes (`code_locked`), or a password that is too short
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
   /auth/login:
     post:
       tags: [auth]
@@ -467,6 +517,74 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/AdminTeam' }
+
+  /admin/registration:
+    post:
+      tags: [admin]
+      summary: Open or close team registration (it starts closed)
+      operationId: setRegistration
+      security: [{ adminCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [open]
+              properties:
+                open: { type: boolean }
+      responses:
+        '200':
+          description: OK
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /admin/teams/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [admin]
+      summary: Correct a team's name, leader email or member details (a new code is sent if the email was wrong and unverified)
+      operationId: editTeam
+      security: [{ adminCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                teamName: { type: string }
+                email: { type: string }
+                members:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, name, email, university, year, phone]
+                    properties:
+                      id: { type: string, format: uuid }
+                      name: { type: string }
+                      email: { type: string }
+                      university: { type: string }
+                      year: { type: integer }
+                      phone: { type: string }
+      responses:
+        '200':
+          description: Saved
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [admin]
+      summary: Delete a team that has no points or progress (otherwise disqualify it)
+      operationId: deleteTeam
+      security: [{ adminCookie: [] }]
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: The team has played; disqualify it instead
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   /admin/teams/{teamId}/{action}:
     post:
@@ -885,6 +1003,14 @@ components:
           type: array
           items: { $ref: '#/components/schemas/RoundState' }
         serverTime: { type: string, format: date-time }
+        registration:
+          type: object
+          description: Whether teams can register now and how big a team must be (the leader included).
+          required: [open, teamMinSize, teamMaxSize]
+          properties:
+            open: { type: boolean }
+            teamMinSize: { type: integer }
+            teamMaxSize: { type: integer }
 
     RoundState:
       type: object
@@ -910,27 +1036,26 @@ components:
 
     RegisterTeam:
       type: object
-      required: [teamName, email, password, members]
+      required: [teamName, email, password, members, consent]
       properties:
+        consent: { type: boolean, description: 'The leader confirms every member has seen the privacy notice. Must be true.' }
         teamName: { type: string, minLength: 2, maxLength: 60 }
         email: { type: string, format: email, description: Leader email, used to log in. }
         password: { type: string, format: password, minLength: 10 }
         members:
           type: array
-          minItems: 1
-          maxItems: 4
-          description: The first member is the leader. Maximum comes from config/event.yaml teams.maxSize.
+          description: Everyone on the team, the leader first. The size limits come from config/event.yaml teams.minSize and teams.maxSize; the leader's email is always the login email.
           items: { $ref: '#/components/schemas/MemberInput' }
 
     MemberInput:
       type: object
-      required: [name, email, university, year]
+      required: [name, email, university, year, phone]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
         email: { type: string, format: email }
         university: { type: string, minLength: 1, maxLength: 120 }
         year: { type: integer, minimum: 1, maximum: 8 }
-        phone: { type: string, maxLength: 30 }
+        phone: { type: string, maxLength: 30, description: 'Required, 9 to 15 digits, an optional leading plus.' }
 
     Member:
       allOf:

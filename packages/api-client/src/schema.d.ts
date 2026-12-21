@@ -109,6 +109,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email a password reset code to an approved team's leader. Always answers the same. */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a new password with the emailed code; every other login of the team ends */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -426,6 +460,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open or close team registration (it starts closed) */
+        post: operations["setRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/teams/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a team that has no points or progress (otherwise disqualify it) */
+        delete: operations["deleteTeam"];
+        options?: never;
+        head?: never;
+        /** Correct a team's name, leader email or member details (a new code is sent if the email was wrong and unverified) */
+        patch: operations["editTeam"];
+        trace?: never;
+    };
     "/admin/teams/{teamId}/{action}": {
         parameters: {
             query?: never;
@@ -668,6 +739,12 @@ export interface components {
             rounds: components["schemas"]["RoundState"][];
             /** Format: date-time */
             serverTime?: string;
+            /** @description Whether teams can register now and how big a team must be (the leader included). */
+            registration?: {
+                open: boolean;
+                teamMinSize: number;
+                teamMaxSize: number;
+            };
         };
         RoundState: {
             /** @enum {integer} */
@@ -702,6 +779,8 @@ export interface components {
             password: string;
         };
         RegisterTeam: {
+            /** @description The leader confirms every member has seen the privacy notice. Must be true. */
+            consent: boolean;
             teamName: string;
             /**
              * Format: email
@@ -710,7 +789,7 @@ export interface components {
             email: string;
             /** Format: password */
             password: string;
-            /** @description The first member is the leader. Maximum comes from config/event.yaml teams.maxSize. */
+            /** @description Everyone on the team, the leader first. The size limits come from config/event.yaml teams.minSize and teams.maxSize; the leader's email is always the login email. */
             members: components["schemas"]["MemberInput"][];
         };
         MemberInput: {
@@ -719,7 +798,8 @@ export interface components {
             email: string;
             university: string;
             year: number;
-            phone?: string;
+            /** @description Required, 9 to 15 digits, an optional leading plus. */
+            phone: string;
         };
         Member: components["schemas"]["MemberInput"] & {
             /** Format: uuid */
@@ -1172,6 +1252,77 @@ export interface operations {
             429: components["responses"]["RateLimited"];
         };
     };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted (a code is sent only if the team exists and is approved) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["RateLimited"];
+            /** @description Too many emails are being sent right now (`mail_busy`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                    code: string;
+                    /** Format: password */
+                    newPassword: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Password changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong or expired code (`bad_code`), too many wrong codes (`code_locked`), or a password that is too short */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
     loginTeam: {
         parameters: {
             query?: never;
@@ -1619,6 +1770,99 @@ export interface operations {
                     "application/json": components["schemas"]["AdminTeam"][];
                 };
             };
+        };
+    };
+    setRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    open: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    deleteTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The team has played; disqualify it instead */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    editTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    teamName?: string;
+                    email?: string;
+                    members?: {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        email: string;
+                        university: string;
+                        year: number;
+                        phone: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
         };
     };
     adminTeamAction: {

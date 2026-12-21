@@ -9,6 +9,7 @@ import { Faq } from './sections/Faq.tsx';
 import { Footer } from './sections/Footer.tsx';
 import { Hero } from './sections/Hero.tsx';
 import { Partners } from './sections/Partners.tsx';
+import { Privacy } from './sections/Privacy.tsx';
 import { Prizes } from './sections/Prizes.tsx';
 import { Rules } from './sections/Rules.tsx';
 import { Splash } from './sections/Splash.tsx';
@@ -83,6 +84,7 @@ export function App({ data }: AppProps)
         <Partners data={data} />
         <About data={data} />
         <Faq data={data} />
+        <Privacy data={data} />
       </main>
 
       <Footer data={data} />

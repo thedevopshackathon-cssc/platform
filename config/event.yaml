@@ -152,11 +152,15 @@ partners:
     label: Community
     partners: []
 
+# How long personal details are kept after the final results (shown in the privacy notice). TODO: the committee confirms this.
+privacy:
+  retentionDays: 90
+
 faq:
   - question: Who can join?
     answer: Students can form a team. The committee confirms the exact eligibility rules before registration opens.
   - question: How big is a team?
-    answer: A team has up to {{event.teams.maxSize}} members. The team leader registers once and the whole team shares one login.
+    answer: A team is {{event.teams.minSize}} to {{event.teams.maxSize}} people, the leader included. The team leader registers once and the whole team shares one login.
   - question: Do we need to install anything?
     answer: No. Every challenge runs in your browser, in both rounds.
   - question: When do challenges open?

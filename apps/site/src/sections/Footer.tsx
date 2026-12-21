@@ -84,6 +84,9 @@ export function Footer({ data }: SectionProps)
         <p>
           &copy; {data.event.event.year} {committee.name}
         </p>
+        <p>
+          <a href="#privacy">{copy.privacy.title}</a>
+        </p>
       </div>
     </footer>
   );

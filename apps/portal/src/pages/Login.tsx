@@ -13,7 +13,6 @@ export function Login()
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const [forgot, setForgot] = useState(false);
 
   const submit = async (event: FormEvent) =>
   {
@@ -63,10 +62,9 @@ export function Login()
 
         <PasswordInput id="login-password" placeholder="Password" autoComplete="current-password" value={password} onChange={setPassword} />
 
-        <button type="button" className="portal-login__forgot" aria-expanded={forgot} onClick={() => setForgot((value) => !value)}>
+        <Link className="portal-login__forgot" to="/forgot">
           Forgot password?
-        </button>
-        {forgot ? <p className="portal-login__help">Ask the organisers. They can set a new password for your team.</p> : null}
+        </Link>
 
         <AppButton type="submit" busy={busy} className="portal-login__button">
           Log in

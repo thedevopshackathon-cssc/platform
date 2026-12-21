@@ -5,6 +5,16 @@ import { api } from './api.ts';
 
 type AdminTeam = Schemas['AdminTeam'];
 type Action = 'approve' | 'reject' | 'disqualify' | 'reinstate';
+type EditMember = { id: string; name: string; email: string; university: string; year: string; phone: string; isLeader: boolean };
+
+// Spreadsheet programs run a cell that starts with = + - or @ as a formula, so such cells get a leading quote.
+const csvCell = (value: string | number | undefined) =>
+{
+  const text = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+
+  return `"${safe.replace(/"/g, '""')}"`;
+};
 
 const statusTone = { pending: 'warning', approved: 'success', rejected: 'error', disqualified: 'error' } as const;
 
@@ -26,6 +36,11 @@ const actionsFor: Record<string, Array<{ action: Action; label: string; variant:
 export function TeamsTab()
 {
   const teams = useLoad(() => unwrap(api.client.GET('/admin/teams')), []);
+  // Whether teams can register now, read from the public event.
+  const event = useLoad(() => unwrap(api.client.GET('/event')), []);
+  const registrationOpen = event.data?.registration?.open ?? false;
+  const [editing, setEditing] = useState<{ team: AdminTeam; name: string; email: string; members: EditMember[] } | null>(null);
+  const [editProblems, setEditProblems] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState('');
   // Resets and point changes that need a second look first.
@@ -56,6 +71,116 @@ export function TeamsTab()
     catch (error)
     {
       setMessage(error instanceof ApiError ? error.message : 'That did not work.');
+    }
+    finally
+    {
+      setBusy('');
+    }
+  };
+
+  const setRegistration = async (open: boolean) =>
+  {
+    setBusy('registration');
+    setMessage('');
+
+    try
+    {
+      await unwrap(api.client.POST('/admin/registration', { body: { open } }));
+      event.reload();
+    }
+    catch (error)
+    {
+      setMessage(error instanceof ApiError ? error.message : 'That did not work.');
+    }
+    finally
+    {
+      setBusy('');
+    }
+  };
+
+  // One row per person, so the committee can email or message everyone from a spreadsheet.
+  const exportCsv = () =>
+  {
+    const rows = [['Team', 'Status', 'Role', 'Name', 'Email', 'Phone', 'University', 'Year']];
+
+    for (const team of teams.data ?? [])
+    {
+      for (const member of team.members)
+      {
+        rows.push([team.name, team.status, member.isLeader ? 'leader' : 'member', member.name, member.email, member.phone ?? '', member.university, String(member.year)]);
+      }
+    }
+    const blob = new Blob([`\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
+    const link = document.createElement('a');
+
+    link.href = URL.createObjectURL(blob);
+    link.download = 'teams.csv';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+
+  const startEditing = (team: AdminTeam) =>
+  {
+    setEditProblems({});
+    setEditing({
+      team,
+      name: team.name,
+      email: team.leaderEmail,
+      members: team.members.map((member) => ({
+        id: member.id ?? '', name: member.name, email: member.email, university: member.university, year: String(member.year), phone: member.phone ?? '', isLeader: Boolean(member.isLeader),
+      })),
+    });
+  };
+
+  const saveEditing = async () =>
+  {
+    if (!editing)
+    {
+      return;
+    }
+    setBusy('edit');
+    setEditProblems({});
+
+    try
+    {
+      await unwrap(api.client.PATCH('/admin/teams/{id}', {
+        params: { path: { id: editing.team.id } },
+        body: {
+          teamName: editing.name,
+          email: editing.email,
+          members: editing.members.map((member) => ({ id: member.id, name: member.name, email: member.email, university: member.university, year: Number(member.year), phone: member.phone })),
+        },
+      }));
+      setEditing(null);
+      teams.reload();
+    }
+    catch (error)
+    {
+      setEditProblems(error instanceof ApiError && Object.keys(error.fields).length > 0 ? error.fields : { form: error instanceof ApiError ? error.message : 'That did not work.' });
+    }
+    finally
+    {
+      setBusy('');
+    }
+  };
+
+  const deleteTeam = async (team: AdminTeam) =>
+  {
+    if (!window.confirm(`Delete ${team.name}? This removes the team and its members for good. It only works while the team has no points or progress.`))
+    {
+      return;
+    }
+    setBusy(`${team.id}:delete`);
+    setMessage('');
+
+    try
+    {
+      await unwrap(api.client.DELETE('/admin/teams/{id}', { params: { path: { id: team.id } } }));
+      teams.reload();
+    }
+    catch (error)
+    {
+      setMessage(error instanceof ApiError && error.status === 409 ? 'That team has already played. Disqualify it instead.' : error instanceof ApiError ? error.message : 'That did not work.');
     }
     finally
     {
@@ -116,6 +241,19 @@ export function TeamsTab()
   return (
     <>
       <PageHead title="Teams" lead={teams.data ? `${teams.data.length} registered, ${pending} waiting for their email code.` : ''} />
+      <Panel title="Registration">
+        <p>
+          Registration is <strong>{registrationOpen ? 'open' : 'closed'}</strong>. It starts closed, so nobody can register until you open it.
+        </p>
+        <div className="admin-actions">
+          <AppButton variant={registrationOpen ? 'danger' : 'primary'} busy={busy === 'registration'} onClick={() => void setRegistration(!registrationOpen)}>
+            {registrationOpen ? 'Close registration' : 'Open registration'}
+          </AppButton>
+          <AppButton variant="ghost" disabled={!teams.data || teams.data.length === 0} onClick={exportCsv}>
+            Download everyone as CSV
+          </AppButton>
+        </div>
+      </Panel>
       {message ? <Notice kind="error">{message}</Notice> : null}
       {teams.loading && !teams.data ? <Spinner /> : null}
       {teams.error ? <Notice kind="error">{teams.error.message}</Notice> : null}
@@ -172,6 +310,12 @@ export function TeamsTab()
                           </AppButton>
                         </>
                       ) : null}
+                      <AppButton variant="ghost" className="ak-btn--small" onClick={() => startEditing(team)}>
+                        Edit details
+                      </AppButton>
+                      <AppButton variant="danger" className="ak-btn--small" busy={busy === `${team.id}:delete`} onClick={() => void deleteTeam(team)}>
+                        Delete
+                      </AppButton>
                       {(actionsFor[team.status] ?? []).map((item) => (
                         <AppButton key={item.action} variant={item.variant} className="ak-btn--small" busy={busy === `${team.id}:${item.action}`} onClick={() => void act(team, item.action)}>
                           {item.label}
@@ -208,6 +352,57 @@ export function TeamsTab()
           </>
         ) : null}
         {askProblem ? <Notice kind="error">{askProblem}</Notice> : null}
+      </ConfirmDialog>
+
+      <ConfirmDialog open={editing !== null} title={`Edit ${editing?.team.name ?? ''}`} confirmLabel="Save changes" busy={busy === 'edit'} onConfirm={() => void saveEditing()} onCancel={() => setEditing(null)}>
+        {editing ? (
+          <>
+            {editProblems.form ? <Notice kind="error">{editProblems.form}</Notice> : null}
+            <p>If the leader email was a typo, fix it here. A team that has not confirmed its email gets a new code at the corrected address.</p>
+            <Field label="Team name" htmlFor="edit-name" error={editProblems.teamName}>
+              <input id="edit-name" className="ak-input" value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
+            </Field>
+            <Field label="Leader email (the login)" htmlFor="edit-email" error={editProblems.email}>
+              <input id="edit-email" className="ak-input" type="email" value={editing.email} onChange={(event) => setEditing({ ...editing, email: event.target.value })} />
+            </Field>
+            {editing.members.map((
+              member,
+              index,
+            ) => (
+              <div key={member.id} className="admin-edit-member">
+                <strong>{member.isLeader ? 'Leader' : `Teammate ${index}`}</strong>
+                <div className="ak-grid-2">
+                  <Field label="Name" htmlFor={`edit-${index}-name`} error={editProblems[`members.${index}.name`]}>
+                    <input id={`edit-${index}-name`} className="ak-input" value={member.name} onChange={(event) => setEditing({ ...editing, members: editing.members.map((
+                      item,
+                      position,
+                    ) => (position === index ? { ...item, name: event.target.value } : item)) })} />
+                  </Field>
+                  {member.isLeader ? null : (
+                    <Field label="Email" htmlFor={`edit-${index}-email`} error={editProblems[`members.${index}.email`]}>
+                      <input id={`edit-${index}-email`} className="ak-input" type="email" value={member.email} onChange={(event) => setEditing({ ...editing, members: editing.members.map((
+                        item,
+                        position,
+                      ) => (position === index ? { ...item, email: event.target.value } : item)) })} />
+                    </Field>
+                  )}
+                  <Field label="Phone" htmlFor={`edit-${index}-phone`} error={editProblems[`members.${index}.phone`]}>
+                    <input id={`edit-${index}-phone`} className="ak-input" value={member.phone} onChange={(event) => setEditing({ ...editing, members: editing.members.map((
+                      item,
+                      position,
+                    ) => (position === index ? { ...item, phone: event.target.value } : item)) })} />
+                  </Field>
+                  <Field label="University" htmlFor={`edit-${index}-university`} error={editProblems[`members.${index}.university`]}>
+                    <input id={`edit-${index}-university`} className="ak-input" value={member.university} onChange={(event) => setEditing({ ...editing, members: editing.members.map((
+                      item,
+                      position,
+                    ) => (position === index ? { ...item, university: event.target.value } : item)) })} />
+                  </Field>
+                </div>
+              </div>
+            ))}
+          </>
+        ) : null}
       </ConfirmDialog>
 
       <ConfirmDialog open={temporary !== null} title={`New password for ${temporary?.team ?? ''}`} confirmLabel="I have noted it" onConfirm={() => setTemporary(null)} onCancel={() => setTemporary(null)}>

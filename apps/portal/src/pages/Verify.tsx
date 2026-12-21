@@ -50,6 +50,10 @@ export function Verify()
       {
         setProblem('Too many wrong codes. Press "Send a new code" and use the newest email.');
       }
+      else if (error instanceof ApiError && error.code === 'event_full')
+      {
+        setProblem('Your email is confirmed, but the event has reached its team limit. Message the organisers on WhatsApp.');
+      }
       else if (error instanceof ApiError && error.code === 'bad_code')
       {
         setProblem('That code is wrong or has expired. Check the newest email, or ask for a new code.');

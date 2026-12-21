@@ -163,6 +163,8 @@ export const themeSchema = z.object({
       list: textList,
       fullRules: text,
     }),
+    // The privacy notice linked from the registration form: a short list of plain statements.
+    privacy: z.object({ title: text, intro: text, list: textList }),
     // Names for navigation areas, read out by screen readers.
     a11y: z.object({ primaryNav: text, mobileNav: text, footerNav: text }),
     countdown: z.object({

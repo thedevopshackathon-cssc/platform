@@ -6,6 +6,7 @@ import { ChallengePage } from './pages/ChallengePage.tsx';
 import { Announcements } from './Announcements.tsx';
 import { ChangePassword } from './pages/ChangePassword.tsx';
 import { Challenges } from './pages/Challenges.tsx';
+import { ForgotPassword } from './pages/ForgotPassword.tsx';
 import { Login } from './pages/Login.tsx';
 import { Profile } from './pages/Profile.tsx';
 import { Register } from './pages/Register.tsx';
@@ -62,6 +63,7 @@ export function App()
       <Routes>
         <Route path="/login" element={authed ? <Navigate to={mustChange ? '/profile/password' : '/challenges'} replace /> : <Login />} />
         <Route path="/register" element={authed ? <Navigate to="/challenges" replace /> : <Register />} />
+        <Route path="/forgot" element={authed ? <Navigate to="/challenges" replace /> : <ForgotPassword />} />
         <Route path="/verify" element={authed ? <Navigate to="/challenges" replace /> : <Verify />} />
         <Route path="/profile" element={authed ? (mustChange ? <Navigate to="/profile/password" replace /> : <Profile />) : <Navigate to="/login" replace />} />
         <Route path="/profile/password" element={authed ? <ChangePassword /> : <Navigate to="/login" replace />} />
