@@ -325,7 +325,54 @@ paths:
               schema: { $ref: '#/components/schemas/SessionInfo' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '423': { $ref: '#/components/responses/ChallengeBusy' }
         '503': { $ref: '#/components/responses/BackendBusy' }
+
+  /challenges/{challengeId}/lock:
+    post:
+      tags: [portal]
+      summary: Ask for a question (the team's driver lock)
+      operationId: lockChallenge
+      description: |
+        One person at a time works on a question; the first to act becomes its driver. The driver's page calls this every 20
+        seconds to stay in. A teammate's page calls it until `driver` is true, or sends `takeOver` once `canTakeOver` is true
+        (the driver's page has been silent for a minute). The lock frees itself after 3 minutes without a sign of life, or 10
+        minutes without typing while the page stays open.
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ChallengeId' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                takeOver: { type: boolean }
+      responses:
+        '200':
+          description: Whether the caller is the driver
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [driver, canTakeOver, secondsLeft]
+                properties:
+                  driver: { type: boolean }
+                  canTakeOver: { type: boolean }
+                  secondsLeft: { type: integer, description: 'Roughly until the lock frees itself, when someone else holds it.' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /challenges/{challengeId}/lock/release:
+    post:
+      tags: [portal]
+      summary: Give the question up (the driver leaves the page)
+      operationId: releaseChallengeLock
+      security: [{ teamCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ChallengeId' }
+      responses:
+        '204': { description: 'Released, or the caller did not hold it' }
 
   /challenges/{challengeId}/reset:
     post:
@@ -953,6 +1000,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    ChallengeBusy:
+      description: A teammate is working on this question (`challenge_busy`). Ask again with the lock endpoint.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     BackendBusy:
       description: The terminal backend is at capacity or unreachable; retry
       headers:
@@ -1142,6 +1194,7 @@ components:
         pointsEarned: { type: integer }
         releasedAt: { type: string, format: date-time }
         firstSolverBonusOpen: { type: boolean }
+        inUse: { type: boolean, description: A teammate is working on this question right now. }
 
     StepView:
       type: object

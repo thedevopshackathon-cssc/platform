@@ -25,9 +25,11 @@ export function ChallengePage()
   const [resetOpen, setResetOpen] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const [resetProblem, setResetProblem] = useState('');
-  const [opened, setOpened] = useState<{ id: string; streamUrl: string; problem: string } | null>(null);
+  // busy is set while a teammate is the driver of this question: how long until it frees itself, and whether they have gone quiet.
+  const [opened, setOpened] = useState<{ id: string; streamUrl: string; problem: string; busy?: { canTakeOver: boolean; secondsLeft: number } } | null>(null);
   const streamUrl = opened?.id === id ? opened.streamUrl : '';
   const openProblem = opened?.id === id ? opened.problem : '';
+  const busy = opened?.id === id ? opened.busy : undefined;
 
   // Hear about the cooking page being switched on or off while this page is open.
   useEffect(() =>
@@ -52,10 +54,16 @@ export function ChallengePage()
       })
       .catch((error: unknown) =>
       {
-        if (!cancelled)
+        if (cancelled)
         {
-          setOpened({ id, streamUrl: '', problem: error instanceof ApiError ? error.message : 'Could not start your server. Try again in a moment.' });
+          return;
         }
+        if (error instanceof ApiError && error.code === 'challenge_busy')
+        {
+          setOpened({ id, streamUrl: '', problem: '', busy: { canTakeOver: false, secondsLeft: 0 } });
+          return;
+        }
+        setOpened({ id, streamUrl: '', problem: error instanceof ApiError ? error.message : 'Could not start your server. Try again in a moment.' });
       });
 
     return () =>
@@ -63,6 +71,88 @@ export function ChallengePage()
       cancelled = true;
     };
   }, [id, openKey]);
+
+  // One person at a time works on a question. While this page is the driver it reports in every 20 seconds, and gives the
+  // question up when it is left; if a teammate took over, it switches to the waiting message.
+  useEffect(() =>
+  {
+    if (!streamUrl)
+    {
+      return undefined;
+    }
+    const timer = window.setInterval(() =>
+    {
+      unwrap(api.client.POST('/challenges/{challengeId}/lock', { params: { path: { challengeId: id } }, body: {} }))
+        .then((state) =>
+        {
+          if (!state.driver)
+          {
+            setOpened({ id, streamUrl: '', problem: '', busy: { canTakeOver: state.canTakeOver, secondsLeft: state.secondsLeft } });
+          }
+        })
+        .catch(() => undefined);
+    }, 20000);
+
+    // Closing the tab or reloading gives the question up too (keepalive lets the request finish while the page goes away).
+    const release = () => void api.client.POST('/challenges/{challengeId}/lock/release', { params: { path: { challengeId: id } }, keepalive: true });
+
+    window.addEventListener('pagehide', release);
+
+    return () =>
+    {
+      window.clearInterval(timer);
+      window.removeEventListener('pagehide', release);
+      release();
+    };
+  }, [id, streamUrl]);
+
+  // A teammate is the driver: ask again every 8 seconds and open the question the moment it is free.
+  const waiting = Boolean(busy);
+
+  useEffect(() =>
+  {
+    if (!waiting)
+    {
+      return undefined;
+    }
+    const timer = window.setInterval(() =>
+    {
+      unwrap(api.client.POST('/challenges/{challengeId}/lock', { params: { path: { challengeId: id } }, body: {} }))
+        .then((state) =>
+        {
+          if (state.driver)
+          {
+            setOpened(null);
+            setOpenKey((value) => value + 1);
+          }
+          else
+          {
+            setOpened({ id, streamUrl: '', problem: '', busy: { canTakeOver: state.canTakeOver, secondsLeft: state.secondsLeft } });
+          }
+        })
+        .catch(() => undefined);
+    }, 8000);
+
+    return () => window.clearInterval(timer);
+  }, [id, waiting]);
+
+  const takeOver = async () =>
+  {
+    try
+    {
+      const state = await unwrap(api.client.POST('/challenges/{challengeId}/lock', { params: { path: { challengeId: id } }, body: { takeOver: true } }));
+
+      if (state.driver)
+      {
+        setOpened(null);
+        setOpenKey((value) => value + 1);
+      }
+    }
+    catch
+    {
+      // The next check will try again.
+    }
+  };
 
   const resetMachine = async () =>
   {
@@ -161,7 +251,7 @@ export function ChallengePage()
             <QuestionCard
               steps={challenge.steps}
               current={current?.n}
-              open={!closedReason}
+              open={!closedReason && !busy}
               challengeId={id}
               onPassed={() =>
               {
@@ -183,6 +273,22 @@ export function ChallengePage()
       <p className="portal-phone-note">The terminal works best on a laptop or a wide screen.</p>
       <section className="portal-panel portal-machine" aria-label="Terminal">
         {openProblem && !closedReason ? <Notice kind="error">{openProblem}</Notice> : null}
+        {busy && !closedReason ? (
+          <div className="portal-busy">
+            <h2>A teammate is working on this question</h2>
+            <p>One person at a time, so you do not undo each other&apos;s changes. This opens for you when they are done{busy.secondsLeft > 0 ? `, in about ${Math.ceil(busy.secondsLeft / 60)} ${Math.ceil(busy.secondsLeft / 60) === 1 ? 'minute' : 'minutes'} at most` : ''}.</p>
+            <div className="portal-busy__actions">
+              <Link className="ak-btn ak-btn--ghost" to="/challenges">
+                Choose another question
+              </Link>
+              {busy.canTakeOver ? (
+                <AppButton type="button" onClick={() => void takeOver()}>
+                  Take over now
+                </AppButton>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
         {streamUrl ? (
           <TerminalView
             streamUrl={streamUrl}
@@ -192,7 +298,7 @@ export function ChallengePage()
               </button>
             )}
           />
-        ) : openProblem || closedReason ? null : <div className="ak-center"><Spinner label="Starting your server" /></div>}
+        ) : openProblem || closedReason || busy ? null : <div className="ak-center"><Spinner label="Starting your server" /></div>}
       </section>
 
       <ConfirmDialog

@@ -285,6 +285,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/challenges/{challengeId}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a question (the team's driver lock)
+         * @description One person at a time works on a question; the first to act becomes its driver. The driver's page calls this every 20
+         *     seconds to stay in. A teammate's page calls it until `driver` is true, or sends `takeOver` once `canTakeOver` is true
+         *     (the driver's page has been silent for a minute). The lock frees itself after 3 minutes without a sign of life, or 10
+         *     minutes without typing while the page stays open.
+         */
+        post: operations["lockChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/challenges/{challengeId}/lock/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give the question up (the driver leaves the page) */
+        post: operations["releaseChallengeLock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/challenges/{challengeId}/reset": {
         parameters: {
             query?: never;
@@ -873,6 +913,8 @@ export interface components {
             /** Format: date-time */
             releasedAt: string;
             firstSolverBonusOpen?: boolean;
+            /** @description A teammate is working on this question right now. */
+            inUse?: boolean;
         };
         StepView: {
             n: number;
@@ -1064,6 +1106,15 @@ export interface components {
             headers: {
                 /** @description Seconds. */
                 "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description A teammate is working on this question (`challenge_busy`). Ask again with the lock endpoint. */
+        ChallengeBusy: {
+            headers: {
                 [name: string]: unknown;
             };
             content: {
@@ -1518,7 +1569,62 @@ export interface operations {
             };
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            423: components["responses"]["ChallengeBusy"];
             503: components["responses"]["BackendBusy"];
+        };
+    };
+    lockChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                challengeId: components["parameters"]["ChallengeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    takeOver?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether the caller is the driver */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        driver: boolean;
+                        canTakeOver: boolean;
+                        /** @description Roughly until the lock frees itself, when someone else holds it. */
+                        secondsLeft: number;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    releaseChallengeLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                challengeId: components["parameters"]["ChallengeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Released, or the caller did not hold it */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     resetMachine: {

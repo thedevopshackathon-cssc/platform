@@ -2,6 +2,7 @@
 package httpapi
 
 import (
+	"encoding/hex"
 	"sync"
 	"context"
 	"encoding/json"
@@ -93,6 +94,8 @@ func (server *Server) Handler() http.Handler {
 	handle("GET "+apiPrefix+"/challenges", server.team(server.listChallenges))
 	handle("GET "+apiPrefix+"/challenges/{id}", server.team(server.getChallenge))
 	handle("POST "+apiPrefix+"/challenges/{id}/open", server.team(server.openChallenge))
+	handle("POST "+apiPrefix+"/challenges/{id}/lock", server.team(server.lockChallenge))
+	handle("POST "+apiPrefix+"/challenges/{id}/lock/release", server.team(server.releaseChallengeLock))
 	handle("POST "+apiPrefix+"/challenges/{id}/reset", server.team(server.resetMachine))
 	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/verify", server.team(server.verifyStep))
 	handle("POST "+apiPrefix+"/challenges/{id}/steps/{step}/hint", server.team(server.notYet))
@@ -162,6 +165,8 @@ func (server *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusForbidden, "forbidden", "Not allowed.", nil)
 	case errors.Is(err, play.ErrInvalid):
 		writeProblem(w, http.StatusUnprocessableEntity, "invalid_input", "That request is not valid.", nil)
+	case errors.Is(err, play.ErrNotDriver):
+		writeProblem(w, http.StatusLocked, "challenge_busy", "A teammate is working on this question.", nil)
 	case errors.Is(err, auth.ErrBusy):
 		w.Header().Set("Retry-After", "5")
 		writeProblem(w, http.StatusServiceUnavailable, "busy", "Many people are logging in right now. Try again in a few seconds.", nil)
@@ -280,8 +285,15 @@ func (server *Server) team(handler func(http.ResponseWriter, *http.Request, *tea
 		if !server.checkWrite(w, r, session) {
 			return
 		}
+		// Every action on a question knows which login session it comes from, so only the driver can act.
+		r = r.WithContext(play.WithHolder(r.Context(), holderOf(session)))
 		handler(w, r, &teamContext{Team: team, Session: session})
 	}
+}
+
+// holderOf names a login session for the question lock. It is a hash of the cookie, never the cookie itself.
+func holderOf(session *auth.Session) string {
+	return hex.EncodeToString(session.TokenHash)
 }
 
 // checkWrite enforces the Origin and CSRF rules on requests that change something.

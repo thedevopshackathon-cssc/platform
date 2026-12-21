@@ -125,7 +125,7 @@ function ChallengeCard({ challenge }: { challenge: Summary })
         </div>
         <p className="portal-card__score">
           <strong>{challenge.pointsEarned ?? 0}</strong> / {challenge.points} pts
-          <span className="portal-card__state">{done ? 'Solved' : started ? 'In progress' : 'Not started'}</span>
+          <span className="portal-card__state">{challenge.inUse && !done ? 'A teammate is on this' : done ? 'Solved' : started ? 'In progress' : 'Not started'}</span>
         </p>
       </div>
     </Link>

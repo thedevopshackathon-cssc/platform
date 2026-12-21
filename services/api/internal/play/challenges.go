@@ -189,6 +189,9 @@ func (service *Service) Open(ctx context.Context, teamID string, challengeID str
 	if err := service.requireRunning(ctx, challengeID, teamID); err != nil {
 		return nil, err
 	}
+	if err := service.requireDriver(ctx, teamID, challengeID); err != nil {
+		return nil, err
+	}
 	entry, session, err := service.ensureLive(ctx, teamID, challengeID)
 	if err != nil {
 		return nil, err
@@ -237,6 +240,9 @@ func (service *Service) Verify(ctx context.Context, teamID string, challengeID s
 		return nil, FieldErrors{"answer": "That answer is too long."}
 	}
 	if err := service.requireRunning(ctx, challengeID, teamID); err != nil {
+		return nil, err
+	}
+	if err := service.requireDriver(ctx, teamID, challengeID); err != nil {
 		return nil, err
 	}
 	// Guessing: after 12 wrong answers to one step within 5 minutes, wait for the window to pass. Real attempts are far fewer.
@@ -335,6 +341,9 @@ func (service *Service) Verify(ctx context.Context, teamID string, challengeID s
 // Skip gives up on one step: no points for it, and the next step opens. A step that is already passed stays passed.
 func (service *Service) Skip(ctx context.Context, teamID string, challengeID string, stepNumber int) (*StepState, error) {
 	if err := service.requireRunning(ctx, challengeID, teamID); err != nil {
+		return nil, err
+	}
+	if err := service.requireDriver(ctx, teamID, challengeID); err != nil {
 		return nil, err
 	}
 	preview, err := service.Sim.Preview(challengeID, service.Sessions.Seed(teamID, challengeID))

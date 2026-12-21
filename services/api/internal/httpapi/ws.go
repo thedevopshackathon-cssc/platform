@@ -31,7 +31,7 @@ func (server *Server) terminalStream(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusUnauthorized, "unauthorized", "Please log in.", nil)
 		return
 	}
-	attachment, err := server.Play.Attach(r.Context(), team.ID, r.PathValue("id"))
+	attachment, err := server.Play.Attach(play.WithHolder(r.Context(), holderOf(session)), team.ID, r.PathValue("id"))
 	if err != nil {
 		server.fail(w, r, err)
 		return
@@ -120,6 +120,10 @@ func (server *Server) terminalStream(w http.ResponseWriter, r *http.Request) {
 		out, err := attachment.Handle(ctx, message)
 		if errors.Is(err, play.ErrRoundNotRunning) {
 			_ = write([]byte("\r\n[the round is not running]\r\n"))
+			continue
+		}
+		if errors.Is(err, play.ErrNotDriver) {
+			_ = write([]byte("\r\n[a teammate is working on this question]\r\n"))
 			continue
 		}
 		if err != nil {

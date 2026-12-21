@@ -466,3 +466,82 @@ func TestRoundFreezesAndEndsByItself(t *testing.T) {
 		t.Fatalf("the automatic end must be logged without an admin, got %d (%v)", systemEntries, err)
 	}
 }
+
+// Two people on one team: the first to open a question drives it, the other is told to wait and cannot type, check, skip or
+// reset, and gets it when the driver leaves.
+func TestOnePersonDrivesAQuestion(t *testing.T) {
+	h := start(t, newDatabase(t))
+	admin := h.loginAdmin()
+	alice, _ := h.approvedTeam(admin, "Pair", "pair@example.test")
+	bob := h.newClient()
+	status, body, _ := bob.call("POST", "/auth/login", map[string]any{"email": "pair@example.test", "password": "a long enough password"})
+	expect(t, status, 200, body)
+	bob.csrf, _ = body["csrfToken"].(string)
+
+	status, body, _ = admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "driver-release-01")
+	expect(t, status, 201, body)
+	status, body, _ = admin.call("POST", "/admin/rounds/1/start", nil)
+	expect(t, status, 200, body)
+
+	// Alice opens it first and drives; bob is turned away with the plain message.
+	status, body, _ = alice.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 200, body)
+	status, body, _ = bob.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 423, body)
+	if body["code"] != "challenge_busy" {
+		t.Fatalf("expected challenge_busy, got %v", body["code"])
+	}
+
+	// The list shows it as in use for bob, and not for alice.
+	inUse := func(c *client) bool {
+		_, _, list := c.call("GET", "/challenges", nil)
+		for _, item := range list {
+			if entry := item.(map[string]any); entry["id"] == challenge {
+				return entry["inUse"] == true
+			}
+		}
+		t.Fatal("challenge missing from the list")
+		return false
+	}
+	if !inUse(bob) || inUse(alice) {
+		t.Fatal("the question must show as in use for bob only")
+	}
+
+	// Bob waits; he cannot take over a driver who is right there; none of his buttons work.
+	status, body, _ = bob.call("POST", "/challenges/"+challenge+"/lock", map[string]any{})
+	expect(t, status, 200, body)
+	if body["driver"] != false || body["canTakeOver"] != false {
+		t.Fatalf("bob must wait, got %v", body)
+	}
+	status, body, _ = bob.call("POST", "/challenges/"+challenge+"/lock", map[string]any{"takeOver": true})
+	expect(t, status, 200, body)
+	if body["driver"] != false {
+		t.Fatal("a driver with an open page cannot be taken over")
+	}
+	for _, call := range []struct{ path, name string }{
+		{"/challenges/" + challenge + "/steps/1/verify", "check"},
+		{"/challenges/" + challenge + "/steps/1/skip", "skip"},
+		{"/challenges/" + challenge + "/reset", "reset"},
+	} {
+		status, body, _ = bob.call("POST", call.path, map[string]any{})
+		if status != 423 {
+			t.Fatalf("bob's %s must be refused with 423, got %d %v", call.name, status, body)
+		}
+	}
+	// Alice's own check goes through (she may get "not yet", but not "busy").
+	status, body, _ = alice.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{})
+	if status == 423 {
+		t.Fatalf("the driver must not be refused: %v", body)
+	}
+
+	// She leaves; bob gets it, and now alice is the one who waits.
+	status, _, _ = alice.call("POST", "/challenges/"+challenge+"/lock/release", map[string]any{})
+	if status != 204 {
+		t.Fatalf("release should answer 204, got %d", status)
+	}
+	status, body, _ = bob.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 200, body)
+	status, body, _ = alice.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 423, body)
+
+}

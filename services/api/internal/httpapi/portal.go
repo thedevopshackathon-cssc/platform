@@ -60,9 +60,35 @@ func (server *Server) listChallenges(w http.ResponseWriter, r *http.Request, cur
 		if query != "" && !containsFold(item.Title, query) {
 			continue
 		}
-		out = append(out, summaryJSON(item))
+		summary := summaryJSON(item)
+		// A teammate is working on it right now.
+		summary["inUse"] = server.Play.DriverBusy(current.Team.ID, item.ID, holderOf(current.Session))
+		out = append(out, summary)
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// lockChallenge is a page asking for a question: the driver's page reports in every 20 seconds, and a teammate's page asks until
+// the question is free, or takes it over once the driver has gone quiet.
+func (server *Server) lockChallenge(w http.ResponseWriter, r *http.Request, current *teamContext) {
+	var body struct {
+		TakeOver bool `json:"takeOver"`
+	}
+	if r.ContentLength != 0 && !decode(w, r, &body) {
+		return
+	}
+	state, err := server.Play.LockStatus(r.Context(), current.Team.ID, r.PathValue("id"), holderOf(current.Session), body.TakeOver)
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"driver": state.Driver, "canTakeOver": state.CanTakeOver, "secondsLeft": state.SecondsLeft})
+}
+
+// releaseChallengeLock gives a question up when its driver leaves the page.
+func (server *Server) releaseChallengeLock(w http.ResponseWriter, r *http.Request, current *teamContext) {
+	server.Play.ReleaseDriver(current.Team.ID, r.PathValue("id"), holderOf(current.Session))
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (server *Server) getChallenge(w http.ResponseWriter, r *http.Request, current *teamContext) {

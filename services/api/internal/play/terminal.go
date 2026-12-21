@@ -26,6 +26,8 @@ type Attachment struct {
 	Line   *sim.Terminal
 	live   *liveTerminal
 	player *Service
+	// holder is the login session on the other end; only the question's driver may type.
+	holder string
 }
 
 // ensureLive returns the team's running machine for a challenge, creating or rebuilding it when needed. After a restart the
@@ -112,7 +114,7 @@ func (service *Service) Attach(ctx context.Context, teamID string, sessionID str
 		return nil, err
 	}
 
-	return &Attachment{Line: service.Sim.NewTerminal(entry.simID), live: entry, player: service}, nil
+	return &Attachment{Line: service.Sim.NewTerminal(entry.simID), live: entry, player: service, holder: holderFrom(ctx)}, nil
 }
 
 // Handle passes keystrokes to the machine and returns what to draw. Each delivered input is logged first.
@@ -120,6 +122,10 @@ func (attachment *Attachment) Handle(ctx context.Context, keys []byte) ([]byte, 
 	// Typing stops the moment the round is paused or ended, and nothing typed then is logged or run.
 	if !attachment.player.roundIsRunning(ctx) {
 		return nil, ErrRoundNotRunning
+	}
+	// Only the driver of the question types. A teammate who connected anyway is told so and nothing runs.
+	if attachment.holder != "" && !attachment.player.ClaimDriver(attachment.live.teamID, attachment.live.challengeID, attachment.holder, false, true).Driver {
+		return nil, ErrNotDriver
 	}
 	var logErr error
 	out, err := attachment.Line.Handle(ctx, keys, func(data []byte) {
@@ -137,6 +143,9 @@ func (attachment *Attachment) Handle(ctx context.Context, keys []byte) ([]byte, 
 // ResetMachine throws a team's machine away and marks its session ended, so the next Open builds a fresh one from the seed.
 func (service *Service) ResetMachine(ctx context.Context, teamID string, challengeID string) error {
 	if err := service.requireRunning(ctx, challengeID, teamID); err != nil {
+		return err
+	}
+	if err := service.requireDriver(ctx, teamID, challengeID); err != nil {
 		return err
 	}
 	key := teamID + "/" + challengeID
