@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Envelope, GraduationCap, Phone } from '@phosphor-icons/react';
+import { WhatsappLogo } from '@phosphor-icons/react';
 import theme from 'virtual:app-theme';
 import { useSession } from '../session.tsx';
 
-// The first letters of the first two names, for the round badge.
+// The first letters of the first two names, for the small badge.
 function initials(name: string)
 {
   return name
@@ -14,7 +14,7 @@ function initials(name: string)
     .join('');
 }
 
-// The team on one page: its name, how it logs in, and every member.
+// The team on one page: its name, how it logs in, two actions, and everyone on it.
 export function Profile()
 {
   const { me } = useSession();
@@ -31,54 +31,61 @@ export function Profile()
     <div className="portal-profile">
       <header className="portal-profile__head">
         <h1>{me.team.name}</h1>
-        <ul className="portal-pills">
-          <li>
-            <Envelope size={18} aria-hidden="true" />
-            {me.loginEmail}
-          </li>
-          {leader?.university ? (
-            <li>
-              <GraduationCap size={18} aria-hidden="true" />
-              {leader.university}
-            </li>
+        <p className="portal-profile__login">
+          Your team logs in with <strong>{me.loginEmail}</strong> and one shared password.
+        </p>
+        <div className="portal-profile__actions">
+          {theme.urls.whatsapp ? (
+            <a className="ak-btn ak-btn--primary" href={theme.urls.whatsapp} target="_blank" rel="noreferrer">
+              <WhatsappLogo size={22} weight="fill" aria-hidden="true" />
+              Join the WhatsApp group
+            </a>
           ) : null}
-        </ul>
-        <Link className="ak-btn ak-btn--primary portal-profile__change" to="/profile/password">
-          Change password
-        </Link>
-        <p className="portal-hint">Everyone on the team logs in with this email and the team password.</p>
-        <p className="portal-hint">Need to change a name, phone number or email? Message the organisers in the <a href={theme.urls.whatsapp} target="_blank" rel="noreferrer">WhatsApp group</a>.</p>
+          <Link className="ak-btn ak-btn--ghost" to="/profile/password">
+            Change password
+          </Link>
+        </div>
       </header>
 
-      <ul className="portal-members">
-        {people.map((member) => (
-          <li key={member.id} className="portal-member">
-            <div className="portal-member__inner">
-              <span className="portal-member__avatar" aria-hidden="true">
+      <section aria-labelledby="team-members">
+        <h2 id="team-members" className="portal-profile__section">
+          Team members
+        </h2>
+        <ul className="portal-roster">
+          {people.map((member) => (
+            <li key={member.id} className="portal-person">
+              <span className="portal-person__badge" aria-hidden="true">
                 {initials(member.name)}
               </span>
-              <h2>{member.name}</h2>
-              <p className="portal-member__role">{member.isLeader ? 'Team leader' : 'Team member'}</p>
-              <ul className="portal-member__facts">
-                <li>
-                  <Envelope size={18} aria-hidden="true" />
-                  {member.email}
-                </li>
+              <div className="portal-person__who">
+                <h3>{member.name}</h3>
+                {member.isLeader ? <p className="portal-person__role">Team leader</p> : null}
+              </div>
+              <dl className="portal-person__facts">
+                <div>
+                  <dt>Email</dt>
+                  <dd>{member.email}</dd>
+                </div>
                 {member.phone ? (
-                  <li>
-                    <Phone size={18} aria-hidden="true" />
-                    {member.phone}
-                  </li>
+                  <div>
+                    <dt>Phone</dt>
+                    <dd className="portal-person__number">{member.phone}</dd>
+                  </div>
                 ) : null}
-                <li>
-                  <GraduationCap size={18} aria-hidden="true" />
-                  {member.university}, year {member.year}
-                </li>
-              </ul>
-            </div>
-          </li>
-        ))}
-      </ul>
+                <div>
+                  <dt>University</dt>
+                  <dd>
+                    {member.university}, year {member.year}
+                  </dd>
+                </div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <p className="portal-profile__note">
+          To change a name, phone number or email, message the organisers{theme.urls.whatsapp ? <> in the <a href={theme.urls.whatsapp} target="_blank" rel="noreferrer">WhatsApp group</a></> : ''}.
+        </p>
+      </section>
     </div>
   );
 }
