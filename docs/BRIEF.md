@@ -972,6 +972,8 @@ Open (use the default until the human decides):
 
 ## 19. Build log (update at the end of every phase)
 
+The full account of 21 December 2026 (hosting, domain, email verification, the review and its fixes, the screens, the question lock, every decision and how it was done) is in `docs/DAY-LOG-2026-12-21.md`; how to operate the live system is in `docs/RUNBOOK.md`.
+
 ### 21 December 2026 (evening): pre-launch review and fixes
 
 - **One driver per question (21 December, late).** A team shares one login and one simulated server per question, so two teammates on the same question undid each other's work and one could reset or skip the other's. The first person to act on a question becomes its driver (`internal/play/driver.go`); a teammate who opens it sees "A teammate is working on this question" and the list marks the card "A teammate is on this". Only the driver can type, Check, Skip and Reset. The lock lives in memory (an api restart frees every lock; the next person to act becomes the driver) and is keyed by login session, so it can say "a teammate" but not who. It holds while the driver's page is open (the page reports in every 20 seconds) for up to 10 minutes without typing or Check, and 3 minutes after the page goes away (closing or leaving the page releases it at once). A teammate gets "Take over now" once the driver's page has been silent for a minute. Endpoints: `POST /challenges/{id}/lock` and `/lock/release`; a refused action answers 423 `challenge_busy`. Tests: `play/driver_test.go`, `TestOnePersonDrivesAQuestion`.
