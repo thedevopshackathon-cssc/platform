@@ -147,26 +147,24 @@ export function Register()
 
   const minSize = Math.max(rules.teamMinSize, 1);
   const maxSize = Math.max(rules.teamMaxSize, minSize);
-  const teammates = `${minSize - 1} to ${maxSize - 1}`;
 
   return (
     <AuthLayout
       tall
       title="Register your team"
-      steps={['The team leader fills this in once.', 'Confirm the leader email with the code we send.', 'On the day, log in and start fixing servers.']}
+      steps={['Fill this in once for your whole team.', 'Confirm your email with the code we send you.', 'On the day, log in and start fixing servers.']}
     >
       <p className="ak-lead portal-register-lead">
-        The team leader fills this in once. A team is the leader plus {teammates} teammates, {minSize} to {maxSize} people in all. Every person needs a different email
-        and a phone number.
+        Teams have {minSize} to {maxSize} people, you included. You fill this in once for everyone. Each person needs their own email address and phone number.
       </p>
       <form onSubmit={(event) => void submit(event)} noValidate>
         {failure ? <Notice kind="error">{failure}</Notice> : null}
-        <Panel title="Team and login">
+        <Panel title="Your team">
           <Field label="Team name" htmlFor="team-name" error={fields.teamName}>
             <input id="team-name" className="ak-input" value={teamName} onChange={(event) => setTeamName(event.target.value)} required />
           </Field>
           <div className="ak-grid-2">
-            <Field label="Leader email (your login, we send a code here)" htmlFor="team-email" error={fields.email}>
+            <Field label="Your email" htmlFor="team-email" error={fields.email} hint="You log in with this email.">
               <input id="team-email" className="ak-input" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
             </Field>
             <Field label="Password" htmlFor="team-password" error={fields.password} hint="At least 10 characters.">
@@ -181,7 +179,7 @@ export function Register()
         ) => (
           <Panel
             key={index}
-            title={index === 0 ? 'Team leader (you)' : `Teammate ${index}`}
+            title={index === 0 ? 'You, the team leader' : `Teammate ${index}`}
             actions={index >= minSize ? (
               <AppButton type="button" variant="ghost" className="ak-btn--small" onClick={() => setMembers((current) => current.filter((
                 _member,
@@ -193,18 +191,20 @@ export function Register()
           >
             <div className="ak-grid-2">
               <Field label="Full name" htmlFor={`member-${index}-name`} error={fields[`members.${index}.name`]}>
-                <input id={`member-${index}-name`} className="ak-input" value={member.name} onChange={(event) => changeMember(index, 'name', event.target.value)} />
+                <input id={`member-${index}-name`} className="ak-input" autoComplete={index === 0 ? 'name' : 'off'} value={member.name} onChange={(event) => changeMember(index, 'name', event.target.value)} />
+              </Field>
+              <Field label="Phone number" htmlFor={`member-${index}-phone`} error={fields[`members.${index}.phone`]}>
+                <input id={`member-${index}-phone`} className="ak-input" type="tel" autoComplete={index === 0 ? 'tel' : 'off'} value={member.phone} onChange={(event) => changeMember(index, 'phone', event.target.value)} />
               </Field>
               {index === 0 ? null : (
-                <Field label="Email" htmlFor={`member-${index}-email`} error={fields[`members.${index}.email`]}>
-                  <input id={`member-${index}-email`} className="ak-input" type="email" value={member.email} onChange={(event) => changeMember(index, 'email', event.target.value)} />
-                </Field>
+                <div className="portal-span-2">
+                  <Field label="Email" htmlFor={`member-${index}-email`} error={fields[`members.${index}.email`]}>
+                    <input id={`member-${index}-email`} className="ak-input" type="email" autoComplete="off" value={member.email} onChange={(event) => changeMember(index, 'email', event.target.value)} />
+                  </Field>
+                </div>
               )}
-              <Field label="Phone number" htmlFor={`member-${index}-phone`} error={fields[`members.${index}.phone`]}>
-                <input id={`member-${index}-phone`} className="ak-input" type="tel" autoComplete="tel" value={member.phone} onChange={(event) => changeMember(index, 'phone', event.target.value)} />
-              </Field>
               <Field label="University" htmlFor={`member-${index}-university`} error={fields[`members.${index}.university`]}>
-                <input id={`member-${index}-university`} className="ak-input" value={member.university} onChange={(event) => changeMember(index, 'university', event.target.value)} />
+                <input id={`member-${index}-university`} className="ak-input" autoComplete="off" value={member.university} onChange={(event) => changeMember(index, 'university', event.target.value)} />
               </Field>
               <Field label="Year of study" htmlFor={`member-${index}-year`} error={fields[`members.${index}.year`]}>
                 <select id={`member-${index}-year`} className="ak-select" value={member.year} onChange={(event) => changeMember(index, 'year', event.target.value)}>
@@ -220,28 +220,26 @@ export function Register()
         ))}
         {fields.members ? <Notice kind="error">{fields.members}</Notice> : null}
 
+        {members.length < maxSize ? (
+          <AppButton type="button" variant="ghost" className="portal-add" onClick={() => setMembers((current) => [...current, emptyMember()])}>
+            Add a teammate
+          </AppButton>
+        ) : null}
+
         <label className="portal-consent">
           <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
           <span>
-            I have shown the <a href={`${theme.urls.site}#privacy`} target="_blank" rel="noreferrer">privacy notice</a> and the <a href={`${theme.urls.site}#rules`} target="_blank" rel="noreferrer">rules</a> to every
-            person on my team, and they agree to them.
+            Everyone on my team has read the <a href={`${theme.urls.site}#privacy`} target="_blank" rel="noreferrer">privacy notice</a> and the <a href={`${theme.urls.site}#rules`} target="_blank" rel="noreferrer">rules</a>, and agrees to them.
           </span>
         </label>
         {fields.consent ? <Notice kind="error">{fields.consent}</Notice> : null}
 
-        <div className="portal-actions">
-          {members.length < maxSize ? (
-            <AppButton type="button" variant="ghost" onClick={() => setMembers((current) => [...current, emptyMember()])}>
-              Add a teammate
-            </AppButton>
-          ) : null}
-          <AppButton type="submit" busy={busy}>
-            Register team
-          </AppButton>
-        </div>
+        <AppButton type="submit" busy={busy} className="portal-submit">
+          Register team
+        </AppButton>
       </form>
       <p className="portal-aside">
-        Already registered? <Link to="/login">Log in</Link>
+        Already have a team? <Link to="/login">Log in</Link>
       </p>
     </AuthLayout>
   );

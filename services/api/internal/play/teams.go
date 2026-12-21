@@ -114,7 +114,7 @@ func (service *Service) Register(ctx context.Context, input RegisterInput) (*Tea
 		problems["password"] = "Use at least 10 characters."
 	}
 	if !input.Consent {
-		problems["consent"] = "Confirm that every member has seen the privacy notice."
+		problems["consent"] = "Tick the box to confirm your whole team has read the privacy notice and the rules."
 	}
 	minSize := max(service.Config.Event.TeamMinSize, 1)
 	maxSize := max(service.Config.Event.TeamMaxSize, minSize)
@@ -132,7 +132,7 @@ func (service *Service) Register(ctx context.Context, input RegisterInput) (*Tea
 		}
 		member.Email = strings.TrimSpace(member.Email)
 		if strings.TrimSpace(member.Name) == "" || len(member.Name) > 100 {
-			problems[prefix+"name"] = "Enter the member's name."
+			problems[prefix+"name"] = "Enter a full name."
 		}
 		if index > 0 {
 			if parsed, err := mail.ParseAddress(member.Email); err != nil || parsed.Address != member.Email {
@@ -142,7 +142,7 @@ func (service *Service) Register(ctx context.Context, input RegisterInput) (*Tea
 		if member.Email != "" {
 			key := strings.ToLower(member.Email)
 			if _, again := seen[key]; again {
-				problems[prefix+"email"] = "Every member needs a different email."
+				problems[prefix+"email"] = "Each person needs a different email."
 			}
 			seen[key] = index
 			emails = append(emails, key)

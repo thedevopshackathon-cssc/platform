@@ -475,7 +475,7 @@ func (service *Service) UpdateTeam(ctx context.Context, adminID string, teamID s
 		member.Name, member.Email, member.University = strings.TrimSpace(member.Name), strings.TrimSpace(member.Email), strings.TrimSpace(member.University)
 		member.Phone = phoneSeparators.Replace(strings.TrimSpace(member.Phone))
 		if member.Name == "" || len(member.Name) > 100 {
-			problems[prefix+"name"] = "Enter the member's name."
+			problems[prefix+"name"] = "Enter a full name."
 		}
 		if parsed, err := mailparse(member.Email); err != nil || parsed != member.Email {
 			problems[prefix+"email"] = "Enter a valid email address."
