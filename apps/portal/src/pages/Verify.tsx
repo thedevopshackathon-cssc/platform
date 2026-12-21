@@ -86,7 +86,7 @@ export function Verify()
     try
     {
       await unwrap(api.client.POST('/auth/resend-code', { body: { email: email.trim() } }));
-      setInfo('New code sent.');
+      setInfo('New code sent. Check your spam folder too.');
       setCode('');
       setWait(resendWaitSeconds);
     }
@@ -118,7 +118,7 @@ export function Verify()
     <div className="portal-login">
       <h1 className="portal-login__title">Check your email</h1>
       <p className="portal-login__lead">
-        {emailKnown ? <>We sent a 6-digit code to <strong className="portal-verify__address">{email}</strong>.</> : 'Enter your email and the 6-digit code we sent you.'}
+        {emailKnown ? <>We sent a 6-digit code to <strong className="portal-verify__address">{email}</strong>. Check your spam folder too.</> : 'Enter your email and the 6-digit code we sent you. Check your spam folder too.'}
       </p>
 
       <form className="portal-login__form" onSubmit={(event) => void submit(event)} noValidate>
