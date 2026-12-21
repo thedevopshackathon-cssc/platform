@@ -30,6 +30,9 @@ type Config struct {
 	SMTPUser     string
 	SMTPPassword string
 	SMTPFrom     string // for example "The DevOps Hackathon <hello@example.org>"
+	// MailBudgetPerHour caps the verification and reset emails the whole api sends in an hour, so registration cannot be used
+	// to burn the mail account's daily quota or to flood strangers.
+	MailBudgetPerHour int
 	Event        Event
 }
 
@@ -37,7 +40,9 @@ type Config struct {
 type Event struct {
 	Name        string
 	Edition     int
+	TeamMinSize int // people per team, the leader included
 	TeamMaxSize int
+	MaxTeams    int // verified teams allowed; the next verification is refused once it is reached
 	Scoring     Scoring
 	Round1      Round
 	Round2      Round
@@ -65,7 +70,9 @@ type eventFile struct {
 		Edition int    `yaml:"edition"`
 	} `yaml:"event"`
 	Teams struct {
-		MaxSize int `yaml:"maxSize"`
+		MinSize  int `yaml:"minSize"`
+		MaxSize  int `yaml:"maxSize"`
+		MaxTeams int `yaml:"maxTeams"`
 	} `yaml:"teams"`
 	Scoring struct {
 		FirstSolverBonusPercent  int `yaml:"firstSolverBonusPercent"`
@@ -113,6 +120,7 @@ func Load() (*Config, error) {
 		SMTPFrom:      os.Getenv("HK_SMTP_FROM"),
 	}
 	config.SMTPPort, _ = strconv.Atoi(env("HK_SMTP_PORT", "587"))
+	config.MailBudgetPerHour, _ = strconv.Atoi(env("HK_MAIL_BUDGET_PER_HOUR", "120"))
 	config.CookieSecure, _ = strconv.ParseBool(env("HK_COOKIE_SECURE", "false"))
 	config.TrustProxy, _ = strconv.ParseBool(env("HK_TRUST_PROXY", "false"))
 	for _, origin := range strings.Split(os.Getenv("HK_ALLOWED_ORIGINS"), ",") {
@@ -154,7 +162,9 @@ func loadEvent(file string) (Event, error) {
 	return Event{
 		Name:        parsed.Event.Name,
 		Edition:     parsed.Event.Edition,
+		TeamMinSize: parsed.Teams.MinSize,
 		TeamMaxSize: parsed.Teams.MaxSize,
+		MaxTeams:    parsed.Teams.MaxTeams,
 		Scoring: Scoring{
 			FirstSolverBonusPercent:  parsed.Scoring.FirstSolverBonusPercent,
 			BonusDecayMinutes:        parsed.Scoring.BonusDecayMinutes,

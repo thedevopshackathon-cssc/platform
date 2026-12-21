@@ -242,3 +242,49 @@ func (server *Server) adminScoreCorrection(w http.ResponseWriter, r *http.Reques
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"id": entry.ID, "teamId": entry.TeamID, "kind": "correction", "points": entry.Points, "reason": entry.Reason, "createdAt": entry.CreatedAt})
 }
+
+// adminRegistration opens or closes team registration.
+func (server *Server) adminRegistration(w http.ResponseWriter, r *http.Request, current *adminContext) {
+	var body struct {
+		Open bool `json:"open"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if err := server.Play.SetRegistrationOpen(r.Context(), current.Admin.ID, body.Open); err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"open": body.Open})
+}
+
+// adminEditTeam corrects a team's name, leader email and member details.
+func (server *Server) adminEditTeam(w http.ResponseWriter, r *http.Request, current *adminContext) {
+	var body struct {
+		TeamName string       `json:"teamName"`
+		Email    string       `json:"email"`
+		Members  []memberJSON `json:"members"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	edit := play.TeamEdit{Name: body.TeamName, LeaderEmail: body.Email}
+	for _, member := range body.Members {
+		edit.Members = append(edit.Members, play.Member{ID: member.ID, Name: member.Name, Email: member.Email, University: member.University, Year: member.Year, Phone: member.Phone})
+	}
+	team, err := server.Play.UpdateTeam(r.Context(), current.Admin.ID, r.PathValue("id"), edit)
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, teamJSON{ID: team.ID, Name: team.Name, Status: team.Status})
+}
+
+// adminDeleteTeam removes a team that has not played.
+func (server *Server) adminDeleteTeam(w http.ResponseWriter, r *http.Request, current *adminContext) {
+	if err := server.Play.DeleteTeam(r.Context(), current.Admin.ID, r.PathValue("id")); err != nil {
+		server.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

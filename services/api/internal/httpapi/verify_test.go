@@ -35,6 +35,7 @@ func TestEmailCodeApprovesTheTeam(t *testing.T) {
 
 	status, body, _ := team.call("POST", "/auth/register", validTeam("Verifiers", email))
 	expect(t, status, 201, body)
+	h.service.WaitMail()
 	if recorder.Count(email) != 1 {
 		t.Fatalf("expected one email, got %d", recorder.Count(email))
 	}
@@ -69,9 +70,12 @@ func TestEmailCodeApprovesTheTeam(t *testing.T) {
 	status, body, _ = team.call("POST", "/auth/login", map[string]any{"email": email, "password": "a long enough password"})
 	expect(t, status, 200, body)
 
-	// Entering the code again is harmless.
+	// Once verified, the same answer as a wrong code: the endpoint must not confirm that an email is registered.
 	status, body, _ = team.call("POST", "/auth/verify-email", map[string]any{"email": email, "code": code})
-	expect(t, status, 200, body)
+	expect(t, status, 422, body)
+	if body["code"] != "bad_code" {
+		t.Fatalf("an approved team must look like any other wrong code, got %v", body["code"])
+	}
 }
 
 // Five wrong guesses kill the code; a new code must be requested. Resends are rate limited and invalidate the old code.
@@ -83,6 +87,7 @@ func TestEmailCodeLocksAndResends(t *testing.T) {
 	email := "lock@example.test"
 	status, body, _ := team.call("POST", "/auth/register", validTeam("Lockers", email))
 	expect(t, status, 201, body)
+	h.service.WaitMail()
 	first := codeFor(t, recorder, email)
 
 	wrong := "000000"
@@ -110,6 +115,7 @@ func TestEmailCodeLocksAndResends(t *testing.T) {
 	// A resend right away is ignored (one email a minute), and it looks the same to the caller.
 	status, body, _ = team.call("POST", "/auth/resend-code", map[string]any{"email": email})
 	expect(t, status, 202, body)
+	h.service.WaitMail()
 	if recorder.Count(email) != 1 {
 		t.Fatalf("a resend inside the cooldown must not send, emails: %d", recorder.Count(email))
 	}
@@ -121,6 +127,7 @@ func TestEmailCodeLocksAndResends(t *testing.T) {
 	}
 	status, body, _ = team.call("POST", "/auth/resend-code", map[string]any{"email": email})
 	expect(t, status, 202, body)
+	h.service.WaitMail()
 	if recorder.Count(email) != 2 {
 		t.Fatalf("expected a second email, got %d", recorder.Count(email))
 	}
@@ -135,6 +142,7 @@ func TestEmailCodeLocksAndResends(t *testing.T) {
 	// An unknown email gets the same answer as a real one, and no email goes out.
 	status, body, _ = team.call("POST", "/auth/resend-code", map[string]any{"email": "ghost@example.test"})
 	expect(t, status, 202, body)
+	h.service.WaitMail()
 	if recorder.Count("ghost@example.test") != 0 {
 		t.Fatal("no email may be sent to an unregistered address")
 	}
@@ -150,6 +158,7 @@ func TestEmailCodeExpiresAndOrganiserOverride(t *testing.T) {
 	status, body, _ := team.call("POST", "/auth/register", validTeam("Latecomers", email))
 	expect(t, status, 201, body)
 	id := body["id"].(string)
+	h.service.WaitMail()
 	code := codeFor(t, recorder, email)
 
 	if _, err := h.storage.Pool.Exec(context.Background(), `UPDATE email_verifications SET expires_at = now() - interval '1 minute'`); err != nil {
@@ -166,4 +175,217 @@ func TestEmailCodeExpiresAndOrganiserOverride(t *testing.T) {
 	expect(t, status, 200, body)
 	status, body, _ = team.call("POST", "/auth/login", map[string]any{"email": email, "password": "a long enough password"})
 	expect(t, status, 200, body)
+}
+
+// Registration rules: it must be open, the team has the right size, everyone has a phone, emails belong to one team only,
+// consent is required, and a team that has not confirmed its email never blocks a newer registration.
+func teamOf(name string, leaderEmail string, others ...string) map[string]any {
+	members := []map[string]any{{"name": "Leader " + name, "email": leaderEmail, "university": "SLIIT", "year": 2, "phone": "0771234567"}}
+	for index, email := range others {
+		members = append(members, map[string]any{"name": "Mate " + name + string(rune('A'+index)), "email": email, "university": "SLIIT", "year": 3, "phone": "077 765 4321"})
+	}
+
+	return map[string]any{"teamName": name, "email": leaderEmail, "password": "a long enough password", "consent": true, "members": members}
+}
+
+func TestRegistrationRules(t *testing.T) {
+	h := start(t, newDatabase(t))
+	h.service.Config.Event.TeamMinSize = 3
+	h.service.Config.Event.TeamMaxSize = 4
+	team := h.newClient()
+	admin := h.loginAdmin()
+
+	// Closed until an organiser opens it.
+	status, body, _ := admin.call("POST", "/admin/registration", map[string]any{"open": false})
+	expect(t, status, 200, body)
+	status, body, _ = team.call("POST", "/auth/register", teamOf("Closed", "c@example.test", "c1@example.test", "c2@example.test"))
+	expect(t, status, 403, body)
+	if body["code"] != "registration_closed" {
+		t.Fatalf("expected registration_closed, got %v", body["code"])
+	}
+	status, body, _ = team.call("GET", "/event", nil)
+	expect(t, status, 200, body)
+	if open := body["registration"].(map[string]any)["open"]; open != false {
+		t.Fatalf("the public event must say registration is closed, got %v", open)
+	}
+	status, body, _ = admin.call("POST", "/admin/registration", map[string]any{"open": true})
+	expect(t, status, 200, body)
+
+	// Too few and too many people.
+	status, body, _ = team.call("POST", "/auth/register", teamOf("Small", "s@example.test", "s1@example.test"))
+	expect(t, status, 422, body)
+	if body["fields"].(map[string]any)["members"] == nil {
+		t.Fatalf("a team of two is too small: %v", body)
+	}
+	status, body, _ = team.call("POST", "/auth/register", teamOf("Big", "b@example.test", "b1@example.test", "b2@example.test", "b3@example.test", "b4@example.test"))
+	expect(t, status, 422, body)
+
+	// A missing or bad phone, a missing consent, and two members with one email.
+	bad := teamOf("Bad", "bad@example.test", "bad1@example.test", "bad2@example.test")
+	bad["consent"] = false
+	bad["members"].([]map[string]any)[1]["phone"] = ""
+	bad["members"].([]map[string]any)[2]["email"] = "BAD1@example.test"
+	status, body, _ = team.call("POST", "/auth/register", bad)
+	expect(t, status, 422, body)
+	fields := body["fields"].(map[string]any)
+	for _, name := range []string{"consent", "members.1.phone", "members.2.email"} {
+		if fields[name] == nil {
+			t.Fatalf("expected a message for %s, got %v", name, fields)
+		}
+	}
+
+	// A good team. The leader's member row always carries the login email, whatever the form said.
+	good := teamOf("Good Team", "lead@example.test", "m1@example.test", "m2@example.test")
+	good["members"].([]map[string]any)[0]["email"] = "ignored@example.test"
+	status, body, _ = team.call("POST", "/auth/register", good)
+	expect(t, status, 201, body)
+	var leaderRowEmail string
+	if err := h.storage.Pool.QueryRow(context.Background(), `SELECT email FROM members WHERE is_leader`).Scan(&leaderRowEmail); err != nil || leaderRowEmail != "lead@example.test" {
+		t.Fatalf("the leader's member email must be the login email, got %q (%v)", leaderRowEmail, err)
+	}
+}
+
+// A person can be on one team only; an approved team cannot be displaced, an unconfirmed one can.
+func TestPendingTeamIsReplacedByANewRegistration(t *testing.T) {
+	h := start(t, newDatabase(t))
+	h.service.Config.Event.TeamMinSize = 2
+	team := h.newClient()
+	admin := h.loginAdmin()
+
+	// A squatter registers a victim's email and a good team name first.
+	status, body, _ := team.call("POST", "/auth/register", teamOf("Night Owls", "victim@example.test", "friend@example.test"))
+	expect(t, status, 201, body)
+	first := body["id"].(string)
+
+	// The real owner registers the same name and emails: the unconfirmed team is replaced.
+	status, body, _ = team.call("POST", "/auth/register", teamOf("night owls", "victim@example.test", "friend@example.test"))
+	expect(t, status, 201, body)
+	if body["id"] == first {
+		t.Fatal("expected a new team")
+	}
+	var teams int
+	if err := h.storage.Pool.QueryRow(context.Background(), `SELECT count(*) FROM teams`).Scan(&teams); err != nil || teams != 1 {
+		t.Fatalf("the unconfirmed team must be gone, teams: %d (%v)", teams, err)
+	}
+
+	// Once approved, nobody can take the name or any member email, and the field says which email is taken.
+	status, body, _ = admin.call("POST", "/admin/teams/"+body["id"].(string)+"/approve", map[string]any{})
+	expect(t, status, 200, body)
+	status, body, _ = team.call("POST", "/auth/register", teamOf("Intruders", "intruder@example.test", "FRIEND@example.test"))
+	expect(t, status, 422, body)
+	if body["fields"].(map[string]any)["members.1.email"] == nil {
+		t.Fatalf("the taken member email must be reported on its field: %v", body)
+	}
+	status, body, _ = team.call("POST", "/auth/register", teamOf("NIGHT OWLS", "other@example.test", "o1@example.test"))
+	expect(t, status, 422, body)
+}
+
+// The event holds a limited number of teams; the one that does not fit cannot be verified, and keeps its code.
+func TestTeamLimitStopsVerification(t *testing.T) {
+	h := start(t, newDatabase(t))
+	h.service.Config.Event.MaxTeams = 1
+	recorder := &mail.Recorder{}
+	h.service.Mailer = recorder
+	admin := h.loginAdmin()
+	h.approvedTeam(admin, "First", "first@example.test")
+
+	team := h.newClient()
+	status, body, _ := team.call("POST", "/auth/register", validTeam("Second", "second@example.test"))
+	expect(t, status, 201, body)
+	h.service.WaitMail()
+	code := codeFor(t, recorder, "second@example.test")
+	status, body, _ = team.call("POST", "/auth/verify-email", map[string]any{"email": "second@example.test", "code": code})
+	expect(t, status, 409, body)
+	if body["code"] != "event_full" {
+		t.Fatalf("expected event_full, got %v", body["code"])
+	}
+}
+
+// A forgotten password is reset with an emailed code; every old login of the team ends; unregistered emails look the same.
+func TestPasswordResetByEmailCode(t *testing.T) {
+	h := start(t, newDatabase(t))
+	recorder := &mail.Recorder{}
+	h.service.Mailer = recorder
+	admin := h.loginAdmin()
+	team, _ := h.approvedTeam(admin, "Forgetful", "forget@example.test")
+	other := h.newClient()
+
+	// A pending or unknown email gets the same answer and no email.
+	status, body, _ := other.call("POST", "/auth/forgot-password", map[string]any{"email": "ghost@example.test"})
+	expect(t, status, 202, body)
+	h.service.WaitMail()
+	before := recorder.Count("ghost@example.test")
+	if before != 0 {
+		t.Fatal("no email to an unknown address")
+	}
+
+	status, body, _ = other.call("POST", "/auth/forgot-password", map[string]any{"email": "forget@example.test"})
+	expect(t, status, 202, body)
+	h.service.WaitMail()
+	code := codeFor(t, recorder, "forget@example.test")
+
+	status, body, _ = other.call("POST", "/auth/reset-password", map[string]any{"email": "forget@example.test", "code": "000000", "newPassword": "a brand new password"})
+	expect(t, status, 422, body)
+	status, body, _ = other.call("POST", "/auth/reset-password", map[string]any{"email": "forget@example.test", "code": code, "newPassword": "short"})
+	expect(t, status, 422, body)
+	status, body, _ = other.call("POST", "/auth/reset-password", map[string]any{"email": "forget@example.test", "code": code, "newPassword": "a brand new password"})
+	expect(t, status, 200, body)
+
+	// The old login ended, the old password is dead, the new one works.
+	status, _, _ = team.call("GET", "/me", nil)
+	if status != 401 {
+		t.Fatalf("the old session must end, got %d", status)
+	}
+	status, body, _ = other.call("POST", "/auth/login", map[string]any{"email": "forget@example.test", "password": "a long enough password"})
+	expect(t, status, 401, body)
+	status, body, _ = other.call("POST", "/auth/login", map[string]any{"email": "forget@example.test", "password": "a brand new password"})
+	expect(t, status, 200, body)
+
+	// The code was used up.
+	status, body, _ = other.call("POST", "/auth/reset-password", map[string]any{"email": "forget@example.test", "code": code, "newPassword": "yet another password"})
+	expect(t, status, 422, body)
+}
+
+// A leader who mistyped the email is stuck: an organiser corrects it, a new code goes to the right address, and a team that
+// should not exist can be deleted while it has no points.
+func TestAdminFixesATypoAndDeletesATeam(t *testing.T) {
+	h := start(t, newDatabase(t))
+	recorder := &mail.Recorder{}
+	h.service.Mailer = recorder
+	admin := h.loginAdmin()
+	team := h.newClient()
+
+	status, body, _ := team.call("POST", "/auth/register", validTeam("Typo Team", "tpyo@example.test"))
+	expect(t, status, 201, body)
+	id := body["id"].(string)
+	h.service.WaitMail()
+
+	status, body, _ = admin.call("PATCH", "/admin/teams/"+id, map[string]any{"teamName": "Typo Team", "email": "typo@example.test"})
+	expect(t, status, 200, body)
+	h.service.WaitMail()
+	code := codeFor(t, recorder, "typo@example.test")
+	status, body, _ = team.call("POST", "/auth/verify-email", map[string]any{"email": "typo@example.test", "code": code})
+	expect(t, status, 200, body)
+
+	// Member details can be corrected too; a bad phone is refused.
+	status, _, list := admin.call("GET", "/admin/teams", nil)
+	expect(t, status, 200, nil)
+	member := list[0].(map[string]any)["members"].([]any)[0].(map[string]any)
+	status, body, _ = admin.call("PATCH", "/admin/teams/"+id, map[string]any{"members": []any{map[string]any{"id": member["id"], "name": "New Name", "email": "ignored@example.test", "university": "SLIIT", "year": 3, "phone": "123"}}})
+	expect(t, status, 422, body)
+	status, body, _ = admin.call("PATCH", "/admin/teams/"+id, map[string]any{"members": []any{map[string]any{"id": member["id"], "name": "New Name", "email": "ignored@example.test", "university": "SLIIT", "year": 3, "phone": "0711112222"}}})
+	expect(t, status, 200, body)
+	var leaderEmail, leaderName string
+	if err := h.storage.Pool.QueryRow(context.Background(), `SELECT email, name FROM members WHERE team_id = $1 AND is_leader`, id).Scan(&leaderEmail, &leaderName); err != nil || leaderEmail != "typo@example.test" || leaderName != "New Name" {
+		t.Fatalf("the leader's member email follows the login email and the name changed, got %q %q (%v)", leaderEmail, leaderName, err)
+	}
+
+	status, body, _ = admin.call("DELETE", "/admin/teams/"+id, nil)
+	if status != 204 {
+		t.Fatalf("delete should answer 204, got %d %v", status, body)
+	}
+	status, _, list = admin.call("GET", "/admin/teams", nil)
+	if status != 200 || len(list) != 0 {
+		t.Fatalf("the team must be gone, got %d teams", len(list))
+	}
 }

@@ -64,6 +64,24 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	// Teams that never confirmed their email within a day are removed, which frees their name and emails.
+	go func() {
+		ticker := time.NewTicker(10 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if removed, err := service.PurgeStaleTeams(ctx); err != nil {
+					logger.Error("could not remove unverified teams", "error", err)
+				} else if removed > 0 {
+					logger.Info("removed teams that never confirmed their email", "count", removed)
+				}
+			}
+		}
+	}()
+
 	server := &http.Server{
 		Addr:              settings.ListenAddr,
 		Handler:           httpapi.New(service, settings, logger).Handler(),

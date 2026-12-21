@@ -30,6 +30,9 @@ type Service struct {
 	// Mailer sends verification codes. Set it to an SMTP sender at start-up; the default only writes to the log.
 	Mailer mail.Sender
 
+	mailBudget *hourlyBudget
+	mailWait   sync.WaitGroup
+
 	verifyLimiter *auth.Limiter
 
 	// The round status is read for every keystroke, so it is kept for a second (and dropped when an organiser changes it).
@@ -52,6 +55,7 @@ func New(storage *store.Store, simulator *sim.Sim, sessions *auth.Sessions, hub 
 		Hub:           hub,
 		Config:        config,
 		Mailer:        mail.Log{Logger: slog.Default()},
+		mailBudget:    &hourlyBudget{limit: config.MailBudgetPerHour},
 		verifyLimiter: auth.NewLimiter(500*time.Millisecond, 6),
 		live:          map[string]*liveTerminal{},
 		locks:         map[string]*sync.Mutex{},

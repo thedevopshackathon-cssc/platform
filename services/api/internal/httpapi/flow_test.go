@@ -35,13 +35,15 @@ func TestRegistrationApprovalAndLogin(t *testing.T) {
 	}
 	id := body["id"].(string)
 
-	// Duplicate name and email are reported on the field.
-	status, body, _ = team.call("POST", "/auth/register", validTeam("night owls", "other@example.test"))
+	// Duplicate name and email are reported on the field, once the first team has proved its email (approved teams cannot be
+	// replaced; a team that has not confirmed its email can be, see TestPendingTeamIsReplacedByANewRegistration).
+	h.approvedTeam(admin, "Taken Name", "taken@example.test")
+	status, body, _ = team.call("POST", "/auth/register", validTeam("taken name", "other@example.test"))
 	expect(t, status, 422, body)
 	if body["fields"].(map[string]any)["teamName"] == nil {
 		t.Fatalf("duplicate name should be reported: %v", body)
 	}
-	status, body, _ = team.call("POST", "/auth/register", validTeam("Another", "OWLS@example.test"))
+	status, body, _ = team.call("POST", "/auth/register", validTeam("Another", "TAKEN@example.test"))
 	expect(t, status, 422, body)
 
 	// Cannot log in before approval; a wrong password is the same as an unknown email.

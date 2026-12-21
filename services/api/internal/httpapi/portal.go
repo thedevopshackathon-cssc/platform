@@ -17,9 +17,15 @@ func (server *Server) publicEvent(w http.ResponseWriter, r *http.Request) {
 		server.fail(w, r, err)
 		return
 	}
+	registrationOpen, err := server.Play.RegistrationOpen(r.Context())
+	if err != nil {
+		server.fail(w, r, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name": server.Config.Event.Name, "edition": server.Config.Event.Edition,
 		"rounds": roundsJSON(states), "serverTime": time.Now().UTC(),
+		"registration": map[string]any{"open": registrationOpen, "teamMinSize": max(server.Config.Event.TeamMinSize, 1), "teamMaxSize": server.Config.Event.TeamMaxSize},
 	})
 }
 

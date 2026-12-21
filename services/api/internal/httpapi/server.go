@@ -43,11 +43,13 @@ type Server struct {
 func New(service *play.Service, config *config.Config, logger *slog.Logger) *Server {
 	return &Server{
 		Play: service, Config: config, Logger: logger,
-		loginByAddress: auth.NewLimiter(2*time.Second, 10),
+		// Many students sit behind one campus address, so the per-address limits are generous and the real protection is per
+		// account: loginByEmail is keyed by address plus email, so a stranger cannot use up someone else's attempts.
+		loginByAddress: auth.NewLimiter(time.Second, 60),
 		loginByEmail:   auth.NewLimiter(6*time.Second, 5),
-		registerLimit:  auth.NewLimiter(10*time.Second, 5),
-		verifyLimit:    auth.NewLimiter(3*time.Second, 10),
-		resendLimit:    auth.NewLimiter(20*time.Second, 5),
+		registerLimit:  auth.NewLimiter(5*time.Second, 10),
+		verifyLimit:    auth.NewLimiter(time.Second, 30),
+		resendLimit:    auth.NewLimiter(10*time.Second, 10),
 		wsLimit:        auth.NewLimiter(10*time.Millisecond, 8000),
 	}
 }
@@ -68,6 +70,8 @@ func (server *Server) Handler() http.Handler {
 	handle("POST "+apiPrefix+"/auth/register", server.register)
 	handle("POST "+apiPrefix+"/auth/verify-email", server.verifyEmail)
 	handle("POST "+apiPrefix+"/auth/resend-code", server.resendCode)
+	handle("POST "+apiPrefix+"/auth/forgot-password", server.forgotPassword)
+	handle("POST "+apiPrefix+"/auth/reset-password", server.resetPassword)
 	handle("POST "+apiPrefix+"/auth/login", server.login)
 	handle("POST "+apiPrefix+"/auth/logout", server.logout)
 	handle("POST "+apiPrefix+"/auth/change-password", server.team(server.changePassword))
@@ -87,6 +91,9 @@ func (server *Server) Handler() http.Handler {
 	handle("POST "+apiPrefix+"/admin/auth/login", server.adminLogin)
 	handle("GET "+apiPrefix+"/admin/me", server.admin(server.adminMe))
 	handle("GET "+apiPrefix+"/admin/teams", server.admin(server.adminTeams))
+	handle("POST "+apiPrefix+"/admin/registration", server.admin(server.adminRegistration))
+	handle("PATCH "+apiPrefix+"/admin/teams/{id}", server.admin(server.adminEditTeam))
+	handle("DELETE "+apiPrefix+"/admin/teams/{id}", server.admin(server.adminDeleteTeam))
 	handle("POST "+apiPrefix+"/admin/teams/{id}/{action}", server.admin(server.adminTeamAction))
 	handle("GET "+apiPrefix+"/admin/challenges", server.admin(server.adminChallenges))
 	handle("GET "+apiPrefix+"/admin/releases", server.admin(server.adminReleases))
@@ -186,16 +193,26 @@ func (server *Server) securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// clientAddress is the caller's address, from X-Forwarded-For when a trusted proxy is in front.
+// clientAddress is the caller's address for rate limits. Behind a trusted proxy it is the last X-Forwarded-For entry, the one the
+// proxy itself added, so a header the caller sent cannot choose its own address. An IPv6 address stands for its whole /64,
+// because one home or phone connection owns billions of addresses in that block.
 func (server *Server) clientAddress(r *http.Request) string {
+	host := ""
 	if server.Config.TrustProxy {
 		if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
-			return strings.TrimSpace(strings.Split(forwarded, ",")[0])
+			parts := strings.Split(forwarded, ",")
+			host = strings.TrimSpace(parts[len(parts)-1])
 		}
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
+	if host == "" {
+		var err error
+		host, _, err = net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			host = r.RemoteAddr
+		}
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
+		return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
 	}
 
 	return host

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
+	netmail "net/mail"
 	"strings"
 	"time"
 
@@ -443,4 +445,144 @@ func (service *Service) RoundAction(ctx context.Context, adminID string, round i
 	}
 
 	return nil, ErrNotFound
+}
+
+// TeamEdit is what an organiser may correct on a team: its name, the leader's login email, and each member's details. Fields
+// left empty are not changed.
+type TeamEdit struct {
+	Name        string
+	LeaderEmail string
+	Members     []Member // matched to existing members by ID
+}
+
+// UpdateTeam corrects a team's details, for a typo in the leader email, a changed phone number or a swapped teammate. If the team
+// has not confirmed its email yet and the leader email changed, a new code goes to the corrected address.
+func (service *Service) UpdateTeam(ctx context.Context, adminID string, teamID string, edit TeamEdit) (*Team, error) {
+	problems := FieldErrors{}
+	name := strings.TrimSpace(edit.Name)
+	if name != "" && (len(name) < 2 || len(name) > 60) {
+		problems["teamName"] = "Use 2 to 60 characters."
+	}
+	leaderEmail := strings.TrimSpace(edit.LeaderEmail)
+	if leaderEmail != "" {
+		if parsed, err := mailparse(leaderEmail); err != nil || parsed != leaderEmail {
+			problems["email"] = "Enter a valid email address."
+		}
+	}
+	for index := range edit.Members {
+		member := &edit.Members[index]
+		prefix := "members." + itoa(index) + "."
+		member.Name, member.Email, member.University = strings.TrimSpace(member.Name), strings.TrimSpace(member.Email), strings.TrimSpace(member.University)
+		member.Phone = phoneSeparators.Replace(strings.TrimSpace(member.Phone))
+		if member.Name == "" || len(member.Name) > 100 {
+			problems[prefix+"name"] = "Enter the member's name."
+		}
+		if parsed, err := mailparse(member.Email); err != nil || parsed != member.Email {
+			problems[prefix+"email"] = "Enter a valid email address."
+		}
+		if member.University == "" || len(member.University) > 120 {
+			problems[prefix+"university"] = "Enter the university."
+		}
+		if member.Year < 1 || member.Year > 8 {
+			problems[prefix+"year"] = "Enter the year of study, 1 to 8."
+		}
+		if !phonePattern.MatchString(member.Phone) {
+			problems[prefix+"phone"] = "Enter a phone number with 9 to 15 digits."
+		}
+	}
+	if len(problems) > 0 {
+		return nil, problems
+	}
+
+	team := &Team{}
+	emailChanged := false
+	err := service.Store.InTx(ctx, func(tx pgx.Tx) error {
+		var oldEmail string
+		if err := tx.QueryRow(ctx, `SELECT leader_email FROM teams WHERE id = $1 FOR UPDATE`, teamID).Scan(&oldEmail); err != nil {
+			return err
+		}
+		if leaderEmail == "" {
+			leaderEmail = oldEmail
+		}
+		emailChanged = !strings.EqualFold(oldEmail, leaderEmail)
+		if err := tx.QueryRow(ctx, `UPDATE teams SET name = coalesce(nullif($2, ''), name), leader_email = $3 WHERE id = $1 RETURNING id::text, name, leader_email, status`, teamID, name, leaderEmail).Scan(&team.ID, &team.Name, &team.Email, &team.Status); err != nil {
+			return err
+		}
+		if emailChanged {
+			if _, err := tx.Exec(ctx, `UPDATE members SET email = $2 WHERE team_id = $1 AND is_leader`, teamID, leaderEmail); err != nil {
+				return err
+			}
+			// Codes sent to the old address are worthless now, and the new address must not wait out their cooldown.
+			if _, err := tx.Exec(ctx, `DELETE FROM email_verifications WHERE team_id = $1`, teamID); err != nil {
+				return err
+			}
+		}
+		for _, member := range edit.Members {
+			// The leader's member email always follows the login email.
+			email := member.Email
+			var isLeader bool
+			if err := tx.QueryRow(ctx, `SELECT is_leader FROM members WHERE id = $1 AND team_id = $2`, member.ID, teamID).Scan(&isLeader); err != nil {
+				return err
+			}
+			if isLeader {
+				email = leaderEmail
+			}
+			if _, err := tx.Exec(ctx, `UPDATE members SET name = $3, email = $4, university = $5, year = $6, phone = $7 WHERE id = $1 AND team_id = $2`,
+				member.ID, teamID, member.Name, email, member.University, member.Year, member.Phone); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	var pgError *pgconn.PgError
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil, ErrNotFound
+	case errors.As(err, &pgError) && pgError.Code == "23505" && strings.Contains(pgError.ConstraintName, "teams_name"):
+		return nil, FieldErrors{"teamName": "That team name is taken."}
+	case errors.As(err, &pgError) && pgError.Code == "23505":
+		return nil, FieldErrors{"email": "That email is already on another team."}
+	case err != nil:
+		return nil, err
+	}
+	service.Audit(ctx, adminID, "team.edit", teamID, map[string]any{"emailChanged": emailChanged})
+	if emailChanged && team.Status == "pending" {
+		if err := service.SendVerificationCode(ctx, team.Email); err != nil {
+			slog.Error("could not send the verification code", "team", team.ID, "error", err)
+		}
+	}
+
+	return team, nil
+}
+
+// DeleteTeam removes a team and everything that hangs off it, but only while it has no points or progress. A team that has
+// played must be disqualified instead, so the scoring record stays whole.
+func (service *Service) DeleteTeam(ctx context.Context, adminID string, teamID string) error {
+	var name string
+	if err := service.Store.Pool.QueryRow(ctx, `SELECT name FROM teams WHERE id = $1`, teamID).Scan(&name); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if _, err := service.Store.Pool.Exec(ctx, `DELETE FROM teams WHERE id = $1`, teamID); err != nil {
+		var pgError *pgconn.PgError
+		if errors.As(err, &pgError) && pgError.Code == "23503" {
+			return ErrConflict
+		}
+		return err
+	}
+	service.Audit(ctx, adminID, "team.delete", teamID, map[string]any{"name": name})
+
+	return nil
+}
+
+func mailparse(address string) (string, error) {
+	parsed, err := netmail.ParseAddress(address)
+	if err != nil {
+		return "", err
+	}
+
+	return parsed.Address, nil
 }

@@ -92,7 +92,9 @@ export const eventSchema = z.object({
   }),
 
   teams: z.object({
+    minSize: z.number().int().min(1).max(10),
     maxSize: z.number().int().min(1).max(10),
+    maxTeams: z.number().int().min(1),
   }),
 
   scoring: z.object({

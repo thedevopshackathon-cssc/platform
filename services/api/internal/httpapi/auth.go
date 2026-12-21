@@ -40,15 +40,20 @@ func (server *Server) register(w http.ResponseWriter, r *http.Request) {
 		Email    string       `json:"email"`
 		Password string       `json:"password"`
 		Members  []memberJSON `json:"members"`
+		Consent  bool         `json:"consent"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
-	input := play.RegisterInput{TeamName: body.TeamName, Email: body.Email, Password: body.Password}
+	input := play.RegisterInput{TeamName: body.TeamName, Email: body.Email, Password: body.Password, Consent: body.Consent}
 	for _, member := range body.Members {
 		input.Members = append(input.Members, play.Member{Name: member.Name, Email: member.Email, University: member.University, Year: member.Year, Phone: member.Phone})
 	}
 	team, err := server.Play.Register(r.Context(), input)
+	if errors.Is(err, play.ErrRegistrationClosed) {
+		writeProblem(w, http.StatusForbidden, "registration_closed", "Registration is not open right now.", nil)
+		return
+	}
 	if err != nil {
 		server.fail(w, r, err)
 		return
@@ -80,6 +85,8 @@ func (server *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusUnprocessableEntity, "bad_code", "That code is wrong or has expired.", nil)
 	case errors.Is(err, play.ErrCodeLocked):
 		writeProblem(w, http.StatusUnprocessableEntity, "code_locked", "Too many wrong codes. Ask for a new code.", nil)
+	case errors.Is(err, play.ErrRegistrationFull):
+		writeProblem(w, http.StatusConflict, "event_full", "The event has reached its team limit. Message the organisers.", nil)
 	case err != nil:
 		server.fail(w, r, err)
 	default:
@@ -105,9 +112,78 @@ func (server *Server) resendCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := server.Play.SendVerificationCode(r.Context(), body.Email); err != nil {
-		server.Logger.Error("could not send the verification code", "error", err)
+		server.mailFailure(w, err)
+		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"sent": true})
+}
+
+// mailFailure answers a request whose email could not be queued. The busy answer is the same for everyone, so it does not
+// reveal anything about one address; any other error is logged and hidden behind the usual accepted answer.
+func (server *Server) mailFailure(w http.ResponseWriter, err error) {
+	if errors.Is(err, play.ErrMailBusy) {
+		w.Header().Set("Retry-After", "300")
+		writeProblem(w, http.StatusServiceUnavailable, "mail_busy", "Many people are signing up right now. Try again in a few minutes.", nil)
+		return
+	}
+	server.Logger.Error("could not send an email", "error", err)
+	writeJSON(w, http.StatusAccepted, map[string]any{"sent": true})
+}
+
+// forgotPassword emails a reset code to an approved team's leader. It always answers the same way.
+func (server *Server) forgotPassword(w http.ResponseWriter, r *http.Request) {
+	if !server.sameOrigin(r) {
+		writeProblem(w, http.StatusForbidden, "csrf", "The request was refused.", nil)
+		return
+	}
+	var body struct {
+		Email string `json:"email"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if !server.resendLimit.Allow("forgot:" + server.clientAddress(r)) {
+		w.Header().Set("Retry-After", "10")
+		writeProblem(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Wait a moment.", nil)
+		return
+	}
+	if err := server.Play.SendResetCode(r.Context(), body.Email); err != nil {
+		server.mailFailure(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"sent": true})
+}
+
+// resetPassword sets a new password when the emailed code is right and ends every login of the team.
+func (server *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
+	if !server.sameOrigin(r) {
+		writeProblem(w, http.StatusForbidden, "csrf", "The request was refused.", nil)
+		return
+	}
+	var body struct {
+		Email       string `json:"email"`
+		Code        string `json:"code"`
+		NewPassword string `json:"newPassword"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if !server.verifyLimit.Allow("reset:" + server.clientAddress(r)) {
+		w.Header().Set("Retry-After", "3")
+		writeProblem(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Wait a moment.", nil)
+		return
+	}
+	err := server.Play.ResetPassword(r.Context(), body.Email, body.Code, body.NewPassword)
+	switch {
+	case errors.Is(err, play.ErrBadCode):
+		writeProblem(w, http.StatusUnprocessableEntity, "bad_code", "That code is wrong or has expired.", nil)
+	case errors.Is(err, play.ErrCodeLocked):
+		writeProblem(w, http.StatusUnprocessableEntity, "code_locked", "Too many wrong codes. Ask for a new code.", nil)
+	case err != nil:
+		server.fail(w, r, err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"reset": true})
+	}
 }
 
 type loginBody struct {
@@ -124,7 +200,7 @@ func (server *Server) login(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	if !server.loginByAddress.Allow(server.clientAddress(r)) || !server.loginByEmail.Allow(strings.ToLower(body.Email)) {
+	if !server.loginByAddress.Allow(server.clientAddress(r)) || !server.loginByEmail.Allow(server.clientAddress(r)+"|"+strings.ToLower(body.Email)) {
 		w.Header().Set("Retry-After", "6")
 		writeProblem(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Wait a moment.", nil)
 		return
@@ -231,7 +307,7 @@ func (server *Server) adminLogin(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	if !server.loginByAddress.Allow("admin:"+server.clientAddress(r)) || !server.loginByEmail.Allow("admin:"+strings.ToLower(body.Email)) {
+	if !server.loginByAddress.Allow("admin:"+server.clientAddress(r)) || !server.loginByEmail.Allow("admin:"+server.clientAddress(r)+"|"+strings.ToLower(body.Email)) {
 		w.Header().Set("Retry-After", "6")
 		writeProblem(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Wait a moment.", nil)
 		return

@@ -93,6 +93,8 @@ func start(t *testing.T, databaseURL string) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The real event needs 3 to 4 people per team; most tests only need a one-person team.
+	event.TeamMinSize = 1
 	settings.Event = event
 
 	storage, err := store.Open(ctx, databaseURL)
@@ -110,12 +112,18 @@ func start(t *testing.T, databaseURL string) *harness {
 	if err := service.EnsureAdmin(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// Registration starts closed; tests that are not about that open it.
+	if _, err := storage.Pool.Exec(ctx, `UPDATE settings SET value = 'true' WHERE key = 'registration_open'`); err != nil {
+		t.Fatal(err)
+	}
 	api := New(service, settings, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if relaxLimits {
 		// Many test teams share one address, which the sign-in and registration limits are meant to slow down.
 		api.loginByAddress = auth.NewLimiter(time.Millisecond, 100000)
 		api.loginByEmail = auth.NewLimiter(time.Millisecond, 100000)
 		api.registerLimit = auth.NewLimiter(time.Millisecond, 100000)
+		api.verifyLimit = auth.NewLimiter(time.Millisecond, 100000)
+		api.resendLimit = auth.NewLimiter(time.Millisecond, 100000)
 	}
 	server := httptest.NewServer(api.Handler())
 	t.Cleanup(func() { server.Close(); storage.Close() })
@@ -177,8 +185,8 @@ func (c *client) call(method string, path string, body any, headers ...string) (
 
 func validTeam(name string, email string) map[string]any {
 	return map[string]any{
-		"teamName": name, "email": email, "password": "a long enough password",
-		"members": []map[string]any{{"name": "Lead " + name, "email": email, "university": "SLIIT", "year": 2}},
+		"teamName": name, "email": email, "password": "a long enough password", "consent": true,
+		"members": []map[string]any{{"name": "Lead " + name, "email": email, "university": "SLIIT", "year": 2, "phone": "+94 77 123 4567"}},
 	}
 }
 
