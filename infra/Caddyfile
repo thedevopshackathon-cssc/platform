@@ -13,6 +13,10 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 		X-Frame-Options DENY
+		# Browsers only ever use https for this site (the .dev domain already requires it).
+		Strict-Transport-Security "max-age=31536000"
+		# Only this site's own scripts, styles, fonts and connections run; nothing can frame the page.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		-Server
 	}
 	encode zstd gzip

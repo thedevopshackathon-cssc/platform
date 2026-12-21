@@ -2,6 +2,7 @@
 package httpapi
 
 import (
+	"sync"
 	"context"
 	"encoding/json"
 	"errors"
@@ -37,6 +38,15 @@ type Server struct {
 	verifyLimit    *auth.Limiter
 	resendLimit    *auth.Limiter
 	wsLimit        *auth.Limiter
+
+	// The leaderboard is built once a second for every viewer; live streams are counted and capped.
+	boardMu     sync.Mutex
+	boardBody   map[string]any
+	boardAt     time.Time
+	boardVersion uint64
+	streamMu    sync.Mutex
+	streamTotal int
+	streamsBy   map[string]int
 }
 
 // New builds the server.
@@ -51,6 +61,7 @@ func New(service *play.Service, config *config.Config, logger *slog.Logger) *Ser
 		verifyLimit:    auth.NewLimiter(time.Second, 30),
 		resendLimit:    auth.NewLimiter(10*time.Second, 10),
 		wsLimit:        auth.NewLimiter(10*time.Millisecond, 8000),
+		streamsBy:      map[string]int{},
 	}
 }
 
@@ -151,6 +162,9 @@ func (server *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusForbidden, "forbidden", "Not allowed.", nil)
 	case errors.Is(err, play.ErrInvalid):
 		writeProblem(w, http.StatusUnprocessableEntity, "invalid_input", "That request is not valid.", nil)
+	case errors.Is(err, auth.ErrBusy):
+		w.Header().Set("Retry-After", "5")
+		writeProblem(w, http.StatusServiceUnavailable, "busy", "Many people are logging in right now. Try again in a few seconds.", nil)
 	case errors.Is(err, context.Canceled):
 		return
 	default:

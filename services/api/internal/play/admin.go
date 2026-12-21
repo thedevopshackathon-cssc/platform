@@ -61,7 +61,7 @@ func (service *Service) AdminByID(ctx context.Context, id string) (*Admin, error
 // Audit records an admin action in the append-only log.
 func (service *Service) Audit(ctx context.Context, adminID string, action string, target string, detail map[string]any) {
 	body, _ := json.Marshal(detail)
-	_, _ = service.Store.Pool.Exec(ctx, `INSERT INTO audit_log (admin_id, action, target, detail) VALUES ($1, $2, $3, $4)`, adminID, action, target, body)
+	_, _ = service.Store.Pool.Exec(ctx, `INSERT INTO audit_log (admin_id, action, target, detail) VALUES (nullif($1, '')::uuid, $2, $3, $4)`, adminID, action, target, body)
 }
 
 // AdminTeam is a team as an organiser sees it.

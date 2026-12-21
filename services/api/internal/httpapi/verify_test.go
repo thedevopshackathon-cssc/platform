@@ -389,3 +389,80 @@ func TestAdminFixesATypoAndDeletesATeam(t *testing.T) {
 		t.Fatalf("the team must be gone, got %d teams", len(list))
 	}
 }
+
+// A round freezes the board when only the freeze window is left, and ends by itself when its time is up, with no organiser
+// pressing anything; a round an organiser has not started is left alone.
+func TestRoundFreezesAndEndsByItself(t *testing.T) {
+	h := start(t, newDatabase(t))
+	ctx := context.Background()
+	h.service.Config.Event.Round1.DurationHours = 1
+	h.service.Config.Event.Scoring.LeaderboardFreezeMinutes = 10
+	admin := h.loginAdmin()
+
+	state := func() (string, bool) {
+		var status string
+		var frozen bool
+		if err := h.storage.Pool.QueryRow(ctx, `SELECT status, frozen FROM round_state WHERE round = 1`).Scan(&status, &frozen); err != nil {
+			t.Fatal(err)
+		}
+		return status, frozen
+	}
+
+	// Not started: nothing happens.
+	if err := h.service.TickRounds(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if status, frozen := state(); status != "not_started" || frozen {
+		t.Fatalf("an unstarted round must be left alone, got %s frozen=%v", status, frozen)
+	}
+
+	status, body, _ := admin.call("POST", "/admin/rounds/1/start", map[string]any{})
+	expect(t, status, 200, body)
+
+	// 30 minutes in, 30 left: running, not frozen.
+	if _, err := h.storage.Pool.Exec(ctx, `UPDATE round_state SET started_at = now() - interval '30 minutes' WHERE round = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.service.TickRounds(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if status, frozen := state(); status != "running" || frozen {
+		t.Fatalf("expected running and not frozen, got %s frozen=%v", status, frozen)
+	}
+
+	// 55 minutes in, 5 left (inside the 10 minute freeze window): frozen, still running.
+	if _, err := h.storage.Pool.Exec(ctx, `UPDATE round_state SET started_at = now() - interval '55 minutes' WHERE round = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.service.TickRounds(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if status, frozen := state(); status != "running" || !frozen {
+		t.Fatalf("expected running and frozen, got %s frozen=%v", status, frozen)
+	}
+
+	// An organiser unfreezes: the next tick does not freeze it again.
+	status, body, _ = admin.call("POST", "/admin/rounds/1/unfreeze", map[string]any{})
+	expect(t, status, 200, body)
+	if err := h.service.TickRounds(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, frozen := state(); frozen {
+		t.Fatal("an organiser's unfreeze must stand")
+	}
+
+	// 61 minutes in: the round ends by itself, and the action is in the audit log with no admin.
+	if _, err := h.storage.Pool.Exec(ctx, `UPDATE round_state SET started_at = now() - interval '61 minutes' WHERE round = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.service.TickRounds(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := state(); status != "ended" {
+		t.Fatalf("expected ended, got %s", status)
+	}
+	var systemEntries int
+	if err := h.storage.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action = 'round.end' AND admin_id IS NULL`).Scan(&systemEntries); err != nil || systemEntries != 1 {
+		t.Fatalf("the automatic end must be logged without an admin, got %d (%v)", systemEntries, err)
+	}
+}

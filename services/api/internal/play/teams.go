@@ -11,6 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/thedevopshackathon-cssc/platform/services/api/internal/auth"
 )
 
 // Team is the public face of a team account.
@@ -262,6 +264,9 @@ func (service *Service) Login(ctx context.Context, email string, password string
 		return nil, err
 	}
 	ok, err := service.Hasher.Check(password, hash)
+	if errors.Is(err, auth.ErrBusy) {
+		return nil, err
+	}
 	if err != nil || !ok {
 		return nil, ErrBadLogin
 	}

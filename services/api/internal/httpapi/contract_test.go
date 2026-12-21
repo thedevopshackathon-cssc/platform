@@ -36,7 +36,7 @@ func TestRoutesMatchTheOpenAPIFile(t *testing.T) {
 	documented := map[string]bool{}
 	for path, operations := range spec.Paths {
 		for method := range operations {
-			if method == "get" || method == "post" || method == "put" || method == "delete" {
+			if method == "get" || method == "post" || method == "put" || method == "patch" || method == "delete" {
 				documented[normalise(method, path)] = true
 			}
 		}

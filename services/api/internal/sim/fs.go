@@ -118,11 +118,40 @@ func (fs *FS) usage(mount *Mount) (int, int) {
 	return kb, inodes
 }
 
+// Limits on what one machine may really hold in memory, whatever the pretend disk sizes say. A command such as
+// "cat f f f f > g" run over and over could otherwise double a file until the whole api runs out of memory.
+const (
+	maxMachineBytes = 16 << 20
+	maxMachineNodes = 20000
+)
+
+// realBytes is the memory a node's content takes (the pretend ExtraKB filler takes none).
+func (node *Node) realBytes() int {
+	total := len(node.Content)
+	for _, member := range node.Archive {
+		total += len(member.Content)
+	}
+
+	return total
+}
+
 // Put stores a node, enforcing space and inode limits for new data. mtime is set to now by the caller.
 func (fs *FS) Put(name string, node *Node) error {
+	old := fs.nodes[name]
+	if grow := node.realBytes(); grow > 0 && (old == nil || grow > old.realBytes()) {
+		total := 0
+		for _, existing := range fs.nodes {
+			total += existing.realBytes()
+		}
+		if old != nil {
+			total -= old.realBytes()
+		}
+		if total+grow > maxMachineBytes || (old == nil && len(fs.nodes) >= maxMachineNodes) {
+			return ErrNoSpace
+		}
+	}
 	if mount := fs.mountFor(name); mount != nil {
 		usedKB, usedInodes := fs.usage(mount)
-		old := fs.nodes[name]
 		deltaKB, deltaInodes := node.SizeKB(), 1
 		if old != nil {
 			deltaKB -= old.SizeKB()

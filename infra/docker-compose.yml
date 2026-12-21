@@ -3,6 +3,13 @@
 # Then open http://portal.localhost, http://leaderboard.localhost and http://admin.localhost.
 name: hackathon
 
+# Container logs rotate, so a long event cannot fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16-alpine
@@ -11,8 +18,12 @@ services:
       POSTGRES_USER: hackathon
       POSTGRES_PASSWORD: ${HK_DB_PASSWORD:?set HK_DB_PASSWORD in infra/.env}
       POSTGRES_DB: hackathon
+    # Memory settings sized for a 8 GB server that also runs the api.
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "effective_cache_size=2GB", "-c", "max_connections=100"]
     volumes:
       - db-data:/var/lib/postgresql/data
+    mem_limit: 2g
+    logging: *logging
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U hackathon -d hackathon"]
       interval: 5s
@@ -43,8 +54,18 @@ services:
       HK_SMTP_PASSWORD: ${HK_SMTP_PASSWORD:-}
       HK_SMTP_FROM: ${HK_SMTP_FROM:-}
     volumes:
-      # The private challenge repository, checked out on the server. Read only.
-      - ${HK_CHALLENGES_PATH:?set HK_CHALLENGES_PATH to the challenges-private checkout}:/data/challenges:ro
+      # Only the track folders the api reads, from the private challenge repository checked out on the server, read only. The
+      # solutions and research folders are deliberately not mounted: the api never needs them, and a bug in it must not be
+      # able to reach them. A new track folder needs one more line here.
+      - ${HK_CHALLENGES_PATH:?set HK_CHALLENGES_PATH to the challenges-private checkout}/linux:/data/challenges/linux:ro
+      - ${HK_CHALLENGES_PATH}/docker:/data/challenges/docker:ro
+      - ${HK_CHALLENGES_PATH}/kubernetes:/data/challenges/kubernetes:ro
+      - ${HK_CHALLENGES_PATH}/cicd:/data/challenges/cicd:ro
+      - ${HK_CHALLENGES_PATH}/networking:/data/challenges/networking:ro
+      - ${HK_CHALLENGES_PATH}/incident:/data/challenges/incident:ro
+    mem_limit: 4g
+    pids_limit: 2048
+    logging: *logging
     healthcheck:
       test: ["CMD", "/app/api", "healthcheck"]
       interval: 10s
@@ -74,6 +95,8 @@ services:
     volumes:
       - caddy-data:/data
       - caddy-config:/config
+    mem_limit: 512m
+    logging: *logging
 
 volumes:
   db-data:

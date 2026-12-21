@@ -14,11 +14,12 @@ type Event struct {
 type Hub struct {
 	mu          sync.Mutex
 	subscribers map[string]map[chan Event]struct{}
+	versions    map[string]uint64
 }
 
 // NewHub creates an empty hub.
 func NewHub() *Hub {
-	return &Hub{subscribers: map[string]map[chan Event]struct{}{}}
+	return &Hub{subscribers: map[string]map[chan Event]struct{}{}, versions: map[string]uint64{}}
 }
 
 // Subscribe listens to a topic. Call the returned function to stop.
@@ -38,10 +39,20 @@ func (hub *Hub) Subscribe(topic string) (<-chan Event, func()) {
 	}
 }
 
+// Version counts the events published on a topic. It goes up before any subscriber hears the event, so a cache keyed by it can
+// never be served after the change it was built before.
+func (hub *Hub) Version(topic string) uint64 {
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+
+	return hub.versions[topic]
+}
+
 // Publish sends an event to every subscriber of its topic.
 func (hub *Hub) Publish(event Event) {
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
+	hub.versions[event.Topic]++
 	for channel := range hub.subscribers[event.Topic] {
 		select {
 		case channel <- event:

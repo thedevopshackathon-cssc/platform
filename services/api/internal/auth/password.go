@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -27,6 +28,20 @@ type Hasher struct {
 	slots chan struct{}
 }
 
+// ErrBusy means every hashing slot stayed taken for several seconds, so the caller should try again later.
+var ErrBusy = errors.New("auth: too many logins at once")
+
+// acquire takes a hashing slot, waiting at most 5 seconds for one. Without a limit a flood of logins would queue every other
+// login and registration behind it.
+func (hasher *Hasher) acquire() bool {
+	select {
+	case hasher.slots <- struct{}{}:
+		return true
+	case <-time.After(5 * time.Second):
+		return false
+	}
+}
+
 // NewHasher allows at most concurrent hashes at the same time.
 func NewHasher(concurrent int) *Hasher {
 	return &Hasher{slots: make(chan struct{}, concurrent)}
@@ -34,7 +49,9 @@ func NewHasher(concurrent int) *Hasher {
 
 // Hash returns a PHC formatted argon2id string.
 func (hasher *Hasher) Hash(password string) (string, error) {
-	hasher.slots <- struct{}{}
+	if !hasher.acquire() {
+		return "", ErrBusy
+	}
 	defer func() { <-hasher.slots }()
 
 	salt := make([]byte, saltLength)
@@ -67,7 +84,9 @@ func (hasher *Hasher) Check(password string, encoded string) (bool, error) {
 		return false, err
 	}
 
-	hasher.slots <- struct{}{}
+	if !hasher.acquire() {
+		return false, ErrBusy
+	}
 	defer func() { <-hasher.slots }()
 	got := argon2.IDKey([]byte(password), salt, time, memory, threads, uint32(len(want)))
 
@@ -76,7 +95,9 @@ func (hasher *Hasher) Check(password string, encoded string) (bool, error) {
 
 // DummyCheck does the same work as a real check, so a login for an unknown email takes as long as one for a known email.
 func (hasher *Hasher) DummyCheck(password string) {
-	hasher.slots <- struct{}{}
+	if !hasher.acquire() {
+		return
+	}
 	defer func() { <-hasher.slots }()
 	_ = argon2.IDKey([]byte(password), make([]byte, saltLength), iterations, memoryKiB, parallelism, keyLength)
 }

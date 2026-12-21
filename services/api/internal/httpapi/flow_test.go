@@ -604,19 +604,21 @@ func TestAdminAndAccountEdgeCases(t *testing.T) {
 	harness := start(t, database)
 	admin := harness.loginAdmin()
 
-	// The same email or team name cannot register twice, whatever the capital letters.
-	first := harness.newClient()
-	status, body, _ := first.call("POST", "/auth/register", validTeam("Bat Signal", "signal@example.test"))
-	expect(t, status, 201, body)
-	teamID := body["id"].(string)
-	status, body, _ = harness.newClient().call("POST", "/auth/register", validTeam("Other Team", "SIGNAL@example.test"))
+	// The same email or team name cannot register twice, whatever the capital letters, once the first team has proved its email.
+	// (A team that has not confirmed its email is replaced by a newer registration instead.)
+	harness.approvedTeam(admin, "Solid Team", "solid@example.test")
+	status, body, _ := harness.newClient().call("POST", "/auth/register", validTeam("Other Team", "SOLID@example.test"))
 	if status != 409 && status != 422 {
 		t.Fatalf("a repeated email should be refused, got %d %v", status, body)
 	}
-	status, body, _ = harness.newClient().call("POST", "/auth/register", validTeam("bat signal", "another@example.test"))
+	status, body, _ = harness.newClient().call("POST", "/auth/register", validTeam("solid team", "another@example.test"))
 	if status != 409 && status != 422 {
 		t.Fatalf("a repeated team name should be refused, got %d %v", status, body)
 	}
+	first := harness.newClient()
+	status, body, _ = first.call("POST", "/auth/register", validTeam("Bat Signal", "signal@example.test"))
+	expect(t, status, 201, body)
+	teamID := body["id"].(string)
 
 	// A team that is still pending cannot log in or play; a rejected one cannot either.
 	status, body, _ = first.call("POST", "/auth/login", map[string]any{"email": "signal@example.test", "password": "a long enough password"})

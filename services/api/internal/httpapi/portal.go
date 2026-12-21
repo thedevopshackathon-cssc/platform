@@ -162,7 +162,26 @@ func (server *Server) announcements(w http.ResponseWriter, r *http.Request, _ *t
 
 // ---------------------------------------------------------------- leaderboard
 
+// leaderboardJSON returns the standings, rebuilt at most once a second (and at once after a change) however many viewers ask, so a crowd of spectators
+// cannot use up the database connections that players need.
 func (server *Server) leaderboardJSON(r *http.Request) (map[string]any, error) {
+	server.boardMu.Lock()
+	defer server.boardMu.Unlock()
+	// The copy is reused only while nothing changed on the leaderboard topic and it is under a second old.
+	version := server.Play.Hub.Version("leaderboard")
+	if server.boardBody != nil && version == server.boardVersion && time.Since(server.boardAt) < time.Second {
+		return server.boardBody, nil
+	}
+	body, err := server.buildLeaderboard(r)
+	if err != nil {
+		return nil, err
+	}
+	server.boardBody, server.boardAt, server.boardVersion = body, time.Now(), version
+
+	return body, nil
+}
+
+func (server *Server) buildLeaderboard(r *http.Request) (map[string]any, error) {
 	rows, err := server.Play.Leaderboard(r.Context())
 	if err != nil {
 		return nil, err
@@ -202,6 +221,14 @@ func (server *Server) stream(w http.ResponseWriter, r *http.Request, topics []st
 		writeProblem(w, http.StatusInternalServerError, "internal", "Streaming is not supported here.", nil)
 		return
 	}
+	// Each open stream holds a connection; cap them in total and per address (many students share one campus address).
+	address := server.clientAddress(r)
+	if !server.openStream(address) {
+		w.Header().Set("Retry-After", "10")
+		writeProblem(w, http.StatusServiceUnavailable, "too_many_streams", "Too many live connections right now. Reload in a moment.", nil)
+		return
+	}
+	defer server.closeStream(address)
 	header := w.Header()
 	header.Set("Content-Type", "text/event-stream")
 	header.Set("Cache-Control", "no-cache")
@@ -293,4 +320,33 @@ func (server *Server) teamEvents(w http.ResponseWriter, r *http.Request, current
 		standing, err := server.Play.StandingOf(r.Context(), current.Team.ID)
 		return "score", map[string]any{"totalPoints": standing.Points, "rank": standing.Rank}, err
 	})
+}
+
+// Limits on live (server-sent event) connections.
+const (
+	maxStreams           = 1500
+	maxStreamsPerAddress = 150
+)
+
+func (server *Server) openStream(address string) bool {
+	server.streamMu.Lock()
+	defer server.streamMu.Unlock()
+	if server.streamTotal >= maxStreams || server.streamsBy[address] >= maxStreamsPerAddress {
+		return false
+	}
+	server.streamTotal++
+	server.streamsBy[address]++
+
+	return true
+}
+
+func (server *Server) closeStream(address string) {
+	server.streamMu.Lock()
+	defer server.streamMu.Unlock()
+	server.streamTotal--
+	if server.streamsBy[address] <= 1 {
+		delete(server.streamsBy, address)
+	} else {
+		server.streamsBy[address]--
+	}
 }

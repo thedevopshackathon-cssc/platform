@@ -239,6 +239,16 @@ func (service *Service) Verify(ctx context.Context, teamID string, challengeID s
 	if err := service.requireRunning(ctx, challengeID, teamID); err != nil {
 		return nil, err
 	}
+	// Guessing: after 12 wrong answers to one step within 5 minutes, wait for the window to pass. Real attempts are far fewer.
+	if answer != nil {
+		var wrong int
+		if err := service.Store.Pool.QueryRow(ctx, `
+			SELECT count(*) FROM verify_attempts
+			WHERE team_id = $1 AND challenge_id = $2 AND step_number = $3 AND NOT passed AND answer IS NOT NULL AND created_at > now() - interval '5 minutes'`,
+			teamID, challengeID, stepNumber).Scan(&wrong); err == nil && wrong >= 12 {
+			return nil, ErrRateLimited
+		}
+	}
 	seed := service.Sessions.Seed(teamID, challengeID)
 	preview, err := service.Sim.Preview(challengeID, seed)
 	if err != nil {

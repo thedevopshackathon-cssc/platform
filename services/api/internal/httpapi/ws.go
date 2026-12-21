@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -109,6 +110,12 @@ func (server *Server) terminalStream(w http.ResponseWriter, r *http.Request) {
 			_ = write([]byte("\r\n[too much input too fast]\r\n"))
 			continue
 		}
+		// One message could otherwise carry thousands of commands, each one a database write. Typing, and even a pasted
+		// snippet, is a few lines at most.
+		if bytes.Count(message, []byte{'\n'})+bytes.Count(message, []byte{'\r'}) > maxLinesPerMessage {
+			_ = write([]byte("\r\n[too many lines at once, send fewer]\r\n"))
+			continue
+		}
 		// Stop playing the moment a round is paused or ended, without dropping the connection.
 		out, err := attachment.Handle(ctx, message)
 		if errors.Is(err, play.ErrRoundNotRunning) {
@@ -125,6 +132,9 @@ func (server *Server) terminalStream(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 }
+
+// maxLinesPerMessage is how many line breaks one terminal message may carry.
+const maxLinesPerMessage = 20
 
 func hostOf(origin string) string {
 	for _, prefix := range []string{"https://", "http://"} {
