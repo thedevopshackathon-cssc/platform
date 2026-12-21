@@ -270,20 +270,20 @@ export function ChallengePage()
         </footer>
       </section>
 
-      <p className="portal-phone-note">The terminal works best on a laptop or a wide screen.</p>
+      {busy ? null : <p className="portal-phone-note">The terminal works best on a laptop or a wide screen.</p>}
       <section className="portal-panel portal-machine" aria-label="Terminal">
         {openProblem && !closedReason ? <Notice kind="error">{openProblem}</Notice> : null}
         {busy && !closedReason ? (
           <div className="portal-busy">
             <h2>A teammate is working on this question</h2>
-            <p>One person at a time, so you do not undo each other&apos;s changes. This opens for you when they are done{busy.secondsLeft > 0 ? `, in about ${Math.ceil(busy.secondsLeft / 60)} ${Math.ceil(busy.secondsLeft / 60) === 1 ? 'minute' : 'minutes'} at most` : ''}.</p>
+            <p>{busy.canTakeOver ? 'They seem to have left.' : 'This opens for you when they are done.'}</p>
             <div className="portal-busy__actions">
               <Link className="ak-btn ak-btn--ghost" to="/challenges">
                 Choose another question
               </Link>
               {busy.canTakeOver ? (
                 <AppButton type="button" onClick={() => void takeOver()}>
-                  Take over now
+                  Take over
                 </AppButton>
               ) : null}
             </div>

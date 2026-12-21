@@ -820,11 +820,21 @@
 }
 
 /* The registration form: panels with two fields per row, then the buttons. The email of a teammate takes the whole row. */
+/* While waiting there is no terminal, so the panel only needs the height of its message. */
+.portal-machine:has(> .portal-busy) {
+  height: auto;
+  min-height: 0;
+}
+
+/* Fills the terminal panel, with the message in the middle of it. */
 .portal-busy {
+  flex: 1;
   display: grid;
-  justify-items: start;
+  align-content: center;
+  justify-items: center;
   gap: 0.75rem;
   padding: 2rem 1.75rem;
+  text-align: center;
 }
 
 .portal-busy h2 {
@@ -834,7 +844,7 @@
 }
 
 .portal-busy p {
-  max-width: 34rem;
+  max-width: 30rem;
   color: var(--color-text-secondary);
   line-height: 1.55;
 }
@@ -842,6 +852,7 @@
 .portal-busy__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.75rem;
   margin-top: 0.25rem;
 }
