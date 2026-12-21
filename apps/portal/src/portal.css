@@ -807,6 +807,18 @@
   font-size: 1.1rem;
 }
 
+/* Shown instead of the form while registration is closed: one sentence and one way out. */
+.portal-closed__text {
+  max-width: 32rem;
+  margin: 1rem 0 2rem;
+}
+
+.portal-closed__action {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .portal-consent {
   display: flex;
   align-items: flex-start;

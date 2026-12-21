@@ -136,9 +136,9 @@ export function Register()
   if (!rules.open)
   {
     return (
-      <AuthLayout title="Registration is not open yet" steps={[]}>
-        <Notice kind="info">Team registration has not opened. Watch the website and the WhatsApp group for the announcement.</Notice>
-        <a className="portal-link" href={theme.urls.site}>
+      <AuthLayout title="Registration hasn&apos;t opened yet" steps={[]}>
+        <p className="ak-lead portal-closed__text">We&apos;ll announce the date on our website and in the WhatsApp group. Come back then to sign up your team.</p>
+        <a className="ak-btn ak-btn--primary portal-closed__action" href={theme.urls.site}>
           Back to the website
         </a>
       </AuthLayout>
