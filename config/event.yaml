@@ -36,7 +36,7 @@ urls:
 # Empty string means "not published yet". The matching link is hidden.
 links:
   rules: ""
-  community: ""
+  community: https://chat.whatsapp.com/CtCVkOFgkvhLkg7ON96MJ4 # the WhatsApp group; the portal links to it after a team confirms its email
   repository: https://github.com/thedevopshackathon-cssc/platform
   instagram: https://www.instagram.com/sliit.cssc/
   linkedin: https://www.linkedin.com/company/cssc-sliit/posts/

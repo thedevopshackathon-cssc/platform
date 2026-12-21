@@ -139,7 +139,7 @@ export function Register()
   {
     return (
       <AuthLayout title="Registration hasn&apos;t opened yet" steps={[]}>
-        <p className="ak-lead portal-closed__text">We&apos;ll announce the date on our website and in the WhatsApp group. Come back then to sign up your team.</p>
+        <p className="ak-lead portal-closed__text">We&apos;ll announce the date on our website and in the <a href={theme.urls.whatsapp || theme.urls.site} target="_blank" rel="noreferrer">WhatsApp group</a>. Come back then to sign up your team.</p>
         <a className="ak-btn ak-btn--primary portal-closed__action" href={theme.urls.site}>
           Back to the website
         </a>

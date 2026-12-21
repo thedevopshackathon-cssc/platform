@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Envelope, GraduationCap, Phone } from '@phosphor-icons/react';
+import theme from 'virtual:app-theme';
 import { useSession } from '../session.tsx';
 
 // The first letters of the first two names, for the round badge.
@@ -46,7 +47,7 @@ export function Profile()
           Change password
         </Link>
         <p className="portal-hint">Everyone on the team logs in with this email and the team password.</p>
-        <p className="portal-hint">Need to change a name, phone number or email? Message the organisers on WhatsApp.</p>
+        <p className="portal-hint">Need to change a name, phone number or email? Message the organisers in the <a href={theme.urls.whatsapp} target="_blank" rel="noreferrer">WhatsApp group</a>.</p>
       </header>
 
       <ul className="portal-members">

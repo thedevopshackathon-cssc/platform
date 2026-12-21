@@ -75,16 +75,6 @@ export function Challenges()
     <>
       <h1 className="portal-heading">Challenges</h1>
 
-      {round && round.status !== 'running' ? (
-        <Notice kind="info">
-          {round.status === 'not_started'
-            ? "Round 1 hasn't started yet. Your challenges will appear here the moment it does, so there is no need to refresh."
-            : round.status === 'paused'
-              ? 'The round is paused. Your progress is saved.'
-              : 'The round has ended. Thanks for playing.'}
-        </Notice>
-      ) : null}
-
       {list.loading && !list.data ? <Spinner /> : null}
       {list.error ? <Notice kind="error">{list.error.message}</Notice> : null}
 

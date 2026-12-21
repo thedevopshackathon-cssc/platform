@@ -9,7 +9,7 @@ declare module 'virtual:app-theme'
     mesh: string;
     logo: string;
     logoAspect: number;
-    urls: { site: string; portal: string; leaderboard: string };
+    urls: { site: string; portal: string; leaderboard: string; whatsapp: string };
   };
 
   export default data;

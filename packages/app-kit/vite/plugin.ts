@@ -97,6 +97,8 @@ export function appKitPlugin(options: Options): Plugin
           site: process.env.HK_URL_SITE || event.urls.site,
           portal: process.env.HK_URL_PORTAL || event.urls.portal,
           leaderboard: process.env.HK_URL_LEADERBOARD || event.urls.leaderboard,
+          // The WhatsApp group (links.community in config/event.yaml); empty hides the links to it.
+          whatsapp: event.links.community || '',
         },
       };
 

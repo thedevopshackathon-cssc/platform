@@ -914,6 +914,10 @@
   cursor: default;
 }
 
+.portal-verify__whatsapp {
+  margin-top: 0.75rem;
+}
+
 .portal-verify__code {
   text-align: center;
   font-family: var(--font-mono);

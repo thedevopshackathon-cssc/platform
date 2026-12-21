@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ApiError, unwrap } from '@hackathon/api-client';
 import { AppButton, Notice } from '@hackathon/app-kit';
+import theme from 'virtual:app-theme';
 import { api } from '../api.ts';
 
 // Seconds a person must wait between two "send me a code" clicks. The server enforces the same rule.
@@ -100,10 +101,15 @@ export function Verify()
     return (
       <div className="portal-login">
         <h1 className="portal-login__title">Email confirmed</h1>
-        <p className="portal-login__lead">Your team is registered and ready. Log in with your email and password.</p>
+        <p className="portal-login__lead">Your team is registered. Log in to get started.</p>
         <Link className="ak-btn ak-btn--primary portal-login__button portal-verify__link" to="/login">
           Go to log in
         </Link>
+        {theme.urls.whatsapp ? (
+          <a className="ak-btn ak-btn--ghost portal-login__button portal-verify__link portal-verify__whatsapp" href={theme.urls.whatsapp} target="_blank" rel="noreferrer">
+            Join the WhatsApp group
+          </a>
+        ) : null}
       </div>
     );
   }
