@@ -42,7 +42,7 @@ Open `http://portal.localhost`, `http://leaderboard.localhost` and `http://admin
 1. A Linux server with Docker and the compose plugin, ports 80 and 443 open, and four DNS names pointing at it
    (portal, leaderboard, admin, and the site if you host it there). Hosting is still undecided, see `docs/BRIEF.md` section 17.
 2. Copy `docker-compose.yml`, `Caddyfile` is inside the image, so only the compose file and a filled in `.env` are needed.
-   In `.env` set the three `HK_*_ADDR` values to the real host names (no `http://`), `HK_AUTO_HTTPS=on`,
+   In `.env` set the three `HK_*_ADDR` values to the real host names (no `http://`), `HK_AUTO_HTTPS=ignore_loaded_certs` (Caddy has no "on"; this keeps automatic HTTPS on),
    `HK_COOKIE_SECURE=true`, a long `HK_DB_PASSWORD` and `HK_SESSION_SECRET`, and `HK_CHALLENGES_PATH` to the private checkout.
 3. Run the **Deploy stack** workflow (Actions tab) or push a tag such as `v0.1.0`. It builds both images, pushes them to
    `ghcr.io`, and, when the `HK_DEPLOY_*` secrets are set, logs in to the server and runs `docker compose pull && up -d`

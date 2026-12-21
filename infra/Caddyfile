@@ -2,8 +2,10 @@
 # Caddy gets certificates by itself. The api is never exposed directly: each host forwards only the paths it needs.
 
 {
-	# Local addresses are plain http, so skip certificates entirely when HK_LOCAL is set to "off".
-	auto_https {$HK_AUTO_HTTPS:on}
+	# Local addresses are plain http, so HK_AUTO_HTTPS=off skips certificates entirely. Caddy has no "on" value:
+	# real host names get certificates by default, and "ignore_loaded_certs" changes nothing for us, so production
+	# uses it to keep automatic HTTPS and the redirect from http to https.
+	auto_https {$HK_AUTO_HTTPS:ignore_loaded_certs}
 }
 
 (security) {
