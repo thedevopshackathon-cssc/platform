@@ -37,10 +37,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # A project site lives under /<repo>/. With a custom domain, remove SITE_BASE.
+      # The site is served from the custom domain devopshackathon.dev, so it lives at the root, not under /<repo>/.
       - run: pnpm --filter @hackathon/site build
-        env:
-          SITE_BASE: /${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/site/dist

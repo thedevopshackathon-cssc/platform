@@ -23,14 +23,15 @@ locale:
   timezone: Asia/Colombo
   timezoneLabel: IST
 
-# TODO: real addresses once hosting is decided (docs/BRIEF.md section 17).
+# The site is on GitHub Pages and the apps run on the Oracle server, all under devopshackathon.dev.
+# The api has no address of its own: it is reached through the portal and admin addresses under /api.
 urls:
-  site: https://thedevopshackathon-cssc.github.io/platform/
-  portal: https://portal.devopshackathon.example
-  portalRegister: https://portal.devopshackathon.example/register
-  leaderboard: https://leaderboard.devopshackathon.example
-  admin: https://admin.devopshackathon.example
-  api: https://api.devopshackathon.example
+  site: https://devopshackathon.dev/
+  portal: https://portal.devopshackathon.dev
+  portalRegister: https://portal.devopshackathon.dev/register
+  leaderboard: https://leaderboard.devopshackathon.dev
+  admin: https://admin.devopshackathon.dev
+  api: https://portal.devopshackathon.dev
 
 # Empty string means "not published yet". The matching link is hidden.
 links:
