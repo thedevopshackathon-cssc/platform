@@ -883,6 +883,10 @@
   color: var(--color-text-secondary);
 }
 
+.portal-login__foot--tight {
+  margin-top: 0.6rem;
+}
+
 .portal-login__foot a {
   color: var(--color-text);
   font-weight: 650;

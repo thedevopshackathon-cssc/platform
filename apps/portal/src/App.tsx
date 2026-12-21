@@ -38,6 +38,7 @@ export function App()
       nav={authed ? (
         <>
           <NavLink to="/challenges">Challenges</NavLink>
+          <a href={theme.urls.site}>Website</a>
           <a href={theme.urls.leaderboard} target="_blank" rel="noreferrer">
             Leaderboard
           </a>
@@ -51,6 +52,9 @@ export function App()
       ) : null}
       actions={authed ? null : (
         <>
+          <a className="portal-link" href={theme.urls.site}>
+            Website
+          </a>
           <Link className="portal-link" to="/login">
             Log in
           </Link>

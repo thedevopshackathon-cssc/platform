@@ -110,16 +110,16 @@ export function ForgotPassword()
   return (
     <div className="portal-login">
       <h1 className="portal-login__title">Reset your password</h1>
-      <p className="portal-login__lead">We email a 6 digit code to the team leader&apos;s email.</p>
+      <p className="portal-login__lead">We&apos;ll email you a 6-digit code to set a new one.</p>
 
       <form className="portal-login__form" onSubmit={(event) => void (codeSent ? reset(event) : requestCode(event))} noValidate>
         {problem ? <Notice kind="error">{problem}</Notice> : null}
         {info ? <Notice kind="info">{info}</Notice> : null}
 
         <label className="ak-visually-hidden" htmlFor="forgot-email">
-          Leader email
+          Your email
         </label>
-        <input id="forgot-email" className="portal-login__input" type="email" placeholder="Leader email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        <input id="forgot-email" className="portal-login__input" type="email" placeholder="Your email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
 
         {codeSent ? (
           <>

@@ -15,7 +15,7 @@ export function Verify()
   const [email, setEmail] = useState(arrived.email ?? '');
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState('');
-  const [info, setInfo] = useState(arrived.justRegistered ? 'We emailed a 6 digit code to the leader email. It works for 15 minutes.' : '');
+  const [info, setInfo] = useState(arrived.justRegistered ? 'We emailed you a 6-digit code. It works for 15 minutes.' : '');
   const [busy, setBusy] = useState(false);
   const [verified, setVerified] = useState(false);
   const [wait, setWait] = useState(arrived.justRegistered ? resendWaitSeconds : 0);
@@ -75,7 +75,7 @@ export function Verify()
     setInfo('');
     if (!email.trim())
     {
-      setProblem('Enter the leader email first.');
+      setProblem('Enter your email first.');
       return;
     }
 
@@ -108,16 +108,16 @@ export function Verify()
   return (
     <div className="portal-login">
       <h1 className="portal-login__title">Verify your email</h1>
-      <p className="portal-login__lead">Enter the 6 digit code we sent to the team leader&apos;s email.</p>
+      <p className="portal-login__lead">Enter the 6-digit code we emailed you.</p>
 
       <form className="portal-login__form" onSubmit={(event) => void submit(event)} noValidate>
         {problem ? <Notice kind="error">{problem}</Notice> : null}
         {info ? <Notice kind="info">{info}</Notice> : null}
 
         <label className="ak-visually-hidden" htmlFor="verify-email">
-          Leader email
+          Your email
         </label>
-        <input id="verify-email" className="portal-login__input" type="email" placeholder="Leader email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        <input id="verify-email" className="portal-login__input" type="email" placeholder="Your email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
 
         <label className="ak-visually-hidden" htmlFor="verify-code">
           6 digit code
@@ -145,6 +145,9 @@ export function Verify()
       </form>
 
       <p className="portal-login__foot">
+        Typed the wrong email? <Link to="/register">Register again</Link>. Your first try is replaced.
+      </p>
+      <p className="portal-login__foot portal-login__foot--tight">
         Already verified? <Link to="/login">Log in</Link>
       </p>
     </div>

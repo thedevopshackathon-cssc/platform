@@ -40,6 +40,7 @@ type Config struct {
 type Event struct {
 	Name        string
 	Edition     int
+	PortalURL   string // where teams log in, for the links in emails
 	TeamMinSize int // people per team, the leader included
 	TeamMaxSize int
 	MaxTeams    int // verified teams allowed; the next verification is refused once it is reached
@@ -69,6 +70,9 @@ type eventFile struct {
 		Name    string `yaml:"name"`
 		Edition int    `yaml:"edition"`
 	} `yaml:"event"`
+	URLs struct {
+		Portal string `yaml:"portal"`
+	} `yaml:"urls"`
 	Teams struct {
 		MinSize  int `yaml:"minSize"`
 		MaxSize  int `yaml:"maxSize"`
@@ -162,6 +166,7 @@ func loadEvent(file string) (Event, error) {
 	return Event{
 		Name:        parsed.Event.Name,
 		Edition:     parsed.Event.Edition,
+		PortalURL:   strings.TrimRight(parsed.URLs.Portal, "/"),
 		TeamMinSize: parsed.Teams.MinSize,
 		TeamMaxSize: parsed.Teams.MaxSize,
 		MaxTeams:    parsed.Teams.MaxTeams,

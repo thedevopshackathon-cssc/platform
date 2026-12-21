@@ -116,6 +116,15 @@ func (service *Service) sendMail(message mail.Message) {
 // WaitMail blocks until every email queued so far has been handed to the mail server. Tests use it.
 func (service *Service) WaitMail() { service.mailWait.Wait() }
 
+// linkTo is the portal address of a page for an email, behind a lead-in word such as " at", or nothing when the address is unknown.
+func (service *Service) linkTo(path string, leadIn string) string {
+	if service.Config.Event.PortalURL == "" {
+		return ""
+	}
+
+	return leadIn + ": " + service.Config.Event.PortalURL + path
+}
+
 func (service *Service) eventName() string {
 	if service.Config.Event.Name == "" {
 		return "The DevOps Hackathon"
@@ -169,14 +178,14 @@ func (service *Service) issueCode(ctx context.Context, teamID string, address st
 	switch purpose {
 	case purposeReset:
 		message.Subject = fmt.Sprintf("%s is your %s password reset code", code, name)
-		message.Body = fmt.Sprintf("Your password reset code is %s\n\nEnter it on the reset page together with your new password. "+
+		message.Body = fmt.Sprintf("Your password reset code is %s\n\nEnter it together with your new password%s. "+
 			"The code works for %d minutes.\n\nIf you did not ask to reset your password, ignore this email. Your password has not changed.\n\n%s\n",
-			code, int(codeLifetime.Minutes()), name)
+			code, service.linkTo("/forgot", " here"), int(codeLifetime.Minutes()), name)
 	default:
 		message.Subject = fmt.Sprintf("%s is your %s verification code", code, name)
-		message.Body = fmt.Sprintf("Your verification code is %s\n\nEnter it on the registration page to confirm this email address. "+
+		message.Body = fmt.Sprintf("Your verification code is %s\n\nEnter it to confirm this email address%s. "+
 			"The code works for %d minutes.\n\nIf you did not register a team, ignore this email and nothing will happen.\n\n%s\n",
-			code, int(codeLifetime.Minutes()), name)
+			code, service.linkTo("/verify", " here"), int(codeLifetime.Minutes()), name)
 	}
 	service.sendMail(message)
 
