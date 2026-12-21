@@ -87,6 +87,20 @@
   cursor: not-allowed;
 }
 
+.lb-empty {
+  margin-top: 1rem;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.lb-solved {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
 .lb-tools {
   display: flex;
   flex-wrap: wrap;
@@ -298,7 +312,21 @@
     font-size: 2rem;
   }
 
-  .lb-tools {
+  .lb-empty {
+  margin-top: 1rem;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.lb-solved {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.lb-tools {
     justify-content: center;
   }
 

@@ -14,6 +14,11 @@ export function AnnouncementsTab()
   const send = async (event: FormEvent) =>
   {
     event.preventDefault();
+    // It goes to every team at once and cannot be unsent, so show what is about to go out.
+    if (!window.confirm(`Send this to every team now?\n\n${body.trim()}`))
+    {
+      return;
+    }
     setBusy(true);
     setProblem('');
 
@@ -35,7 +40,7 @@ export function AnnouncementsTab()
 
   return (
     <>
-      <PageHead title="Announcements" lead="Write a message for every team. It cannot be taken back once sent." />
+      <PageHead title="Announcements" lead="Write a message for every team. Once sent, it cannot be taken back." />
       <Panel title="New message">
         <form onSubmit={(event) => void send(event)}>
           {problem ? <Notice kind="error">{problem}</Notice> : null}

@@ -41,7 +41,7 @@ type RegisterInput struct {
 	Email    string
 	Password string
 	Members  []Member
-	// Consent is the leader's confirmation that every member has seen the privacy notice and agrees to it.
+	// Consent is the leader's confirmation that every member has read the rules and agrees to them.
 	Consent bool
 }
 
@@ -114,7 +114,7 @@ func (service *Service) Register(ctx context.Context, input RegisterInput) (*Tea
 		problems["password"] = "Use at least 10 characters."
 	}
 	if !input.Consent {
-		problems["consent"] = "Tick the box to confirm your whole team has read the privacy notice and the rules."
+		problems["consent"] = "Tick the box to confirm your whole team has read the rules."
 	}
 	minSize := max(service.Config.Event.TeamMinSize, 1)
 	maxSize := max(service.Config.Event.TeamMaxSize, minSize)
@@ -150,8 +150,8 @@ func (service *Service) Register(ctx context.Context, input RegisterInput) (*Tea
 		if strings.TrimSpace(member.University) == "" || len(member.University) > 120 {
 			problems[prefix+"university"] = "Enter the university."
 		}
-		if member.Year < 1 || member.Year > 8 {
-			problems[prefix+"year"] = "Enter the year of study, 1 to 8."
+		if member.Year < 1 || member.Year > 4 {
+			problems[prefix+"year"] = "Pick a year of study, 1 to 4."
 		}
 		member.Phone = phoneSeparators.Replace(strings.TrimSpace(member.Phone))
 		if !phonePattern.MatchString(member.Phone) {

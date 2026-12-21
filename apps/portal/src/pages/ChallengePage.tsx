@@ -54,7 +54,7 @@ export function ChallengePage()
       {
         if (!cancelled)
         {
-          setOpened({ id, streamUrl: '', problem: error instanceof ApiError ? error.message : 'Could not start the machine.' });
+          setOpened({ id, streamUrl: '', problem: error instanceof ApiError ? error.message : 'Could not start your server. Try again in a moment.' });
         }
       });
 
@@ -78,7 +78,7 @@ export function ChallengePage()
     }
     catch (error)
     {
-      setResetProblem(error instanceof ApiError ? error.message : 'Could not reset the machine.');
+      setResetProblem(error instanceof ApiError ? error.message : 'Could not reset your server. Try again in a moment.');
     }
     finally
     {
@@ -180,6 +180,7 @@ export function ChallengePage()
         </footer>
       </section>
 
+      <p className="portal-phone-note">The terminal works best on a laptop or a wide screen.</p>
       <section className="portal-panel portal-machine" aria-label="Terminal">
         {openProblem && !closedReason ? <Notice kind="error">{openProblem}</Notice> : null}
         {streamUrl ? (
@@ -187,22 +188,22 @@ export function ChallengePage()
             streamUrl={streamUrl}
             extra={closedReason ? null : (
               <button type="button" className="portal-reset" onClick={() => setResetOpen(true)}>
-                Reset machine
+                Reset server
               </button>
             )}
           />
-        ) : openProblem || closedReason ? null : <div className="ak-center"><Spinner label="Starting your machine" /></div>}
+        ) : openProblem || closedReason ? null : <div className="ak-center"><Spinner label="Starting your server" /></div>}
       </section>
 
       <ConfirmDialog
         open={resetOpen}
-        title="Reset this machine?"
-        confirmLabel="Reset machine"
+        title="Reset this server?"
+        confirmLabel="Reset server"
         busy={resetBusy}
         onConfirm={() => void resetMachine()}
         onCancel={() => setResetOpen(false)}
       >
-        <p>The machine goes back to how it was at the start, and everything you changed on it is lost. Questions you already got right keep their points, but later questions may need your earlier fixes again.</p>
+        <p>The server goes back to how it was at the start, and everything you changed on it is lost. Questions you already got right keep their points, but later questions may need your earlier fixes again.</p>
         {resetProblem ? <Notice kind="error">{resetProblem}</Notice> : null}
       </ConfirmDialog>
     </div>
@@ -394,7 +395,7 @@ function StepView({
       }
       else
       {
-        setFeedback({ passed: false, message: step.kind === 'do' ? 'Not yet. Check the machine and try again.' : 'Not quite. Look at the machine again.' });
+        setFeedback({ passed: false, message: step.kind === 'do' ? 'Not yet. The server still needs work. Try again.' : 'Not quite. Look at the terminal output again.' });
       }
     }
     catch (error)

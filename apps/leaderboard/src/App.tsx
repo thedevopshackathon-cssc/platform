@@ -65,9 +65,11 @@ export function App()
       actions={(
         <>
           {board?.frozen ? <span className="lb-frozen">Frozen</span> : null}
-          <span className={`lb-live${connected ? ' lb-live--on' : ''}`} role="status">
-            {connected ? 'Live' : 'Reconnecting'}
-          </span>
+          {board?.frozen && connected ? null : (
+            <span className={`lb-live${connected ? ' lb-live--on' : ''}`} role="status">
+              {connected ? 'Live' : 'Reconnecting'}
+            </span>
+          )}
         </>
       )}
     >
@@ -79,12 +81,13 @@ export function App()
             <button type="button" aria-pressed="true">
               Round 1
             </button>
-            <button type="button" disabled title="Opens after Round 1">
-              Final
+            <button type="button" disabled>
+              Final, after Round 1
             </button>
           </div>
         </header>
 
+        {board && board.rows.length > 0 ? (
         <div className="lb-tools">
           <label className="lb-search">
             <MagnifyingGlass size={20} weight="bold" aria-hidden="true" />
@@ -109,6 +112,7 @@ export function App()
             ))}
           </div>
         </div>
+        ) : null}
 
         {!board ? (
           <ol className="lb-list" aria-busy="true" aria-label="Loading standings">
@@ -119,7 +123,10 @@ export function App()
         ) : null}
 
         {board && board.rows.length === 0 ? (
-          <InvestigationScene title="Big things are on the way" />
+          <>
+            <InvestigationScene title="Big things are on the way" />
+            <p className="lb-empty">No scores yet. The first team to solve a question will appear here.</p>
+          </>
         ) : null}
         {board && board.rows.length > 0 && shown.length === 0 ? <Notice>No team is called "{search.trim()}".</Notice> : null}
 
@@ -163,8 +170,9 @@ function Item({ row }: { row: Row })
         <span className="ak-visually-hidden">Rank </span>
         {place(row.rank)}
       </span>
-      <p className="lb-cell lb-team" title={row.solved ? `${row.solved} ${row.solved === 1 ? 'challenge' : 'challenges'} solved` : undefined}>
+      <p className="lb-cell lb-team">
         {row.teamName}
+        {row.solved ? <small className="lb-solved">{row.solved} solved</small> : null}
       </p>
       <p className="lb-cell lb-points">
         {row.points}
@@ -172,7 +180,7 @@ function Item({ row }: { row: Row })
       </p>
       <p className="lb-cell lb-uni">
         <GraduationCap size={22} weight="fill" aria-hidden="true" />
-        <span>{row.university || 'Not given'}</span>
+        <span>{row.university || '-'}</span>
       </p>
     </li>
   );

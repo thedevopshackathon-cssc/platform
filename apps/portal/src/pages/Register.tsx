@@ -44,7 +44,7 @@ export function Register()
         {
           return;
         }
-        const registration = event.registration ?? { open: true, teamMinSize: 1, teamMaxSize: 4 };
+        const registration = event.registration ?? { open: false, teamMinSize: 2, teamMaxSize: 3 };
 
         setRules(registration);
         setMembers(Array.from({ length: Math.max(registration.teamMinSize, 1) }, emptyMember));
@@ -102,7 +102,9 @@ export function Register()
       if (error instanceof ApiError)
       {
         setFields(error.fields);
-        setFailure(Object.keys(error.fields).length > 0 ? 'Some fields need fixing.' : error.message);
+        setFailure(Object.keys(error.fields).length > 0 ? 'Check the fields marked in red.' : error.message);
+        // On a long form the first problem may be off screen, so move there.
+        window.setTimeout(() => document.querySelector<HTMLElement>('[data-invalid="true"] input, [data-invalid="true"] select')?.focus(), 0);
       }
       else
       {
@@ -159,6 +161,12 @@ export function Register()
       </p>
       <form onSubmit={(event) => void submit(event)} noValidate>
         {failure ? <Notice kind="error">{failure}</Notice> : null}
+        {/* Suggestions only: anyone can still type their own, but common names stay spelled the same way on the leaderboard. */}
+        <datalist id="universities">
+          {['SLIIT', 'University of Colombo', 'University of Moratuwa', 'University of Peradeniya', 'University of Sri Jayewardenepura', 'University of Kelaniya', 'University of Ruhuna', 'NSBM Green University', 'Informatics Institute of Technology (IIT)', 'APIIT'].map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
         <Panel title="Your team">
           <Field label="Team name" htmlFor="team-name" error={fields.teamName}>
             <input id="team-name" className="ak-input" value={teamName} onChange={(event) => setTeamName(event.target.value)} required />
@@ -167,7 +175,7 @@ export function Register()
             <Field label="Your email" htmlFor="team-email" error={fields.email} hint="You log in with this email.">
               <input id="team-email" className="ak-input" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
             </Field>
-            <Field label="Password" htmlFor="team-password" error={fields.password} hint="At least 10 characters.">
+            <Field label="Password" htmlFor="team-password" error={fields.password} hint="At least 10 characters. Your whole team logs in with it.">
               <input id="team-password" className="ak-input" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
             </Field>
           </div>
@@ -194,7 +202,7 @@ export function Register()
                 <input id={`member-${index}-name`} className="ak-input" autoComplete={index === 0 ? 'name' : 'off'} value={member.name} onChange={(event) => changeMember(index, 'name', event.target.value)} />
               </Field>
               <Field label="Phone number" htmlFor={`member-${index}-phone`} error={fields[`members.${index}.phone`]}>
-                <input id={`member-${index}-phone`} className="ak-input" type="tel" autoComplete={index === 0 ? 'tel' : 'off'} value={member.phone} onChange={(event) => changeMember(index, 'phone', event.target.value)} />
+                <input id={`member-${index}-phone`} className="ak-input" type="tel" placeholder="07X XXX XXXX" autoComplete={index === 0 ? 'tel' : 'off'} value={member.phone} onChange={(event) => changeMember(index, 'phone', event.target.value)} />
               </Field>
               {index === 0 ? null : (
                 <div className="portal-span-2">
@@ -204,11 +212,11 @@ export function Register()
                 </div>
               )}
               <Field label="University" htmlFor={`member-${index}-university`} error={fields[`members.${index}.university`]}>
-                <input id={`member-${index}-university`} className="ak-input" autoComplete="off" value={member.university} onChange={(event) => changeMember(index, 'university', event.target.value)} />
+                <input id={`member-${index}-university`} className="ak-input" list="universities" autoComplete="off" value={member.university} onChange={(event) => changeMember(index, 'university', event.target.value)} />
               </Field>
               <Field label="Year of study" htmlFor={`member-${index}-year`} error={fields[`members.${index}.year`]}>
                 <select id={`member-${index}-year`} className="ak-select" value={member.year} onChange={(event) => changeMember(index, 'year', event.target.value)}>
-                  {[1, 2, 3, 4, 5, 6].map((year) => (
+                  {[1, 2, 3, 4].map((year) => (
                     <option key={year} value={year}>
                       Year {year}
                     </option>
@@ -229,7 +237,7 @@ export function Register()
         <label className="portal-consent">
           <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
           <span>
-            Everyone on my team has read the <a href={`${theme.urls.site}#privacy`} target="_blank" rel="noreferrer">privacy notice</a> and the <a href={`${theme.urls.site}#rules`} target="_blank" rel="noreferrer">rules</a>, and agrees to them.
+            Everyone on my team has read the <a href={`${theme.urls.site}#rules`} target="_blank" rel="noreferrer">rules</a> and agrees to them.
           </span>
         </label>
         {fields.consent ? <Notice kind="error">{fields.consent}</Notice> : null}

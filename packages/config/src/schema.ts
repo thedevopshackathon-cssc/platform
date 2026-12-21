@@ -97,10 +97,6 @@ export const eventSchema = z.object({
     maxTeams: z.number().int().min(1),
   }),
 
-  privacy: z.object({
-    retentionDays: z.number().int().positive(),
-  }),
-
   scoring: z.object({
     firstSolverBonusPercent: z.number().min(0).max(100),
     bonusDecayMinutes: z.number().int().positive(),

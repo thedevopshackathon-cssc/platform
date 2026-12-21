@@ -193,7 +193,7 @@ copy:
     list:
       - A team is {{event.teams.minSize}} to {{event.teams.maxSize}} people, the leader included. Each person can be on one team only, and everyone needs their own email address and phone number.
       - The competition has 2 rounds. Round 1 is played online. The final round is for the top {{event.rounds.round2.finalistTeams}} teams.
-      - The team leader registers the team and enters the details of every member. The leader confirms their email with a 6 digit code we send, and confirms that every member has read this privacy notice and these rules and agrees to them.
+      - The team leader registers the team and enters the details of every member. The leader confirms their email with a 6 digit code we send, and confirms that every member has read these rules and agrees to them.
       - All team members log in with the same credentials created at registration. A team that forgets its password can set a new one with a code sent to the leader's email.
       - Organisers open challenges during the competition, in waves of {{event.rounds.round1.waveSize}}. New challenges appear on your page by themselves, and every opened challenge stays open, so you can skip around and come back.
       - Each challenge is a set of guided steps. Points are given for every solved step. A skipped step gives no points. There are no hints in Round 1.
@@ -205,17 +205,6 @@ copy:
       - Do not share answers or logins with other teams, and do not play on more than one team. Organisers can correct scores and disqualify a team that breaks the rules.
       - Final results are announced by the organisers after they have checked the top teams.
     fullRules: Read the full rules
-  privacy:
-    title: Privacy notice
-    intro: How {{event.event.committee.name}} uses the details you give when you register.
-    list:
-      - "{{event.event.committee.name}}, the student community that organises this event, decides how your details are used. Contact: {{event.event.committee.email}}."
-      - "We collect the team name, and for each person their name, email, phone number, university and year of study. We also keep what a team types into the challenge terminals and the points it earns. Passwords are stored only as scrambled hashes that nobody can read."
-      - "We use these details to run the competition: to contact teams, to score and rank them, to invite finalists and to check winners before prizes."
-      - "Organisers see everything you gave us. The public leaderboard shows only the team name, the university and the points."
-      - "The details are kept on a cloud server in India. We do not sell them or share them with anyone outside the organising team and the services needed to run the platform, such as email delivery."
-      - "Personal details are deleted within {{event.privacy.retentionDays}} days after the final results. The team name and points can stay on the leaderboard."
-      - "You can ask to see, correct or delete your details at any time by writing to {{event.event.committee.email}}. The team leader confirms that every member has read this notice and agrees to it."
   a11y:
     primaryNav: Main
     mobileNav: Main menu

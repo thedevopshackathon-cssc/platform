@@ -38,7 +38,7 @@ export function Login()
   return (
     <div className="portal-login">
       <h1 className="portal-login__title">Welcome back</h1>
-      <p className="portal-login__lead">Please enter your details to continue</p>
+      <p className="portal-login__lead">Log in with your team&apos;s email and password.</p>
 
       <form className="portal-login__form" onSubmit={(event) => void submit(event)} noValidate>
         {problem ? (

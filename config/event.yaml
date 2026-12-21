@@ -152,10 +152,6 @@ partners:
     label: Community
     partners: []
 
-# How long personal details are kept after the final results (shown in the privacy notice). TODO: the committee confirms this.
-privacy:
-  retentionDays: 90
-
 faq:
   - question: Who can join?
     answer: Students can form a team. The committee confirms the exact eligibility rules before registration opens.

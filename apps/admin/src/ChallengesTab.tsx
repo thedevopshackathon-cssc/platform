@@ -107,7 +107,7 @@ export function ChallengesTab()
         body: { round: 1, challengeIds: chosenReleased.map((item) => item.id), confirm: true },
       }));
 
-      setMessage({ kind: 'success', text: `Took back ${result.takenBack} challenge${result.takenBack === 1 ? '' : 's'}. Teams no longer see them. Release them again to bring them back.` });
+      setMessage({ kind: 'success', text: `Hid ${result.takenBack} challenge${result.takenBack === 1 ? '' : 's'}. Teams no longer see them. Open them again to bring them back.` });
       setSelected(new Set());
       challenges.reload();
       releases.reload();
@@ -134,7 +134,7 @@ export function ChallengesTab()
         body: { round: 1, challengeIds: chosen.map((item) => item.id), label: label || undefined, confirm: true },
       }));
 
-      setMessage({ kind: 'success', text: `Released ${result.challengeIds.length} challenge${result.challengeIds.length === 1 ? '' : 's'}. Every team sees them now.` });
+      setMessage({ kind: 'success', text: `Opened ${result.challengeIds.length} challenge${result.challengeIds.length === 1 ? '' : 's'}. Every team sees them now.` });
       setSelected(new Set());
       setLabel('');
       challenges.reload();
@@ -142,7 +142,7 @@ export function ChallengesTab()
     }
     catch (error)
     {
-      setMessage({ kind: 'error', text: error instanceof ApiError ? error.message : 'The release failed.' });
+      setMessage({ kind: 'error', text: error instanceof ApiError ? error.message : 'Opening the challenges failed. Try again.' });
     }
     finally
     {
@@ -153,22 +153,22 @@ export function ChallengesTab()
 
   return (
     <>
-      <PageHead title="Challenges" lead="Tick challenges and release them, or tick released ones and take them back. Nothing opens or closes by itself." />
+      <PageHead title="Challenges" lead="Tick challenges and open them for teams, or tick open ones and hide them again. Nothing opens or closes by itself." />
       {message ? <Notice kind={message.kind}>{message.text}</Notice> : null}
       {challenges.loading && !challenges.data ? <Spinner /> : null}
       {challenges.error ? <Notice kind="error">{challenges.error.message}</Notice> : null}
 
       <Panel
         className="ak-panel--flush"
-        title={`${list.filter((item) => item.released).length} of ${list.length} released`}
+        title={`${list.filter((item) => item.released).length} of ${list.length} open`}
         actions={(
           <div className="admin-release-controls">
-            <input className="ak-input admin-label" aria-label="Release label" placeholder="Label, for example Wave 2" value={label} onChange={(event) => setLabel(event.target.value)} />
+            <input className="ak-input admin-label" aria-label="Batch name" placeholder="Batch name (optional), such as Batch 2" value={label} onChange={(event) => setLabel(event.target.value)} />
             <AppButton variant="ghost" disabled={chosenReleased.length === 0} onClick={() => setConfirming('back')}>
-              Take back {chosenReleased.length || ''}
+              {`Hide${chosenReleased.length ? ` ${chosenReleased.length}` : ''} from teams`}
             </AppButton>
             <AppButton disabled={chosen.length === 0} onClick={startRelease}>
-              Release {chosen.length || ''} now
+              {`Open${chosen.length ? ` ${chosen.length}` : ''} for teams`}
             </AppButton>
           </div>
         )}
@@ -203,7 +203,7 @@ export function ChallengesTab()
                         <span>{group.name}</span>
                       </label>
                       <span className="admin-muted">
-                        {group.items.length - locked.length} of {group.items.length} released
+                        {group.items.length - locked.length} of {group.items.length} open
                       </span>
                     </div>
                   </th>
@@ -221,7 +221,7 @@ export function ChallengesTab()
                       <Badge tone={item.difficulty}>{item.difficulty}</Badge>
                     </td>
                     <td>{item.points}</td>
-                    <td>{item.released ? <Badge tone="success">Released {formatTime(item.releasedAt)}</Badge> : <Badge>Locked</Badge>}</td>
+                    <td>{item.released ? <Badge tone="success">Open since {formatTime(item.releasedAt)}</Badge> : <Badge>Not open</Badge>}</td>
                     <td>{item.teamsOpened ?? 0}</td>
                     <td>{item.teamsSolved ?? 0}</td>
                   </tr>
@@ -232,37 +232,37 @@ export function ChallengesTab()
         </table>
       </Panel>
 
-      <Panel title="Release history">
-        {releases.data && releases.data.length === 0 ? <p className="admin-muted">Nothing released yet.</p> : null}
+      <Panel title="Opening history">
+        {releases.data && releases.data.length === 0 ? <p className="admin-muted">Nothing opened yet.</p> : null}
         <ul className="admin-history">
           {(releases.data ?? []).map((item) => (
             <li key={item.id}>
-              <strong>{item.label ?? 'Release'}</strong> at {formatTime(item.releasedAt)} by {item.releasedBy}: {item.challengeIds.join(', ')}
+              <strong>{item.label ?? 'Batch'}</strong> at {formatTime(item.releasedAt)} by {item.releasedBy}: {item.challengeIds.join(', ')}
             </li>
           ))}
         </ul>
       </Panel>
 
-      <ConfirmDialog open={confirming === 'release'} title={`Release ${chosen.length} challenge${chosen.length === 1 ? '' : 's'} to every team?`} confirmLabel="Release now" busy={busy} onConfirm={() => void release()} onCancel={() => setConfirming(null)}>
-        <p>This opens them for all teams at once and cannot be undone.</p>
+      <ConfirmDialog open={confirming === 'release'} title={`Open ${chosen.length} challenge${chosen.length === 1 ? '' : 's'} for every team?`} confirmLabel="Open for teams" busy={busy} onConfirm={() => void release()} onCancel={() => setConfirming(null)}>
+        <p>Every team sees these at once. You can hide them again later, and teams keep their points.</p>
         <ul>
           {chosen.map((item) => (
             <li key={item.id}>{item.title}</li>
           ))}
         </ul>
-        <Field label="Label" htmlFor="release-label-confirm">
+        <Field label="Batch name" htmlFor="release-label-confirm">
           <input id="release-label-confirm" className="ak-input" value={label} onChange={(event) => setLabel(event.target.value)} placeholder="optional" />
         </Field>
       </ConfirmDialog>
       <ConfirmDialog
         open={confirming === 'back'}
-        title={`Take back ${chosenReleased.length} challenge${chosenReleased.length === 1 ? '' : 's'}?`}
-        confirmLabel="Take back"
+        title={`Hide ${chosenReleased.length} challenge${chosenReleased.length === 1 ? '' : 's'} from teams?`}
+        confirmLabel="Hide from teams"
         busy={busy}
         onConfirm={() => void takeBack()}
         onCancel={() => setConfirming(null)}
       >
-        <p>Every team stops seeing these at once and cannot open them. Points and progress stay, and releasing them again brings everything back.</p>
+        <p>Every team stops seeing these at once and cannot open them. Points and progress stay, and opening them again brings everything back.</p>
         <ul>
           {chosenReleased.map((item) => (
             <li key={item.id}>{item.title}</li>

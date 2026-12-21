@@ -238,7 +238,7 @@ export function TerminalView({
         </span>
         <span className="portal-terminal__right">
           <span role="status">
-            {status === 'open' ? 'Connected' : status === 'connecting' ? 'Connecting' : status === 'reconnecting' ? 'Connection lost, reconnecting' : 'Disconnected. Reload the page.'}
+            {status === 'open' ? 'Connected' : status === 'connecting' ? 'Connecting' : status === 'reconnecting' ? 'Connection lost, reconnecting' : 'Connection lost. Your progress is saved. Reload the page to reconnect.'}
           </span>
           {extra}
         </span>

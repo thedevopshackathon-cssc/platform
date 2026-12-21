@@ -17,7 +17,14 @@ export function RoundsTab()
 
   const act = async (action: Action) =>
   {
-    if (action === 'end' && !window.confirm('End round 1? Nobody can play after this.'))
+    // Starting and ending cannot be taken back, and freezing hides the standings from everyone, so each asks first.
+    const question = {
+      start: 'Start Round 1 for every team now?',
+      end: 'End Round 1? Nobody can play after this.',
+      freeze: 'Freeze the leaderboard? Everyone sees the standings from this moment until you unfreeze it.',
+    }[action as 'start' | 'end' | 'freeze'];
+
+    if (question && !window.confirm(question))
     {
       return;
     }
@@ -62,7 +69,7 @@ export function RoundsTab()
             <Badge tone={statusTone[round.status]}>{statusText[round.status]}</Badge>
             {round.startedAt ? <span className="admin-muted"> started {formatTime(round.startedAt)}</span> : null}
             {round.frozen ? <Badge tone="warning">Leaderboard frozen</Badge> : null}
-            {round.preparing ? <Badge tone="warning">Cooking page on</Badge> : null}
+            {round.preparing ? <Badge tone="warning">Challenges hidden</Badge> : null}
           </p>
           <div className="admin-actions">
             {button('start', 'Start round', round.status === 'not_started')}
@@ -75,11 +82,11 @@ export function RoundsTab()
             {button('unfreeze', 'Unfreeze', round.frozen, 'ghost')}
           </div>
           <p className="admin-muted admin-actions__note">
-            The cooking page hides every challenge from the teams, the released ones too, and shows only the waiting animation and its message. Turn it off and
-            everything released comes back exactly as it was. Nobody loses progress.
+            Hiding the challenges takes every challenge off the teams&apos; screens, the open ones too, and shows only a waiting message. Show them again and
+            everything comes back exactly as it was. Nobody loses progress.
           </p>
           <div className="admin-actions admin-actions--second">
-            {button('prepare', 'Show the cooking page', !round.preparing, 'ghost')}
+            {button('prepare', 'Hide all challenges (waiting screen)', !round.preparing, 'ghost')}
             {button('reveal', 'Show the challenges again', Boolean(round.preparing))}
           </div>
         </Panel>

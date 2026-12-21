@@ -779,7 +779,7 @@ export interface components {
             password: string;
         };
         RegisterTeam: {
-            /** @description The leader confirms every member has seen the privacy notice. Must be true. */
+            /** @description The leader confirms every member has read the rules. Must be true. */
             consent: boolean;
             teamName: string;
             /**

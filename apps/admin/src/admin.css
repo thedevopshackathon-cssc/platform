@@ -107,3 +107,8 @@
   padding-top: 0.9rem;
   border-top: 1px solid var(--color-border);
 }
+
+.admin-search {
+  max-width: 24rem;
+  margin: 1rem 0;
+}

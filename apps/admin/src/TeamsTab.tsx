@@ -20,17 +20,17 @@ const statusTone = { pending: 'warning', approved: 'success', rejected: 'error',
 
 // A team is "pending" until its leader enters the code from the registration email. Entering the code approves the team by
 // itself; "Verify manually" is only for a leader whose email never arrives (organisers check by WhatsApp first).
-const statusLabel: Record<string, string> = { pending: 'awaiting email code', approved: 'approved', rejected: 'rejected', disqualified: 'disqualified' };
+const statusLabel: Record<string, string> = { pending: 'email not confirmed', approved: 'approved', rejected: 'rejected', disqualified: 'disqualified' };
 
 // Which buttons make sense for each status.
 const actionsFor: Record<string, Array<{ action: Action; label: string; variant: 'primary' | 'ghost' | 'danger' }>> = {
   pending: [
-    { action: 'approve', label: 'Verify manually', variant: 'ghost' },
+    { action: 'approve', label: 'Confirm email for them', variant: 'ghost' },
     { action: 'reject', label: 'Reject', variant: 'danger' },
   ],
   approved: [{ action: 'disqualify', label: 'Disqualify', variant: 'danger' }],
-  rejected: [{ action: 'approve', label: 'Approve', variant: 'primary' }],
-  disqualified: [{ action: 'reinstate', label: 'Reinstate', variant: 'ghost' }],
+  rejected: [{ action: 'approve', label: 'Accept', variant: 'primary' }],
+  disqualified: [{ action: 'reinstate', label: 'Let back in', variant: 'ghost' }],
 };
 
 export function TeamsTab()
@@ -39,6 +39,9 @@ export function TeamsTab()
   // Whether teams can register now, read from the public event.
   const event = useLoad(() => unwrap(api.client.GET('/event')), []);
   const registrationOpen = event.data?.registration?.open ?? false;
+  // Narrows the table by team name, leader email or any member's name or email.
+  const [query, setQuery] = useState('');
+  const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState<{ team: AdminTeam; name: string; email: string; members: EditMember[] } | null>(null);
   const [editProblems, setEditProblems] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
@@ -236,14 +239,16 @@ export function TeamsTab()
     }
   };
 
+  const needle = query.trim().toLowerCase();
+  const visibleTeams = (teams.data ?? []).filter((team) => needle === '' || [team.name, team.leaderEmail, ...team.members.flatMap((member) => [member.name, member.email])].some((text) => text.toLowerCase().includes(needle)));
   const pending = (teams.data ?? []).filter((team) => team.status === 'pending').length;
 
   return (
     <>
-      <PageHead title="Teams" lead={teams.data ? `${teams.data.length} registered, ${pending} waiting for their email code.` : ''} />
+      <PageHead title="Teams" lead={teams.data ? `${teams.data.length} registered, ${pending} ${pending === 1 ? 'has' : 'have'} not confirmed ${pending === 1 ? 'its' : 'their'} email.` : ''} />
       <Panel title="Registration">
         <p>
-          Registration is <strong>{registrationOpen ? 'open' : 'closed'}</strong>. It starts closed, so nobody can register until you open it.
+          {registrationOpen ? 'Registration is open. Teams can register now.' : 'Registration is closed. Nobody can register until you open it.'}
         </p>
         <div className="admin-actions">
           <AppButton variant={registrationOpen ? 'danger' : 'primary'} busy={busy === 'registration'} onClick={() => void setRegistration(!registrationOpen)}>
@@ -260,6 +265,11 @@ export function TeamsTab()
       {teams.data && teams.data.length === 0 ? <Panel>No teams have registered yet.</Panel> : null}
 
       {teams.data && teams.data.length > 0 ? (
+        <input className="ak-input admin-search" type="search" aria-label="Search teams" placeholder="Search by team name, name or email" value={query} onChange={(event) => setQuery(event.target.value)} />
+      ) : null}
+      {teams.data && teams.data.length > 0 && visibleTeams.length === 0 ? <Panel>No team matches &quot;{query.trim()}&quot;.</Panel> : null}
+
+      {teams.data && visibleTeams.length > 0 ? (
         <Panel className="ak-panel--flush">
           <table className="ak-table">
             <thead>
@@ -272,7 +282,7 @@ export function TeamsTab()
               </tr>
             </thead>
             <tbody>
-              {teams.data.map((team) => (
+              {visibleTeams.map((team) => (
                 <tr key={team.id}>
                   <td>
                     <strong>{team.name}</strong>
@@ -303,7 +313,7 @@ export function TeamsTab()
                             Reset password
                           </AppButton>
                           <AppButton variant="ghost" className="ak-btn--small" onClick={() => setAsking({ team, what: 'machines' })}>
-                            Reset machines
+                            Reset servers
                           </AppButton>
                           <AppButton variant="ghost" className="ak-btn--small" onClick={() => setAsking({ team, what: 'points' })}>
                             Adjust points
@@ -332,14 +342,14 @@ export function TeamsTab()
 
       <ConfirmDialog
         open={asking !== null}
-        title={asking?.what === 'password' ? `Reset the password for ${asking.team.name}?` : asking?.what === 'machines' ? `Reset every machine for ${asking.team.name}?` : `Adjust points for ${asking?.team.name ?? ''}`}
-        confirmLabel={asking?.what === 'password' ? 'Reset password' : asking?.what === 'machines' ? 'Reset machines' : 'Add to the ledger'}
+        title={asking?.what === 'password' ? `Reset the password for ${asking.team.name}?` : asking?.what === 'machines' ? `Reset every server for ${asking.team.name}?` : `Adjust points for ${asking?.team.name ?? ''}`}
+        confirmLabel={asking?.what === 'password' ? 'Reset password' : asking?.what === 'machines' ? 'Reset servers' : 'Add points'}
         busy={busy !== ''}
         onConfirm={() => void confirmAsking()}
         onCancel={closeAsking}
       >
         {asking?.what === 'password' ? <p>The team is logged out at once and gets a one-time password to give them. They choose their own at the next login.</p> : null}
-        {asking?.what === 'machines' ? <p>Every machine of this team starts again from the beginning. Points and finished questions stay.</p> : null}
+        {asking?.what === 'machines' ? <p>Every server of this team starts again from the beginning. Points and finished questions stay.</p> : null}
         {asking?.what === 'points' ? (
           <>
             <p>This adds a new line to the score history. Nothing already there is changed. Use a negative number to take points off.</p>
@@ -408,6 +418,15 @@ export function TeamsTab()
       <ConfirmDialog open={temporary !== null} title={`New password for ${temporary?.team ?? ''}`} confirmLabel="I have noted it" onConfirm={() => setTemporary(null)} onCancel={() => setTemporary(null)}>
         <p>Give this to the team leader. It is shown only now.</p>
         <p className="admin-secret">{temporary?.password}</p>
+        <AppButton
+          variant="ghost"
+          onClick={() =>
+          {
+            void navigator.clipboard.writeText(temporary?.password ?? '').then(() => setCopied(true));
+          }}
+        >
+          {copied ? 'Copied' : 'Copy password'}
+        </AppButton>
       </ConfirmDialog>
     </>
   );

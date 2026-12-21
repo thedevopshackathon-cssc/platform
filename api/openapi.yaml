@@ -1038,7 +1038,7 @@ components:
       type: object
       required: [teamName, email, password, members, consent]
       properties:
-        consent: { type: boolean, description: 'The leader confirms every member has seen the privacy notice. Must be true.' }
+        consent: { type: boolean, description: 'The leader confirms every member has read the rules. Must be true.' }
         teamName: { type: string, minLength: 2, maxLength: 60 }
         email: { type: string, format: email, description: Leader email, used to log in. }
         password: { type: string, format: password, minLength: 10 }
@@ -1054,7 +1054,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 100 }
         email: { type: string, format: email }
         university: { type: string, minLength: 1, maxLength: 120 }
-        year: { type: integer, minimum: 1, maximum: 8 }
+        year: { type: integer, minimum: 1, maximum: 4 }
         phone: { type: string, maxLength: 30, description: 'Required, 9 to 15 digits, an optional leading plus.' }
 
     Member:

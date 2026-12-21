@@ -14,7 +14,7 @@ type Tab = 'teams' | 'challenges' | 'rounds' | 'announcements' | 'audit';
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: 'teams', label: 'Teams' },
   { id: 'challenges', label: 'Challenges' },
-  { id: 'rounds', label: 'Round' },
+  { id: 'rounds', label: 'Round 1' },
   { id: 'announcements', label: 'Announcements' },
   { id: 'audit', label: 'Audit log' },
 ];

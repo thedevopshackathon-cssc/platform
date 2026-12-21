@@ -21,6 +21,8 @@ const trackNames: Record<string, string> = {
 
 // What the waiting scene says.
 const bigThings = 'Big things are on the way';
+// While the round is running and the organisers are only preparing the next challenges, the old title would sound like the event vanished.
+const gettingReady = 'The organisers are getting the next challenges ready';
 
 export function Challenges()
 {
@@ -64,7 +66,7 @@ export function Challenges()
   {
     return (
       <div className="portal-cooking">
-        <InvestigationScene title={bigThings} />
+        <InvestigationScene title={round?.status === 'running' ? gettingReady : bigThings} />
       </div>
     );
   }
@@ -75,7 +77,11 @@ export function Challenges()
 
       {round && round.status !== 'running' ? (
         <Notice kind="info">
-          {round.status === 'not_started' ? 'The round has not started yet.' : round.status === 'paused' ? 'The round is paused.' : 'The round has ended.'}
+          {round.status === 'not_started'
+            ? 'Round 1 hasn&apos;t started yet. Your challenges will appear here the moment it does, so there is no need to refresh.'
+            : round.status === 'paused'
+              ? 'The round is paused. Your progress is saved.'
+              : 'The round has ended. Thanks for playing.'}
         </Notice>
       ) : null}
 

@@ -15,7 +15,10 @@ export function Verify()
   const [email, setEmail] = useState(arrived.email ?? '');
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState('');
-  const [info, setInfo] = useState(arrived.justRegistered ? 'We emailed you a 6-digit code. It works for 15 minutes.' : '');
+  // Said in place of "Didn't get it?" right after a new code was sent.
+  const [info, setInfo] = useState('');
+  // Coming from registration or login we already know the address, so it is shown, not asked for again.
+  const [emailKnown] = useState(Boolean(arrived.email));
   const [busy, setBusy] = useState(false);
   const [verified, setVerified] = useState(false);
   const [wait, setWait] = useState(arrived.justRegistered ? resendWaitSeconds : 0);
@@ -48,15 +51,15 @@ export function Verify()
     {
       if (error instanceof ApiError && error.code === 'code_locked')
       {
-        setProblem('Too many wrong codes. Press "Send a new code" and use the newest email.');
+        setProblem('Too many wrong tries. Send a new code.');
       }
       else if (error instanceof ApiError && error.code === 'event_full')
       {
-        setProblem('Your email is confirmed, but the event has reached its team limit. Message the organisers on WhatsApp.');
+        setProblem('Your email is confirmed, but the event is full. Message the organisers on WhatsApp.');
       }
       else if (error instanceof ApiError && error.code === 'bad_code')
       {
-        setProblem('That code is wrong or has expired. Check the newest email, or ask for a new code.');
+        setProblem('That code is wrong or expired. Use the newest email.');
       }
       else
       {
@@ -82,7 +85,7 @@ export function Verify()
     try
     {
       await unwrap(api.client.POST('/auth/resend-code', { body: { email: email.trim() } }));
-      setInfo('If that email is waiting for verification, a new code is on its way. Older codes no longer work.');
+      setInfo('New code sent.');
       setCode('');
       setWait(resendWaitSeconds);
     }
@@ -96,7 +99,7 @@ export function Verify()
   {
     return (
       <div className="portal-login">
-        <h1 className="portal-login__title">Email verified</h1>
+        <h1 className="portal-login__title">Email confirmed</h1>
         <p className="portal-login__lead">Your team is registered and ready. Log in with your email and password.</p>
         <Link className="ak-btn ak-btn--primary portal-login__button portal-verify__link" to="/login">
           Go to log in
@@ -107,20 +110,25 @@ export function Verify()
 
   return (
     <div className="portal-login">
-      <h1 className="portal-login__title">Verify your email</h1>
-      <p className="portal-login__lead">Enter the 6-digit code we emailed you.</p>
+      <h1 className="portal-login__title">Check your email</h1>
+      <p className="portal-login__lead">
+        {emailKnown ? <>We sent a 6-digit code to <strong className="portal-verify__address">{email}</strong>.</> : 'Enter your email and the 6-digit code we sent you.'}
+      </p>
 
       <form className="portal-login__form" onSubmit={(event) => void submit(event)} noValidate>
         {problem ? <Notice kind="error">{problem}</Notice> : null}
-        {info ? <Notice kind="info">{info}</Notice> : null}
 
-        <label className="ak-visually-hidden" htmlFor="verify-email">
-          Your email
-        </label>
-        <input id="verify-email" className="portal-login__input" type="email" placeholder="Your email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        {emailKnown ? null : (
+          <>
+            <label className="ak-visually-hidden" htmlFor="verify-email">
+              Your email
+            </label>
+            <input id="verify-email" className="portal-login__input" type="email" placeholder="Your email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          </>
+        )}
 
         <label className="ak-visually-hidden" htmlFor="verify-code">
-          6 digit code
+          6-digit code
         </label>
         <input
           id="verify-code"
@@ -136,20 +144,24 @@ export function Verify()
         />
 
         <AppButton type="submit" busy={busy} disabled={code.length !== 6 || !email.trim()} className="portal-login__button">
-          Verify
+          Confirm
         </AppButton>
-        <button type="button" className="portal-login__forgot" disabled={wait > 0} onClick={() => void resend()}>
-          {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
-        </button>
-        <p className="portal-login__help">No email? Check your spam folder, or message the organisers on WhatsApp.</p>
       </form>
 
-      <p className="portal-login__foot">
-        Typed the wrong email? <Link to="/register">Register again</Link>. Your first try is replaced.
+      <p className="portal-verify__help">
+        {info || 'Didn\'t get it?'}
+        <button type="button" className="portal-inline-button" disabled={wait > 0} onClick={() => void resend()}>
+          {wait > 0 ? `Send again in ${wait}s` : 'Send a new code'}
+        </button>
       </p>
-      <p className="portal-login__foot portal-login__foot--tight">
-        Already verified? <Link to="/login">Log in</Link>
-      </p>
+      {emailKnown ? (
+        <p className="portal-verify__help portal-verify__help--quiet">
+          Wrong email?
+          <Link className="portal-inline-button" to="/register">
+            Register again
+          </Link>
+        </p>
+      ) : null}
     </div>
   );
 }

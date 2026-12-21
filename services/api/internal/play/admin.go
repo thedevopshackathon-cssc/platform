@@ -483,8 +483,8 @@ func (service *Service) UpdateTeam(ctx context.Context, adminID string, teamID s
 		if member.University == "" || len(member.University) > 120 {
 			problems[prefix+"university"] = "Enter the university."
 		}
-		if member.Year < 1 || member.Year > 8 {
-			problems[prefix+"year"] = "Enter the year of study, 1 to 8."
+		if member.Year < 1 || member.Year > 4 {
+			problems[prefix+"year"] = "Pick a year of study, 1 to 4."
 		}
 		if !phonePattern.MatchString(member.Phone) {
 			problems[prefix+"phone"] = "Enter a phone number with 9 to 15 digits."

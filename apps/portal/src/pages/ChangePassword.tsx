@@ -53,17 +53,17 @@ export function ChangePassword()
     <div className="portal-login">
       <h1 className="portal-login__title">Change password</h1>
       <p className="portal-login__lead">
-        {forced ? 'An organiser reset your password. Choose a new one to carry on.' : 'Please enter your old and new password. This will invalidate the previous password.'}
+        {forced ? 'An organiser reset your password. Choose a new one to carry on.' : 'Enter your current password and choose a new one. The old one will stop working.'}
       </p>
 
       <form className="portal-login__form" onSubmit={(event) => void submit(event)} noValidate>
         {done ? <Notice kind="success">Your password is changed.</Notice> : null}
         {problem ? <Notice kind="error">{problem}</Notice> : null}
-        <PasswordInput id="old-password" placeholder="Old password" autoComplete="current-password" value={oldPassword} onChange={setOldPassword} />
+        <PasswordInput id="old-password" placeholder="Current password" autoComplete="current-password" value={oldPassword} onChange={setOldPassword} />
         <PasswordInput id="new-password" placeholder="New password" autoComplete="new-password" value={newPassword} onChange={setNewPassword} />
         <p className="portal-hint portal-login__help">Use at least 10 characters.</p>
         <AppButton type="submit" busy={busy} className="portal-login__button">
-          Change
+          Change password
         </AppButton>
       </form>
 
