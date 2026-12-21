@@ -37,8 +37,15 @@ links:
   rules: ""
   community: ""
   repository: https://github.com/thedevopshackathon-cssc/platform
+  instagram: https://www.instagram.com/sliit.cssc/
+  linkedin: https://www.linkedin.com/company/cssc-sliit/posts/
 
-# TODO: all dates are placeholders until the committee fixes them.
+# The dates are placeholders until the committee fixes them. While datesConfirmed is false the
+# public site shows "To be decided" instead of the dates in the timeline. Set it to true once
+# the dates below are final.
+datesConfirmed: false
+# The home page countdown runs to this moment until the dates are confirmed (about 50 days from 21 December 2026).
+placeholderCountdownTo: "2027-02-10T00:00:00+05:30"
 dates:
   registrationOpens: "2027-02-01T09:00:00+05:30"
   registrationCloses: "2027-02-20T23:59:00+05:30"

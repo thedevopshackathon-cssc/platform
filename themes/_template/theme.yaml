@@ -198,13 +198,15 @@ copy:
     hours: hours
     minutes: minutes
     ended: The event has started.
+    tbd: To be decided
+    tbdHero: Dates to be decided
+    tbdTimelineIntro: The dates are to be decided. They will be published here.
   footer:
-    about: A student troubleshooting hackathon. Fix broken systems in your browser and race the live leaderboard.
-    rulesLabel: Rules
-    communityLabel: Community chat
-    leaderboardLabel: Live leaderboard
-    repositoryLabel: Source code
-    contactLabel: Contact
+    organiserAbout: A short description of the organising community.
+    eventAbout: A hackathon where students build the troubleshooting skills the industry demands. Fix broken systems and compete in the first university-level hackathon of its kind.
+    connectTitle: Connect with us
+    instagramLabel: Organiser on Instagram
+    linkedinLabel: Organiser on LinkedIn
   states:
     waitingAlt: A clock inside a frame
     notReleased:

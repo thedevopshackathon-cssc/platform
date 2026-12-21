@@ -6,8 +6,14 @@
 
 .footer__grid {
   display: grid;
-  gap: 2rem;
-  padding-bottom: 2.5rem;
+  gap: 3rem;
+  padding-bottom: 3rem;
+}
+
+.footer__organiser-logo {
+  display: block;
+  height: 5rem;
+  width: auto;
 }
 
 .footer__logo {
@@ -15,30 +21,53 @@
 }
 
 .footer__logo img {
-  height: 2.75rem;
+  display: block;
+  height: 3.75rem;
   width: auto;
 }
 
 .footer__about {
-  max-width: 42ch;
-  margin-top: 1rem;
+  max-width: 38ch;
+  margin-top: 1.25rem;
   color: var(--color-text-secondary);
+  line-height: 1.6;
 }
 
-.footer__links {
+.footer__connect {
+  margin-top: 2rem;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.footer__social {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0 -0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* A roomy click target around a larger glyph. */
+.footer__social a {
   display: grid;
-  align-content: start;
-  gap: 0.7rem;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  color: var(--color-text);
+  transition: color 0.18s ease, transform 0.18s ease;
 }
 
-.footer__links a {
-  width: fit-content;
-  text-decoration: none;
-  color: var(--color-text-secondary);
+.footer__social svg {
+  width: 2.25rem;
+  height: 2.25rem;
 }
 
-.footer__links a:hover {
+.footer__social a:hover,
+.footer__social a:focus-visible
+{
   color: var(--color-accent);
+  transform: translateY(-2px);
 }
 
 .footer__legal {
@@ -52,17 +81,20 @@
 
 @media (min-width: 52rem) {
   .footer__grid {
-    grid-template-columns: 1.4fr 1fr;
+    grid-template-columns: 1fr 1fr;
   }
 
-  .footer__legal {
-    grid-auto-flow: column;
-    justify-content: space-between;
+  /* The event block sits on the right edge. Its logo and text both start at the same left edge. */
+  .footer__event {
+    display: grid;
+    align-content: start;
+    justify-self: end;
+    justify-items: start;
+    width: min(100%, 26rem);
+    text-align: left;
   }
-}
 
-.footer__organiser {
-  height: 3.2rem;
-  width: auto;
-  margin-top: 1.5rem;
+  .footer__event .footer__about {
+    max-width: none;
+  }
 }

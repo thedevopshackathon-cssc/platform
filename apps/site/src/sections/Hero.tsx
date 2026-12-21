@@ -17,12 +17,22 @@ export function Hero({ data }: SectionProps)
 
   // The two edge portraits are revealed only where the cursor light falls on them.
   useCursorMask(heroRef, showPortraits);
-  const countdownTargets = data.timeline.map((entry) => ({
-    id: entry.id,
-    iso: entry.iso,
-    label: entry.countdownLabel,
-    display: `${entry.day} ${entry.month} ${entry.year}, ${entry.time}`,
-  }));
+
+  // Real milestones once the dates are confirmed; until then one placeholder target with no date shown.
+  const { datesConfirmed, placeholderCountdownTo } = data.event;
+  const countdownTargets = datesConfirmed || !placeholderCountdownTo
+    ? data.timeline.map((entry) => ({
+      id: entry.id,
+      iso: entry.iso,
+      label: entry.countdownLabel,
+      display: `${entry.day} ${entry.month} ${entry.year}, ${entry.time}`,
+    }))
+    : [{
+      id: 'placeholder',
+      iso: placeholderCountdownTo,
+      label: copy.countdown.tbdHero,
+      display: copy.countdown.tbd,
+    }];
 
   return (
     <section ref={heroRef} id="top" className="hero" aria-labelledby="hero-title" data-hero>

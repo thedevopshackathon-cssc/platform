@@ -213,13 +213,15 @@ copy:
     hours: hours
     minutes: minutes
     ended: The event has started.
+    tbd: To be decided
+    tbdHero: Dates to be decided
+    tbdTimelineIntro: The dates are to be decided. They will be published here.
   footer:
-    about: A student troubleshooting hackathon. Fix broken systems in your browser and race the live leaderboard.
-    rulesLabel: Rules
-    communityLabel: Community chat
-    leaderboardLabel: Live leaderboard
-    repositoryLabel: Source code
-    contactLabel: Contact
+    organiserAbout: CSSC is the student community for Computer Science at SLIIT. We learn by doing, with workshops, coding contests and sessions with people from industry.
+    eventAbout: A hackathon where students build the troubleshooting skills the industry demands. Fix broken systems and compete in the first university-level hackathon of its kind.
+    connectTitle: Connect with us
+    instagramLabel: CSSC on Instagram
+    linkedinLabel: CSSC on LinkedIn
   states:
     waitingAlt: An operator watching three monitors in a dark control room
     notReleased:

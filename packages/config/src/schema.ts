@@ -50,7 +50,14 @@ export const eventSchema = z.object({
     rules: optionalUrl,
     community: optionalUrl,
     repository: optionalUrl,
+    instagram: optionalUrl,
+    linkedin: optionalUrl,
   }),
+
+  // While false, the public site shows "To be decided" instead of every date.
+  datesConfirmed: z.boolean().default(false),
+  // While the dates are not confirmed, the home page countdown runs to this moment instead.
+  placeholderCountdownTo: isoTimestamp.optional(),
 
   dates: z.object({
     registrationOpens: isoTimestamp,

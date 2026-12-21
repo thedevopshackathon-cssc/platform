@@ -170,14 +170,17 @@ export const themeSchema = z.object({
       hours: text,
       minutes: text,
       ended: text,
+      // Shown in place of a date or the countdown while the event dates are not confirmed.
+      tbd: text,
+      tbdHero: text,
+      tbdTimelineIntro: text,
     }),
     footer: z.object({
-      about: text,
-      rulesLabel: text,
-      communityLabel: text,
-      leaderboardLabel: text,
-      repositoryLabel: text,
-      contactLabel: text,
+      organiserAbout: text,
+      eventAbout: text,
+      connectTitle: text,
+      instagramLabel: text,
+      linkedinLabel: text,
     }),
     states: z.object({
       waitingAlt: text,
