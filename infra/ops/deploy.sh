@@ -52,8 +52,13 @@ esac
 previous="$(current_tag)"
 tag="$(date -u +%Y%m%d-%H%M%S)"
 echo "deploy: building $tag (this takes a few minutes)"
-HK_IMAGE_TAG="$tag" compose build
+# The tag goes into infra/.env before the build: compose runs under sudo, which would drop a variable set on this command line.
 set_tag "$tag"
+if ! compose build; then
+  echo "deploy: the build failed, keeping ${previous:-local}" >&2
+  set_tag "${previous:-local}"
+  exit 1
+fi
 compose up -d --no-build
 if wait_healthy; then
   [ -n "$previous" ] && echo "$previous" >> "$HISTORY"
