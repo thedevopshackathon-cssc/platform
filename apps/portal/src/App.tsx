@@ -1,5 +1,5 @@
 import { User } from '@phosphor-icons/react';
-import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import theme from 'virtual:app-theme';
 import { Shell, Spinner } from '@hackathon/app-kit';
 import { ChallengePage } from './pages/ChallengePage.tsx';
@@ -49,18 +49,11 @@ export function App()
             <User size={22} aria-hidden="true" />
           </NavLink>
         </>
-      ) : null}
-      actions={authed ? null : (
+      ) : (
         <>
-          <a className="portal-link" href={theme.urls.site}>
-            Website
-          </a>
-          <Link className="portal-link" to="/login">
-            Log in
-          </Link>
-          <Link className="portal-link" to="/register">
-            Register a team
-          </Link>
+          <a href={theme.urls.site}>Website</a>
+          <NavLink to="/login">Log in</NavLink>
+          <NavLink to="/register">Register a team</NavLink>
         </>
       )}
     >
