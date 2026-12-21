@@ -78,7 +78,7 @@ export function Challenges()
       {round && round.status !== 'running' ? (
         <Notice kind="info">
           {round.status === 'not_started'
-            ? 'Round 1 hasn&apos;t started yet. Your challenges will appear here the moment it does, so there is no need to refresh.'
+            ? "Round 1 hasn't started yet. Your challenges will appear here the moment it does, so there is no need to refresh."
             : round.status === 'paused'
               ? 'The round is paused. Your progress is saved.'
               : 'The round has ended. Thanks for playing.'}
