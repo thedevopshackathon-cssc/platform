@@ -172,7 +172,6 @@ function Item({ row }: { row: Row })
       </span>
       <p className="lb-cell lb-team">
         {row.teamName}
-        {row.solved ? <small className="lb-solved">{row.solved} solved</small> : null}
       </p>
       <p className="lb-cell lb-points">
         {row.points}
