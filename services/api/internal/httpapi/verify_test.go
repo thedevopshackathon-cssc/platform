@@ -190,15 +190,15 @@ func teamOf(name string, leaderEmail string, others ...string) map[string]any {
 
 func TestRegistrationRules(t *testing.T) {
 	h := start(t, newDatabase(t))
-	h.service.Config.Event.TeamMinSize = 3
-	h.service.Config.Event.TeamMaxSize = 4
+	h.service.Config.Event.TeamMinSize = 2
+	h.service.Config.Event.TeamMaxSize = 3
 	team := h.newClient()
 	admin := h.loginAdmin()
 
 	// Closed until an organiser opens it.
 	status, body, _ := admin.call("POST", "/admin/registration", map[string]any{"open": false})
 	expect(t, status, 200, body)
-	status, body, _ = team.call("POST", "/auth/register", teamOf("Closed", "c@example.test", "c1@example.test", "c2@example.test"))
+	status, body, _ = team.call("POST", "/auth/register", teamOf("Closed", "c@example.test", "c1@example.test"))
 	expect(t, status, 403, body)
 	if body["code"] != "registration_closed" {
 		t.Fatalf("expected registration_closed, got %v", body["code"])
@@ -212,12 +212,12 @@ func TestRegistrationRules(t *testing.T) {
 	expect(t, status, 200, body)
 
 	// Too few and too many people.
-	status, body, _ = team.call("POST", "/auth/register", teamOf("Small", "s@example.test", "s1@example.test"))
+	status, body, _ = team.call("POST", "/auth/register", teamOf("Small", "s@example.test"))
 	expect(t, status, 422, body)
 	if body["fields"].(map[string]any)["members"] == nil {
-		t.Fatalf("a team of two is too small: %v", body)
+		t.Fatalf("a team of one is too small: %v", body)
 	}
-	status, body, _ = team.call("POST", "/auth/register", teamOf("Big", "b@example.test", "b1@example.test", "b2@example.test", "b3@example.test", "b4@example.test"))
+	status, body, _ = team.call("POST", "/auth/register", teamOf("Big", "b@example.test", "b1@example.test", "b2@example.test", "b3@example.test"))
 	expect(t, status, 422, body)
 
 	// A missing or bad phone, a missing consent, and two members with one email.

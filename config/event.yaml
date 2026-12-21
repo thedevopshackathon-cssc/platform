@@ -86,10 +86,10 @@ rounds:
     capacityParticipants: 50
     unlockThresholdPercent: 80
 
-# People per team, the leader included: the leader plus 2 or 3 teammates. maxTeams caps verified teams (150 participants / 3).
+# People per team, the leader included: the leader plus 1 or 2 teammates. maxTeams caps verified teams (150 participants / 3).
 teams:
-  minSize: 3
-  maxSize: 4
+  minSize: 2
+  maxSize: 3
   maxTeams: 50
 
 scoring:
