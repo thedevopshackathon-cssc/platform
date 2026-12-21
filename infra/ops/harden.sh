@@ -13,7 +13,7 @@ sudo tee /etc/ssh/sshd_config.d/99-hackathon-hardening.conf > /dev/null <<'CONF'
 PermitRootLogin no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-MaxAuthTries 3
+MaxAuthTries 6
 LoginGraceTime 30
 CONF
 # Check the config before reloading, so a typo cannot lock everyone out.
