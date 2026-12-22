@@ -521,6 +521,63 @@ func TestResetRoundPutsItBackToNotStarted(t *testing.T) {
 	}
 }
 
+// Once a round has ended a team sees no challenges and can do nothing in one: the list is empty, a challenge page is not found,
+// and opening, checking, skipping and typing are all refused.
+func TestEndedRoundShowsNoChallengesAndAllowsNoPlay(t *testing.T) {
+	h := start(t, newDatabase(t))
+	admin := h.loginAdmin()
+	team, _ := h.approvedTeam(admin, "Late", "late@example.test")
+
+	status, body, _ := admin.call("POST", "/admin/releases", map[string]any{"round": 1, "challengeIds": []string{challenge}, "confirm": true}, "Idempotency-Key", "ended-release-01")
+	expect(t, status, 201, body)
+	status, body, _ = admin.call("POST", "/admin/rounds/1/start", nil)
+	expect(t, status, 200, body)
+
+	// While the round runs the team sees the challenge and can open it.
+	status, _, list := team.call("GET", "/challenges", nil)
+	if status != 200 || len(list) != 1 {
+		t.Fatalf("the running round must list its challenge, got %d with %d", status, len(list))
+	}
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/open", nil)
+	expect(t, status, 200, body)
+
+	status, body, _ = admin.call("POST", "/admin/rounds/1/end", nil)
+	expect(t, status, 200, body)
+
+	// Ended: nothing is listed, the page is not found, and every action is refused.
+	status, _, list = team.call("GET", "/challenges", nil)
+	if status != 200 || len(list) != 0 {
+		t.Fatalf("an ended round must list no challenges, got %d with %d", status, len(list))
+	}
+	status, body, _ = team.call("GET", "/challenges/"+challenge, nil)
+	expect(t, status, 404, body)
+	for _, path := range []string{
+		"/challenges/" + challenge + "/open",
+		"/challenges/" + challenge + "/steps/1/verify",
+		"/challenges/" + challenge + "/steps/1/skip",
+		"/challenges/" + challenge + "/reset",
+	} {
+		status, body, _ = team.call("POST", path, map[string]any{})
+		if status == 200 || status == 201 {
+			t.Fatalf("%s must be refused after the round has ended, got %d %v", path, status, body)
+		}
+	}
+
+	// The round state says "ended", which is what the portal reads to show its message.
+	status, body, _ = team.call("GET", "/event", nil)
+	expect(t, status, 200, body)
+	rounds, _ := body["rounds"].([]any)
+	ended := false
+	for _, item := range rounds {
+		if round, ok := item.(map[string]any); ok && round["round"] == float64(1) {
+			ended = round["status"] == "ended"
+		}
+	}
+	if !ended {
+		t.Fatalf("the event must report round 1 as ended, got %v", body["rounds"])
+	}
+}
+
 // Two people on one team: the first to open a question drives it, the other is told to wait and cannot type, check, skip or
 // reset, and gets it when the driver leaves.
 func TestOnePersonDrivesAQuestion(t *testing.T) {

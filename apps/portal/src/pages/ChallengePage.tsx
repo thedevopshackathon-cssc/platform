@@ -5,6 +5,7 @@ import { AppButton, ConfirmDialog, Notice, Spinner, useLoad } from '@hackathon/a
 import { api } from '../api.ts';
 import { useSession } from '../session.tsx';
 import { InvestigationScene } from '@hackathon/ui';
+import { RoundEnded } from '../RoundEnded.tsx';
 import { TerminalView } from '../Terminal.tsx';
 
 type Step = Schemas['StepView'];
@@ -176,6 +177,12 @@ export function ChallengePage()
     }
   };
 
+  // The round is over: a team sitting in a challenge sees the same plain line as the list, not the terminal.
+  if (event.data?.rounds.find((item) => item.round === 1)?.status === 'ended')
+  {
+    return <RoundEnded />;
+  }
+
   if (detail.loading && !detail.data)
   {
     return <Spinner />;
@@ -207,9 +214,7 @@ export function ChallengePage()
     ? 'The round has not started yet. The organisers will start it, and this page opens when they do.'
     : roundStatus === 'paused'
       ? 'The round is paused. Wait for the organisers to resume it.'
-      : roundStatus === 'ended'
-        ? 'The round has ended.'
-        : '';
+      : '';
   const current = challenge.steps.find((step) => step.state !== 'passed' && step.state !== 'skipped');
   const solved = !current;
 

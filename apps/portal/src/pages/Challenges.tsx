@@ -4,6 +4,7 @@ import { unwrap, type Schemas } from '@hackathon/api-client';
 import { Badge, Notice, Pager, Spinner, openEventStream, useLoad } from '@hackathon/app-kit';
 import { InvestigationScene } from '@hackathon/ui';
 import { api } from '../api.ts';
+import { RoundEnded } from '../RoundEnded.tsx';
 
 type Summary = Schemas['ChallengeSummary'];
 
@@ -60,6 +61,12 @@ export function Challenges()
   const cooking = Boolean(round?.preparing);
   const page = Math.min(Math.max(Number(search.get('page')) || 1, 1), pages);
   const visible = challenges.slice((page - 1) * perPage, page * perPage);
+
+  // Once the round is over there is nothing to do: one plain line, no challenges.
+  if (round?.status === 'ended')
+  {
+    return <RoundEnded />;
+  }
 
   // While an organiser has the cooking page on, nothing else is shown: no heading, no tiles, only the waiting scene.
   if (cooking)

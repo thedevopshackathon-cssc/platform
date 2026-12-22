@@ -68,9 +68,9 @@ func (service *Service) requireRunning(ctx context.Context, challengeID string, 
 
 func (service *Service) isReleased(ctx context.Context, challengeID string) (bool, error) {
 	var released bool
-	// While the waiting scene is on, nothing counts as released for the teams.
+	// While the waiting scene is on, and once the round has ended, nothing counts as released for the teams.
 	err := service.Store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM release_items WHERE round = 1 AND challenge_id = $1)
-		AND NOT coalesce((SELECT preparing FROM round_state WHERE round = 1), false)`, challengeID).Scan(&released)
+		AND NOT coalesce((SELECT preparing OR status = 'ended' FROM round_state WHERE round = 1), false)`, challengeID).Scan(&released)
 
 	return released, err
 }
@@ -84,7 +84,7 @@ func (service *Service) ListChallenges(ctx context.Context, teamID string) ([]Ch
 		FROM release_items ri
 		JOIN releases r ON r.id = ri.release_id
 		JOIN challenges c ON c.id = ri.challenge_id AND c.pack_version = 1
-		WHERE ri.round = 1 AND NOT coalesce((SELECT preparing FROM round_state WHERE round = 1), false)
+		WHERE ri.round = 1 AND NOT coalesce((SELECT preparing OR status = 'ended' FROM round_state WHERE round = 1), false)
 		ORDER BY r.released_at, c.id`, teamID)
 	if err != nil {
 		return nil, err

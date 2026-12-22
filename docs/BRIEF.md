@@ -1347,5 +1347,10 @@ simulator, runner and 150-connection spikes).
   list and the database structure stay. Tested on a throwaway copy; not yet run on the live database.
 - **Shared header:** below 1100px wide the logo, menu and account no longer fit in one row (the CSSC logo ran into the menu at 1024px); the header now takes
   two rows there, as it already did on phones.
+- **Ended round (owner decision):** once a round has ended, a team sees one plain line, "The round has ended.", in place of the challenges (no animation, no
+  cards), on the list and on a challenge page it is sitting in, switching on its own without a reload. The server enforces it: after the end no challenge counts
+  as released for a team (`isReleased` and `ListChallenges` check `status = 'ended'`), so the list is empty and a challenge page is "not found", and opening,
+  checking, skipping, resetting and typing were already refused while the round is not running. Test: `TestEndedRoundShowsNoChallengesAndAllowsNoPlay`.
+  Not started and paused behave as before (paused keeps the challenges visible but nobody can type).
 - **Live data:** Round 1 was reset by hand in the live database at the owner's request after the rehearsal ended (backup taken first, audit entry `round.reset`).
 
