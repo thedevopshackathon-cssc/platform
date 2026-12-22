@@ -939,6 +939,11 @@ Decided:
 - **[DECIDED, owner override]** Two Batman-like and Joker-like drawings (themes/Art) are used as hero edge
   portraits, cursor-revealed only. The owner accepts the IP risk; they are easy to remove (see 7.3.1).
 - **[DECIDED, Phase 1]** Site hosting: GitHub Pages (free, static). Real backend hosting is still [OPEN].
+- **[DECIDED, 22 December 2026; TO BUILD before the real event]** Registration must be closed before a round can be started. Starting a round
+  while registration is open must be refused with a plain message ("Close registration first."), so nobody can join a team halfway
+  through a round and the team list is fixed when play begins. Not built yet: during the testing phase an organiser can start a round with
+  registration open. When it is built: refuse `start` in `RoundAction` when `settings.registration_open` is true, show the message in
+  the admin, disable or explain the Start button, and add a test. Reset, pause, resume and end are not affected.
 
 Open (use the default until the human decides):
 
@@ -1352,5 +1357,7 @@ simulator, runner and 150-connection spikes).
   as released for a team (`isReleased` and `ListChallenges` check `status = 'ended'`), so the list is empty and a challenge page is "not found", and opening,
   checking, skipping, resetting and typing were already refused while the round is not running. Test: `TestEndedRoundShowsNoChallengesAndAllowsNoPlay`.
   Not started and paused behave as before (paused keeps the challenges visible but nobody can type).
+- **Marked for later (owner):** registration must be closed to start a round. Recorded in section 17 as a decision still to build; it is not enforced
+  yet because this is the testing phase.
 - **Live data:** Round 1 was reset by hand in the live database at the owner's request after the rehearsal ended (backup taken first, audit entry `round.reset`).
 
