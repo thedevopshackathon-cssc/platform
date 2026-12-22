@@ -40,6 +40,9 @@ gives a one time password to read out. Reset only after the leader asks from the
 **Start and end a round:** admin, Round 1 tab (Start, Pause, Resume, End, Freeze, Unfreeze). Start, End and Freeze ask first. The
 round also freezes the leaderboard `leaderboardFreezeMinutes` before the end and ends by itself when its time is up.
 
+**Run a round again (rehearsal):** admin, Round 1 tab, "Reset round" (asks first). It puts the round back to "not started" and clears
+the clock, the freeze and the waiting screen. Teams, scores and released challenges stay. An ended round cannot be started again any other way.
+
 **Hide every challenge for a moment:** admin, Round 1 tab, "Hide all challenges (waiting screen)". Teams keep their progress.
 
 **See what happened:** admin, Audit log (every organiser action in plain words; automatic actions show "Automatic").
@@ -107,6 +110,27 @@ cd ~/platform/infra/ops && ./restore.sh drill $(ls -1t ~/backups/hackathon-*.dum
 - **Copy backups off the VM:** on your PC (Git Bash) `infra/ops/pull-backups.sh [folder]`. The VM is the only copy otherwise; an
   off-VM target is still to be set up.
 - The session secret (`HK_SESSION_SECRET`) must never change: it derives every team's server values. Restore it together with the data.
+
+### Fresh start for the real contest (clears every test team and score)
+
+`infra/ops/fresh-start.sh` clears everything created while testing: teams and members, scores, progress, terminals, sessions,
+releases, announcements and the audit log. It keeps the admin account, the challenge list and the database structure, resets both
+rounds to "not started", and closes registration. Everyone, admins included, logs in again afterwards.
+
+```bash
+cd ~/platform/infra/ops
+./fresh-start.sh                                          # shows what is there, changes nothing
+./fresh-start.sh --confirm "wipe devopshackathon.dev"     # backs up, clears, restarts the API
+```
+
+- It refuses to run without the exact phrase, so a stray run is harmless.
+- The backup is copied to `~/backups/before-fresh-start-<time>.dump`, which no cleanup deletes. If the backup fails, nothing is cleared.
+- The clearing is one database transaction: it all happens or none of it does. The score ledger and audit log protections are switched
+  back on inside it, and the new audit log starts with one line, `event.fresh_start`.
+- **Undo:** `./restore.sh live ~/backups/before-fresh-start-<time>.dump` (section above).
+- **When:** after the last rehearsal and before registration opens for the real event. Do it again only if you mean to lose everything.
+- It was tested on a throwaway copy of the development data (scores, a frozen ended round and open registration were cleared; a second
+  run was safe; the protections were back on). It has not been run on the live database.
 
 ---
 

@@ -789,7 +789,7 @@ paths:
         - name: action
           in: path
           required: true
-          schema: { type: string, enum: [start, pause, resume, end, freeze, unfreeze, prepare, reveal] }
+          schema: { type: string, enum: [start, pause, resume, end, freeze, unfreeze, prepare, reveal, reset] }
       responses:
         '200':
           description: New round state

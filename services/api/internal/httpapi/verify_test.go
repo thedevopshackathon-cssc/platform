@@ -467,6 +467,60 @@ func TestRoundFreezesAndEndsByItself(t *testing.T) {
 	}
 }
 
+// An organiser can put an ended round back to "not started" to rehearse it again. The clock, the freeze and the waiting scene
+// are cleared; teams and the score ledger are not touched, and the round can be started once more.
+func TestResetRoundPutsItBackToNotStarted(t *testing.T) {
+	h := start(t, newDatabase(t))
+	ctx := context.Background()
+	admin := h.loginAdmin()
+	h.approvedTeam(admin, "Keeps", "keeps@example.test")
+
+	status, body, _ := admin.call("POST", "/admin/rounds/1/start", map[string]any{})
+	expect(t, status, 200, body)
+	status, body, _ = admin.call("POST", "/admin/rounds/1/freeze", map[string]any{})
+	expect(t, status, 200, body)
+	status, body, _ = admin.call("POST", "/admin/rounds/1/prepare", map[string]any{})
+	expect(t, status, 200, body)
+	status, body, _ = admin.call("POST", "/admin/rounds/1/end", map[string]any{})
+	expect(t, status, 200, body)
+
+	// An ended round cannot be started: this is why reset exists.
+	status, body, _ = admin.call("POST", "/admin/rounds/1/start", map[string]any{})
+	expect(t, status, 409, body)
+
+	status, body, _ = admin.call("POST", "/admin/rounds/1/reset", map[string]any{})
+	expect(t, status, 200, body)
+
+	var roundStatus string
+	var frozen, preparing, clockCleared bool
+	if err := h.storage.Pool.QueryRow(ctx, `SELECT status, frozen, preparing, started_at IS NULL AND ended_at IS NULL FROM round_state WHERE round = 1`).Scan(&roundStatus, &frozen, &preparing, &clockCleared); err != nil {
+		t.Fatal(err)
+	}
+	if roundStatus != "not_started" || frozen || preparing || !clockCleared {
+		t.Fatalf("reset must clear the status, freeze, waiting scene and clock, got %s frozen=%v preparing=%v clockCleared=%v", roundStatus, frozen, preparing, clockCleared)
+	}
+
+	// Round 2 is not affected by resetting round 1.
+	var otherStatus string
+	if err := h.storage.Pool.QueryRow(ctx, `SELECT status FROM round_state WHERE round = 2`).Scan(&otherStatus); err != nil || otherStatus != "not_started" {
+		t.Fatalf("round 2 must be untouched, got %q (%v)", otherStatus, err)
+	}
+
+	// The team is still there, and the round can run again.
+	var teams int
+	if err := h.storage.Pool.QueryRow(ctx, `SELECT count(*) FROM teams WHERE name = 'Keeps'`).Scan(&teams); err != nil || teams != 1 {
+		t.Fatalf("reset must keep teams, got %d (%v)", teams, err)
+	}
+	status, body, _ = admin.call("POST", "/admin/rounds/1/start", map[string]any{})
+	expect(t, status, 200, body)
+
+	// The reset is in the audit log with the admin who did it.
+	var logged int
+	if err := h.storage.Pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action = 'round.reset' AND admin_id IS NOT NULL`).Scan(&logged); err != nil || logged != 1 {
+		t.Fatalf("the reset must be logged with the admin, got %d (%v)", logged, err)
+	}
+}
+
 // Two people on one team: the first to open a question drives it, the other is told to wait and cannot type, check, skip or
 // reset, and gets it when the driver leaves.
 func TestOnePersonDrivesAQuestion(t *testing.T) {

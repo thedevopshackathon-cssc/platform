@@ -3,7 +3,7 @@ import { ApiError, unwrap } from '@hackathon/api-client';
 import { AppButton, Badge, Notice, PageHead, Panel, Spinner, formatTime, useLoad } from '@hackathon/app-kit';
 import { api } from './api.ts';
 
-type Action = 'start' | 'pause' | 'resume' | 'end' | 'freeze' | 'unfreeze' | 'prepare' | 'reveal';
+type Action = 'start' | 'pause' | 'resume' | 'end' | 'freeze' | 'unfreeze' | 'prepare' | 'reveal' | 'reset';
 
 const statusText = { not_started: 'Not started', running: 'Running', paused: 'Paused', ended: 'Ended' } as const;
 const statusTone = { not_started: 'neutral', running: 'success', paused: 'warning', ended: 'error' } as const;
@@ -22,7 +22,11 @@ export function RoundsTab()
       start: 'Start Round 1 for every team now?',
       end: 'End Round 1? Nobody can play after this.',
       freeze: 'Freeze the leaderboard? Everyone sees the standings from this moment until you unfreeze it.',
-    }[action as 'start' | 'end' | 'freeze'];
+      reset:
+        round?.status === 'running' || round?.status === 'paused'
+          ? 'Round 1 is running. Reset it to "not started" anyway? Teams stop playing now. Teams and scores are kept.'
+          : 'Reset Round 1 to "not started"? Teams and scores are kept.',
+    }[action as 'start' | 'end' | 'freeze' | 'reset'];
 
     if (question && !window.confirm(question))
     {
@@ -60,7 +64,7 @@ export function RoundsTab()
 
   return (
     <>
-      <PageHead title="Round 1" lead="Start, pause and end the round. Nothing here runs on a timer." />
+      <PageHead title="Round 1" lead="Start, pause and end the round. It also freezes the leaderboard and ends by itself when time runs out." />
       {message ? <Notice kind="error">{message}</Notice> : null}
       {event.loading && !event.data ? <Spinner /> : null}
       {round ? (
@@ -88,6 +92,10 @@ export function RoundsTab()
           <div className="admin-actions admin-actions--second">
             {button('prepare', 'Hide all challenges (waiting screen)', !round.preparing, 'ghost')}
             {button('reveal', 'Show the challenges again', Boolean(round.preparing))}
+          </div>
+          <p className="admin-muted admin-actions__note">Reset puts the round back to not started, so you can run it again. Teams and scores are kept.</p>
+          <div className="admin-actions admin-actions--second">
+            {button('reset', 'Reset round', round.status !== 'not_started' || round.frozen || Boolean(round.preparing), 'danger')}
           </div>
         </Panel>
       ) : null}

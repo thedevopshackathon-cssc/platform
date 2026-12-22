@@ -1335,3 +1335,17 @@ Still open or to do by the owner: see the end-of-day status above (this list is 
 
 Next (Phase 2): contracts and risk spikes (challenge schema, terminal backend interface, OpenAPI, data model; the
 simulator, runner and 150-connection spikes).
+
+### 22 December 2026: round reset and fresh start
+
+- **Reset round** (admin, Round 1 tab): a new `reset` round action puts a round back to "not started" and clears its clock, freeze, waiting screen and saved
+  leaderboard snapshot. Teams, scores and released challenges are kept. Needed because an ended round could not be started again, which made rehearsals
+  impossible. Tested (`TestResetRoundPutsItBackToNotStarted`) and logged in the audit log. The Round 1 page text no longer says nothing runs on a timer (the
+  round freezes and ends by itself).
+- **Decision (owner):** keep the test teams for now; clear the database before the real contest. `infra/ops/fresh-start.sh` does that (see RUNBOOK.md section 4).
+  It needs an exact confirmation phrase, takes a backup that is never pruned, and clears everything in one transaction; only the admin account, the challenge
+  list and the database structure stay. Tested on a throwaway copy; not yet run on the live database.
+- **Shared header:** below 1100px wide the logo, menu and account no longer fit in one row (the CSSC logo ran into the menu at 1024px); the header now takes
+  two rows there, as it already did on phones.
+- **Live data:** Round 1 was reset by hand in the live database at the owner's request after the rehearsal ended (backup taken first, audit entry `round.reset`).
+

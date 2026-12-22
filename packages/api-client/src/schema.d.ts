@@ -2141,7 +2141,7 @@ export interface operations {
             header?: never;
             path: {
                 round: 1 | 2;
-                action: "start" | "pause" | "resume" | "end" | "freeze" | "unfreeze" | "prepare" | "reveal";
+                action: "start" | "pause" | "resume" | "end" | "freeze" | "unfreeze" | "prepare" | "reveal" | "reset";
             };
             cookie?: never;
         };

@@ -391,6 +391,19 @@ func (service *Service) RoundAction(ctx context.Context, adminID string, round i
 		"end":    {"", "ended"},
 	}
 	switch action {
+	case "reset":
+		// Put the round back to "not started" so it can be rehearsed again: the clock, the freeze and the waiting scene are cleared.
+		// Teams, scores and released challenges are left alone.
+		if _, err := service.Store.Pool.Exec(ctx, `
+			UPDATE round_state SET status = 'not_started', started_at = NULL, ended_at = NULL, frozen = false, preparing = false,
+			    paused_at = NULL, paused_seconds = 0
+			WHERE round = $1`, round); err != nil {
+			return nil, err
+		}
+		if err := service.clearSnapshot(ctx); err != nil {
+			return nil, err
+		}
+		service.Hub.Publish(eventFor("leaderboard", "changed", nil))
 	case "prepare", "reveal":
 		// Show or hide the waiting scene. Nobody loses progress; the challenges only disappear from view while it is on.
 		if _, err := service.Store.Pool.Exec(ctx, `UPDATE round_state SET preparing = $2 WHERE round = $1`, round, action == "prepare"); err != nil {
