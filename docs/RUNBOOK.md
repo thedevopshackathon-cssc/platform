@@ -1,7 +1,7 @@
 # Runbook: running the platform
 
 How to look after the live system. Written 21 December 2026. The story of how it was built is in
-`docs/DAY-LOG-2026-12-21.md`; decisions are in `docs/BRIEF.md`. Passwords are never written here; section 11 says where each lives.
+`docs/DAY-LOG-2026-12-21.md`, the whole setup (domain, server, email, deploys) is in `docs/SETUP-GUIDE.md`; decisions are in `docs/BRIEF.md`. Passwords are never written here; section 11 says where each lives.
 
 ---
 
@@ -20,7 +20,7 @@ How to look after the live system. Written 21 December 2026. The story of how it
 | SSH | `ssh -i ~/.ssh/hackathon_oci ubuntu@144.24.140.35` (key only; root login and passwords are off; fail2ban is on) |
 
 Public DNS (Name.com): `A portal`, `leaderboard`, `admin` to the VM IP; four `A @` records to GitHub Pages; `CNAME www` to
-`thedevopshackathon-cssc.github.io`.
+`thedevopshackathon-cssc.github.io`; and the four email records for Brevo (see `SETUP-GUIDE.md`, section 3).
 
 ---
 
@@ -200,7 +200,7 @@ public site reads it at build time (push to rebuild); the API reads it at start 
 ## 9. Limits to know
 
 - Sign in: per address a burst of 60 then one a second; per address plus email a burst of 5 then one every 6 seconds.
-- Mail: at most 120 verification or reset emails an hour for the whole API; Gmail allows about 500 a day.
+- Mail: at most 120 verification or reset emails an hour for the whole API; Brevo's free plan also has a daily limit (about 300; check it).
 - Verification code: 6 digits, 15 minutes, 5 wrong guesses, one resend a minute and five an hour.
 - Terminal: 20 line breaks per message, 16 MB and 20,000 files per simulated machine, 12 wrong answers per step in 5 minutes.
 - Live streams: 1500 in all, 150 per address.
@@ -217,7 +217,7 @@ public site reads it at build time (push to rebuild); the API reads it at start 
 | Site down | `ssh` in, `sudo docker ps`, `sudo docker logs hackathon-web-1 --since 10m`; `./infra/ops/deploy.sh --rollback` |
 | Web container restarting | the Caddyfile or `HK_*_ADDR` values are wrong; read its log (a bad `auto_https` value was the first cause) |
 | API unhealthy | `sudo docker logs hackathon-api-1 --since 10m`; database up? `sudo docker exec hackathon-db-1 pg_isready -U hackathon` |
-| Nobody gets codes | `grep "mail not configured"` in the API log means no SMTP host; `could not send an email` means the mail server refused (wrong or revoked app password); also check the hourly budget (503 `mail_busy`) |
+| Nobody gets codes | `grep "mail not configured"` in the API log means no SMTP host; `could not send an email` means Brevo refused (wrong or deleted SMTP key); with no error here, look in Brevo under Transactional, Logs; also check the hourly budget (503 `mail_busy`) |
 | Certificate problem | DNS must point at the VM; Caddy logs show the attempt; wait a few minutes after a DNS change |
 | Data lost or corrupted | restore the newest dump (section 4); keep the old secret |
 | Locked out of SSH | the Oracle console has an instance console connection; or recreate with the infra script |
@@ -230,10 +230,10 @@ public site reads it at build time (push to rebuild); the API reads it at start 
 | Secret | Lives in |
 | --- | --- |
 | Database password, session secret, admin email and first password | `~/platform/infra/.env` on the VM (mode 600); a copy on the owner's PC in `C:\Users\vimuk\hackathon-oracle-secrets.env`; daily copy in `~/backups/env-<date>` |
-| Mail (Gmail app password, from address) | the same `.env` (`HK_SMTP_*`) |
+| Mail (Brevo SMTP login and key, from address) | the same `.env` (`HK_SMTP_*`) |
 | SSH key to the VM | `~/.ssh/hackathon_oci` on the owner's PC (no passphrase) |
 | Oracle login session | `~/.oci/` on the owner's PC (expires after about an hour) |
 | Admin password | chosen by the owner (weak, to be changed) |
 
-If the mail app password is ever exposed, delete it in the Google account, create a new one, put it in `.env` and run
+If the Brevo key is ever exposed, delete it in Brevo (SMTP & API), create a new one, put it in `.env` and run
 `docker compose ... up -d api`.

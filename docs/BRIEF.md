@@ -1361,3 +1361,10 @@ simulator, runner and 150-connection spikes).
   yet because this is the testing phase.
 - **Live data:** Round 1 was reset by hand in the live database at the owner's request after the rehearsal ended (backup taken first, audit entry `round.reset`).
 
+### 23 December 2026: email through Brevo, setup guide
+
+- Codes sent from the committee Gmail went to spam. Mail now goes through Brevo's SMTP relay as `no-reply@devopshackathon.dev`, with the domain's ownership, DKIM
+  and DMARC records at Name.com. No code change was needed to switch provider; only `HK_SMTP_*` on the server. Inbox delivery still to be confirmed.
+- The sign-up and password reset emails were rewritten in plain language, with the code at the end of the subject. Deployed as `20261223-044142`.
+- The whole setup (domain, DNS, server, email, deployments) is written up in `docs/SETUP-GUIDE.md`.
+
