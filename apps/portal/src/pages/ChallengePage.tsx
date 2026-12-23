@@ -356,7 +356,7 @@ function QuestionCard({
     return null;
   }
 
-  const active = open && step.state !== 'passed' && (current === step.n || step.state === 'skipped') && justPassed !== step.n;
+  const active = open && step.state !== 'passed' && current === step.n && justPassed !== step.n;
   const following = steps.find((item) => item.n === step.n + 1);
 
   const skip = async () =>
@@ -439,7 +439,7 @@ function QuestionCard({
         onConfirm={() => void skip()}
         onCancel={() => setConfirmSkip(false)}
       >
-        <p>You will not get the {step.weight} {step.weight === 1 ? 'point' : 'points'} for it. You can still come back and answer it later.</p>
+        <p>You will not get the {step.weight} {step.weight === 1 ? 'point' : 'points'} for it. You cannot come back to answer it.</p>
         {skipProblem ? <Notice kind="error">{skipProblem}</Notice> : null}
       </ConfirmDialog>
     </div>
@@ -543,7 +543,16 @@ function StepView({
         </div>
       ) : null}
 
-      {step.state === 'skipped' && !celebrate ? <p className="portal-step__skipped">Skipped earlier. You can still answer it for the points.</p> : null}
+      {step.state === 'skipped' && !celebrate ? (
+        <div>
+          <p className="portal-step__skipped">Skipped. This question gives no points.</p>
+          {!last ? (
+            <AppButton variant="ghost" className="ak-btn--small" onClick={onNext}>
+              Next question
+            </AppButton>
+          ) : null}
+        </div>
+      ) : null}
 
       {passed && !celebrate ? (
         <div className="portal-correct portal-correct--old">

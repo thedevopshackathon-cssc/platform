@@ -255,6 +255,14 @@ func (service *Service) Verify(ctx context.Context, teamID string, challengeID s
 			return nil, ErrRateLimited
 		}
 	}
+	// Skipping is final. Later questions often mention earlier answers, so a skipped question cannot be answered afterwards.
+	var skipped bool
+	if err := service.Store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM step_progress WHERE team_id = $1 AND challenge_id = $2 AND step_number = $3 AND state = 'skipped')`, teamID, challengeID, stepNumber).Scan(&skipped); err != nil {
+		return nil, err
+	}
+	if skipped {
+		return nil, ErrStepSkipped
+	}
 	seed := service.Sessions.Seed(teamID, challengeID)
 	preview, err := service.Sim.Preview(challengeID, seed)
 	if err != nil {
@@ -301,8 +309,13 @@ func (service *Service) Verify(ctx context.Context, teamID string, challengeID s
 			return err
 		}
 		outcome.Step.State, outcome.Step.PointsAwarded = "passed", step.weight
-		if _, err := tx.Exec(ctx, `INSERT INTO step_progress (team_id, challenge_id, step_number, state, attempts) VALUES ($1, $2, $3, 'passed', 1) ON CONFLICT (team_id, challenge_id, step_number) DO UPDATE SET state = 'passed', attempts = step_progress.attempts + 1, updated_at = now()`, teamID, challengeID, stepNumber); err != nil {
+		// The condition stops a Check that raced a Skip from scoring.
+		marked, err := tx.Exec(ctx, `INSERT INTO step_progress (team_id, challenge_id, step_number, state, attempts) VALUES ($1, $2, $3, 'passed', 1) ON CONFLICT (team_id, challenge_id, step_number) DO UPDATE SET state = 'passed', attempts = step_progress.attempts + 1, updated_at = now() WHERE step_progress.state <> 'skipped'`, teamID, challengeID, stepNumber)
+		if err != nil {
 			return err
+		}
+		if marked.RowsAffected() == 0 {
+			return ErrStepSkipped
 		}
 		// The unique index on (team, challenge, step, kind) makes this award happen once, however often Verify runs.
 		if _, err := tx.Exec(ctx, `INSERT INTO score_entries (team_id, challenge_id, step_number, kind, points, reason) VALUES ($1, $2, $3, 'step_award', $4, 'step passed') ON CONFLICT DO NOTHING`, teamID, challengeID, stepNumber, step.weight); err != nil {
@@ -338,7 +351,7 @@ func (service *Service) Verify(ctx context.Context, teamID string, challengeID s
 	return outcome, nil
 }
 
-// Skip gives up on one step: no points for it, and the next step opens. A step that is already passed stays passed.
+// Skip gives up on one step for good: no points for it, and the next step opens. A step that is already passed stays passed.
 func (service *Service) Skip(ctx context.Context, teamID string, challengeID string, stepNumber int) (*StepState, error) {
 	if err := service.requireRunning(ctx, challengeID, teamID); err != nil {
 		return nil, err

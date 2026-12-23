@@ -196,7 +196,7 @@ copy:
       - The team leader registers the team and enters the details of every member. The leader confirms their email with a 6 digit code we send, and confirms that every member has read these rules and agrees to them.
       - All team members log in with the same credentials created at registration. A team that forgets its password can set a new one with a code sent to the leader's email.
       - Organisers open challenges during the competition, in waves of {{event.rounds.round1.waveSize}}. New challenges appear on your page by themselves, and every opened challenge stays open, so you can skip around and come back.
-      - Each challenge is a set of guided steps. Points are given for every solved step. A skipped step gives no points. There are no hints in Round 1.
+      - Each challenge is a set of guided steps. Points are given for every solved step. A skipped step gives no points and cannot be answered later. There are no hints in Round 1.
       - A team can try a step more than once, but the points for a step are given only once.
       - The first team to finish a challenge earns a bonus that gets smaller as time passes after the challenge opens.
       - The team with the highest score wins. If scores are tied, the team that reached the score first wins.

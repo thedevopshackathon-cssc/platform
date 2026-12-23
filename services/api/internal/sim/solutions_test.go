@@ -304,18 +304,22 @@ func TestOneHundredFiftyTeamsPlayMixedChallenges(t *testing.T) {
 	group.Wait()
 
 	finished := 0
-	for _, player := range players {
+	for index, player := range players {
 		steps, points, _ := sim.Steps(player.session.ID)
+		info, err := sim.Preview(solutions[index%len(solutions)].ID, int64(1000+index))
+		if err != nil {
+			t.Fatal(err)
+		}
 		complete := true
 		for _, step := range steps {
 			complete = complete && step.Passed
 		}
-		if complete && points == 25 {
+		if complete && points == info.Points {
 			finished++
 		}
 	}
 	if finished != teams {
-		t.Fatalf("only %d of %d teams finished with 25 points", finished, teams)
+		t.Fatalf("only %d of %d teams finished with full points", finished, teams)
 	}
 
 	var after runtime.MemStats

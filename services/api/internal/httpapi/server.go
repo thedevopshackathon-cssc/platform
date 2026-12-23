@@ -156,6 +156,8 @@ func (server *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusNotFound, "not_found", "Not found.", nil)
 	case errors.Is(err, play.ErrRoundNotRunning):
 		writeProblem(w, http.StatusConflict, "round_not_running", "The round is not running right now.", nil)
+	case errors.Is(err, play.ErrStepSkipped):
+		writeProblem(w, http.StatusConflict, "step_skipped", "You skipped this question, so it can no longer be answered.", nil)
 	case errors.Is(err, play.ErrConflict):
 		writeProblem(w, http.StatusConflict, "conflict", "That is not possible in the current state.", nil)
 	case errors.Is(err, play.ErrRateLimited):

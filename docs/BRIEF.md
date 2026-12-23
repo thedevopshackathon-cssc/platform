@@ -55,10 +55,8 @@ lazily, the first time the team opens that challenge, never all at release time.
   hours. If the finals are shorter, reduce the challenge count.
 
 ### Points
-- Linux 25, Docker 50 or 75, Kubernetes 100 per challenge (unchanged).
-- [OPEN] CI/CD points (suggest 50), networking and web servers (suggest 50 or 75), and incident
-  triage (suggest 75).
-- Tracks are labels in the challenge schema so committees can reweight them.
+- [DECIDED, 23 December 2026] Per challenge: Linux 25, Docker 50, Kubernetes 100, incident 50, CI/CD 25, networking and web
+  servers 25. Step weights add up to these.
 
 ### Effects on the phase plan
 - Phase 5 (simulator): see Amendment 3 for scope and build order. Any unsupported command must
@@ -923,7 +921,7 @@ Decided:
 - **[DECIDED, Amendment 1]** Round 1: waves of 4 (a grouping only), 24 challenges, 12/4/3/2/2/1 mix
   (Linux, Docker, Kubernetes, CI/CD, networking and web servers, incident triage). Finals: 15 challenges,
   5/3/2/2/2/1 mix, no Terraform. Both rounds cover the same six tracks (Amendment 3).
-- Points: Linux 25, Docker 50 to 75, Kubernetes 100.
+- Points: Linux 25, Docker 50, Kubernetes 100, incident 50, CI/CD 25, networking 25 (owner, 23 December).
 - Theme packs and a story-versus-technical split for challenges.
 - Gotham theme with a signal-yellow accent on a dark base; original emblem only.
 - **[DECIDED, Phase 1]** Look: Gotham dark with the yellow accent. Bashaway supplies structure only (sticky nav,
@@ -1368,3 +1366,9 @@ simulator, runner and 150-connection spikes).
 - The sign-up and password reset emails were rewritten in plain language, with the code at the end of the subject. Deployed as `20261223-044142`.
 - The whole setup (domain, DNS, server, email, deployments) is written up in `docs/SETUP-GUIDE.md`.
 
+### 23 December 2026: challenge fixes and points
+
+- Points by track as decided (see section 3). Every step weight in Docker, incident and Kubernetes was scaled to match.
+- A skipped question is now final: Check answers 409 `step_skipped`. Later questions often state earlier answers, so skip then answer was a leak.
+- "No space left on device" names the cron file it checks and accepts `-mtime +0`. The incident LOG_LEVEL question moved before the clean-up (new step 11) and asks from the live container.
+- All 24 challenges are reviewed in `challenges-private/CHALLENGE-REVIEW.md` (private, contains answers).

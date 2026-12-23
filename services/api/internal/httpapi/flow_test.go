@@ -500,7 +500,7 @@ func TestHandoverNotePasses(t *testing.T) {
 	}
 }
 
-// Ways a learner can go off the happy path: wrong answers, skipping and coming back, and a paused or ended round.
+// Ways a learner can go off the happy path: wrong answers, skipping, and a paused or ended round.
 func TestOffThePathBehaviour(t *testing.T) {
 	database := newDatabase(t)
 	harness := start(t, database)
@@ -548,17 +548,17 @@ func TestOffThePathBehaviour(t *testing.T) {
 	}
 	time.Sleep(2 * time.Second)
 
-	// Skip a question, then come back and answer it for the points.
+	// Skipping is final: the skipped question cannot be answered afterwards.
 	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/skip", nil)
 	expect(t, status, 200, body)
 	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/verify", map[string]any{"answer": hostname})
-	expect(t, status, 200, body)
-	if body["passed"] != true || body["totalPoints"].(float64) != 2 {
-		t.Fatalf("a skipped question can still be answered for its points: %v", body)
-	}
-	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/1/skip", nil)
 	if status != 409 {
-		t.Fatalf("a passed question cannot be skipped, got %d %v", status, body)
+		t.Fatalf("a skipped question cannot be answered, got %d %v", status, body)
+	}
+	status, body, _ = team.call("POST", "/challenges/"+challenge+"/steps/2/verify", map[string]any{"answer": "0"})
+	expect(t, status, 200, body)
+	if body["totalPoints"].(float64) != 0 {
+		t.Fatalf("skipping must not score: %v", body)
 	}
 
 	// Skipping a question that does not exist is a 404, and so is a nonsense step number.
@@ -593,8 +593,8 @@ func TestOffThePathBehaviour(t *testing.T) {
 	}
 	status, me, _ := team.call("GET", "/me", nil)
 	expect(t, status, 200, me)
-	if me["totalPoints"].(float64) != 2 {
-		t.Fatalf("only the one answered question should have scored: %v", me)
+	if me["totalPoints"].(float64) != 0 {
+		t.Fatalf("a skipped question and a wrong answer should score nothing: %v", me)
 	}
 }
 

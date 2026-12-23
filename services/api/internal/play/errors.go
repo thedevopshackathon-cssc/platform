@@ -11,4 +11,5 @@ var (
 	ErrRateLimited     = errors.New("play: rate limited")
 	ErrInvalid         = errors.New("play: invalid input")
 	ErrForbidden       = errors.New("play: not allowed")
+	ErrStepSkipped     = errors.New("play: the question was skipped")
 )
