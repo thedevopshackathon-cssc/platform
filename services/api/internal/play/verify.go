@@ -175,17 +175,28 @@ func (service *Service) issueCode(ctx context.Context, teamID string, address st
 
 	name := service.eventName()
 	message := mail.Message{To: address}
+	// Plain, friendly wording, and the code is at the end of the subject: a subject that starts with a number looks like spam.
 	switch purpose {
 	case purposeReset:
-		message.Subject = fmt.Sprintf("%s is your %s password reset code", code, name)
-		message.Body = fmt.Sprintf("Your password reset code is %s\n\nEnter it together with your new password%s. "+
-			"The code works for %d minutes.\n\nIf you did not ask to reset your password, ignore this email. Your password has not changed.\n\n%s\n",
-			code, service.linkTo("/forgot", " here"), int(codeLifetime.Minutes()), name)
+		message.Subject = fmt.Sprintf("Reset your password for %s: %s", name, code)
+		message.Body = fmt.Sprintf("Hello,\n\n"+
+			"We received a request to reset your team's password for %s.\n\n"+
+			"Your code is %s\n\n"+
+			"To choose a new password, enter the code on the password reset page%s\n\n"+
+			"The code works for %d minutes.\n\n"+
+			"If you did not ask for this, you can ignore this email. Your password stays the same.\n\n"+
+			"Thank you,\n%s\n",
+			name, code, service.linkTo("/forgot", ""), int(codeLifetime.Minutes()), name)
 	default:
-		message.Subject = fmt.Sprintf("%s is your %s verification code", code, name)
-		message.Body = fmt.Sprintf("Your verification code is %s\n\nEnter it to confirm this email address%s. "+
-			"The code works for %d minutes.\n\nIf you did not register a team, ignore this email and nothing will happen.\n\n%s\n",
-			code, service.linkTo("/verify", " here"), int(codeLifetime.Minutes()), name)
+		message.Subject = fmt.Sprintf("Your code for %s: %s", name, code)
+		message.Body = fmt.Sprintf("Hello,\n\n"+
+			"Thank you for registering your team for %s. There is one step left: please confirm your email address.\n\n"+
+			"Your code is %s\n\n"+
+			"Enter it on the confirmation page%s\n\n"+
+			"The code works for %d minutes. If it runs out, you can ask for a new one on the same page.\n\n"+
+			"If you did not register a team, you can ignore this email.\n\n"+
+			"See you there,\n%s\n",
+			name, code, service.linkTo("/verify", ""), int(codeLifetime.Minutes()), name)
 	}
 	service.sendMail(message)
 

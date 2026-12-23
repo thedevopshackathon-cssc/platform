@@ -30,7 +30,7 @@ Public DNS (Name.com): `A portal`, `leaderboard`, `admin` to the VM IP; four `A 
 
 **A team cannot get its code:** in the admin Teams tab press "Confirm email for them" (check by WhatsApp first), or fix a typo with
 "Edit details" (a corrected email gets a new code), or delete the team ("Delete", only while it has no points). The code is
-also in the API log if mail is down: `sudo docker logs hackathon-api-1 --since 15m | grep "verification"`.
+also in the API log if mail is down: `sudo docker logs hackathon-api-1 --since 15m | grep "Your code"`.
 
 **A team lost its password:** "Forgot password?" on the login page (code to the leader's email). Fallback: admin "Reset password"
 gives a one time password to read out. Reset only after the leader asks from the registered phone or email.
