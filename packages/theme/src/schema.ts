@@ -188,7 +188,6 @@ export const themeSchema = z.object({
       frozen: z.object({ title: text, body: text }),
     }),
     splash: z.object({
-      status: text,
       loading: text,
       quote: text,
     }),

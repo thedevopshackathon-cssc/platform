@@ -68,12 +68,6 @@
   text-align: center;
 }
 
-.splash__status {
-  max-width: 16ch;
-  font-size: 0.8rem;
-  color: var(--color-text-secondary);
-}
-
 .splash__loading {
   font-family: var(--font-display);
   font-stretch: 78%;

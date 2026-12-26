@@ -74,7 +74,6 @@ export function Splash({ copy, emblemSrc, enabled }: SplashProps)
           </svg>
           <div className="splash__ring-text">
             <img src={emblemSrc} alt="" className="splash__mark" height="40" />
-            <p className="splash__status">{copy.status}</p>
             <p className="splash__loading">{copy.loading}</p>
           </div>
         </div>

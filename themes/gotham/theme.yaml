@@ -232,6 +232,5 @@ copy:
       title: The board is frozen
       body: Scores are hidden until the organisers reveal the final results.
   splash:
-    status: Lab provisioned. Getting ready...
     loading: Loading
     quote: Every outage has a cause. Find it, then fix it.
