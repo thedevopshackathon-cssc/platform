@@ -65,7 +65,6 @@ func run(logger *slog.Logger) error {
 	}
 
 	// Rounds freeze and end by themselves when their time comes.
-	go service.RunRoundTimers(ctx)
 
 	// Teams that never confirmed their email within a day are removed, which frees their name and emails.
 	go func() {

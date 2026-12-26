@@ -32,7 +32,6 @@ type Service struct {
 
 	mailBudget *hourlyBudget
 	mailWait   sync.WaitGroup
-	timers     roundTimers
 	drivers    driverLocks
 
 	verifyLimiter *auth.Limiter

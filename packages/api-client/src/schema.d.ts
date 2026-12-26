@@ -802,11 +802,6 @@ export interface components {
              * @description The planned start from config/event.yaml. The real start is the organisers' Start button.
              */
             plannedStartAt?: string | null;
-            /**
-             * Format: date-time
-             * @description When the round ends if it keeps running (start plus length plus pauses). Moves later while paused.
-             */
-            endsAt?: string | null;
             /** @description While true the portal shows only the waiting scene and no challenges, whatever was released. Organisers switch it with the prepare and reveal actions. */
             preparing?: boolean;
             /** @description How many challenges the round has in all */

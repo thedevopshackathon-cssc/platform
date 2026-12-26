@@ -122,26 +122,5 @@ function Face({ facts, offsetMs }: { facts: EventFacts; offsetMs: number })
     );
   }
 
-  if (!round.endsAt)
-  {
-    return <h1 className="clock__title">{name} is running</h1>;
-  }
-
-  const paused = round.status === 'paused';
-
-  return (
-    <>
-      <Countdown
-        size="large"
-        showLabels
-        show={['hours', 'minutes', 'seconds']}
-        targets={[{ id: 'end', iso: round.endsAt, label: paused ? `${name} is paused` : `${name} ends in`, display: paused ? 'The clock is stopped' : `Ends at ${readable(round.endsAt)}` }]}
-        builtAtIso={builtAtIso}
-        units={units}
-        endedText={`${name} is ending`}
-        clockOffsetMs={offsetMs}
-        frozenAtIso={paused ? builtAtIso : undefined}
-      />
-    </>
-  );
+  return <h1 className="clock__title">{round.status === 'paused' ? `${name} is paused` : `${name} is running`}</h1>;
 }

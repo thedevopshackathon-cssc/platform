@@ -1372,3 +1372,7 @@ simulator, runner and 150-connection spikes).
 - A skipped question is now final: Check answers 409 `step_skipped`. Later questions often state earlier answers, so skip then answer was a leak.
 - "No space left on device" names the cron file it checks and accepts `-mtime +0`. The incident LOG_LEVEL question moved before the clean-up (new step 11) and asks from the live container.
 - All 24 challenges are reviewed in `challenges-private/CHALLENGE-REVIEW.md` (private, contains answers).
+
+### 26 December 2026: no time limit on a round
+
+- A round runs until an organiser ends it (owner). The automatic end and the automatic leaderboard freeze are removed, for both rounds. Freeze and end are buttons in the admin. The leaderboard shows "is running" in place of a countdown.

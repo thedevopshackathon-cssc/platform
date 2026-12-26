@@ -38,7 +38,7 @@ gives a one time password to read out. Reset only after the leader asks from the
 **Download all teams:** admin, Teams tab, "Download everyone as CSV".
 
 **Start and end a round:** admin, Round 1 tab (Start, Pause, Resume, End, Freeze, Unfreeze). Start, End and Freeze ask first. The
-round also freezes the leaderboard `leaderboardFreezeMinutes` before the end and ends by itself when its time is up.
+round has no time limit: it stays open until you press End, and the leaderboard stays live until you press Freeze.
 
 **Run a round again (rehearsal):** admin, Round 1 tab, "Reset round" (asks first). It puts the round back to "not started" and clears
 the clock, the freeze and the waiting screen. Teams, scores and released challenges stay. An ended round cannot be started again any other way.

@@ -60,7 +60,7 @@ dates:
 rounds:
   round1:
     capacityParticipants: 150
-    durationHours: 3.5
+    durationHours: 3.5   # planned length only. A round does not end by itself; organisers end it in the admin.
     # 24 challenges grouped into 6 waves of 4. NOTHING is released by a timer: admins release a wave
     # (or single challenges) by hand, and every opened challenge stays open.
     waveSize: 4
@@ -96,7 +96,7 @@ scoring:
   firstSolverBonusPercent: 20
   bonusDecayMinutes: 30
   hintCostPercent: 8
-  leaderboardFreezeMinutes: 30
+  leaderboardFreezeMinutes: 30   # guidance for organisers, who freeze the board by hand in the admin.
 
 tracks:
   - id: linux

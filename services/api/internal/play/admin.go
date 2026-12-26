@@ -326,9 +326,6 @@ type RoundState struct {
 	NextNote  *string
 	// PlannedStart is the date from config/event.yaml, for the countdown before the round starts.
 	PlannedStart *time.Time
-	// EndsAt is when the round ends if nothing else is paused: the start plus the round length plus every pause so far.
-	// While the round is paused it moves later by the second, so the time left stays put.
-	EndsAt *time.Time
 	// ChallengeCount is how many challenges the round has in all, released or not, so the portal can show a locked tile for each
 	// one that is not open yet.
 	ChallengeCount int
@@ -338,7 +335,7 @@ type RoundState struct {
 
 // RoundStates returns both rounds.
 func (service *Service) RoundStates(ctx context.Context) ([]RoundState, error) {
-	rows, err := service.Store.Pool.Query(ctx, `SELECT round, status, started_at, ended_at, frozen, next_release_note, paused_at, paused_seconds, preparing FROM round_state ORDER BY round`)
+	rows, err := service.Store.Pool.Query(ctx, `SELECT round, status, started_at, ended_at, frozen, next_release_note, preparing FROM round_state ORDER BY round`)
 	if err != nil {
 		return nil, err
 	}
@@ -346,12 +343,10 @@ func (service *Service) RoundStates(ctx context.Context) ([]RoundState, error) {
 	states := []RoundState{}
 	for rows.Next() {
 		var state RoundState
-		var pausedAt *time.Time
-		var pausedSeconds int
-		if err := rows.Scan(&state.Round, &state.Status, &state.StartedAt, &state.EndedAt, &state.Frozen, &state.NextNote, &pausedAt, &pausedSeconds, &state.Preparing); err != nil {
+		if err := rows.Scan(&state.Round, &state.Status, &state.StartedAt, &state.EndedAt, &state.Frozen, &state.NextNote, &state.Preparing); err != nil {
 			return nil, err
 		}
-		state.PlannedStart, state.EndsAt = service.roundClock(state, pausedAt, pausedSeconds)
+		state.PlannedStart = service.plannedStart(state.Round)
 		if err := service.Store.Pool.QueryRow(ctx, `SELECT count(DISTINCT id) FROM challenges WHERE round = $1`, state.Round).Scan(&state.ChallengeCount); err != nil {
 			return nil, err
 		}
@@ -361,25 +356,18 @@ func (service *Service) RoundStates(ctx context.Context) ([]RoundState, error) {
 	return states, rows.Err()
 }
 
-// roundClock works out the planned start and the end time of one round for the countdown screens.
-func (service *Service) roundClock(state RoundState, pausedAt *time.Time, pausedSeconds int) (*time.Time, *time.Time) {
+// plannedStart is the date of one round from config/event.yaml, or nil when none is set. A round has no end time: it runs
+// until an organiser ends it.
+func (service *Service) plannedStart(round int) *time.Time {
 	settings := service.Config.Event.Round1
-	if state.Round == 2 {
+	if round == 2 {
 		settings = service.Config.Event.Round2
 	}
-	var planned *time.Time
-	if !settings.PlannedStart.IsZero() {
-		planned = &settings.PlannedStart
-	}
-	if state.StartedAt == nil || state.Status == "ended" || settings.DurationHours <= 0 {
-		return planned, nil
-	}
-	ends := state.StartedAt.Add(time.Duration(settings.DurationHours*float64(time.Hour)) + time.Duration(pausedSeconds)*time.Second)
-	if pausedAt != nil && state.Status == "paused" {
-		ends = ends.Add(time.Since(*pausedAt))
+	if settings.PlannedStart.IsZero() {
+		return nil
 	}
 
-	return planned, &ends
+	return &settings.PlannedStart
 }
 
 // RoundAction starts, pauses, resumes or ends a round, or freezes the leaderboard.

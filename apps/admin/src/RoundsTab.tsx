@@ -64,7 +64,7 @@ export function RoundsTab()
 
   return (
     <>
-      <PageHead title="Round 1" lead="Start, pause and end the round. It also freezes the leaderboard and ends by itself when time runs out." />
+      <PageHead title="Round 1" lead="Start, pause and end the round. It stays open until you end it." />
       {message ? <Notice kind="error">{message}</Notice> : null}
       {event.loading && !event.data ? <Spinner /> : null}
       {round ? (
