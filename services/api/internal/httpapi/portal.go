@@ -40,7 +40,7 @@ func roundsJSON(states []play.RoundState) []map[string]any {
 
 func summaryJSON(item play.ChallengeSummary) map[string]any {
 	return map[string]any{
-		"id": item.ID, "title": item.Title, "track": item.Track, "difficulty": item.Difficulty, "points": item.Points,
+		"id": item.ID, "title": item.Title, "cardName": item.CardName, "track": item.Track, "difficulty": item.Difficulty, "points": item.Points,
 		"stepCount": item.StepCount, "stepsPassed": item.StepsPassed, "pointsEarned": item.Earned, "releasedAt": item.ReleasedAt,
 	}
 }
@@ -57,7 +57,7 @@ func (server *Server) listChallenges(w http.ResponseWriter, r *http.Request, cur
 		if (track != "" && item.Track != track) || (difficulty != "" && item.Difficulty != difficulty) {
 			continue
 		}
-		if query != "" && !containsFold(item.Title, query) {
+		if query != "" && !containsFold(item.Title, query) && !containsFold(item.CardName, query) {
 			continue
 		}
 		summary := summaryJSON(item)

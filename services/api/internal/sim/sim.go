@@ -438,9 +438,10 @@ func (sim *Sim) challenge(id string) (*Challenge, error) {
 
 // ChallengeInfo is a challenge as one team sees it before and after opening it: seeded text, no answers.
 type ChallengeInfo struct {
-	ID     string
-	Title  string
-	Story  string
+	ID       string
+	Title    string
+	CardName string
+	Story    string
 	Track  string
 	Points int
 	Steps  []StepInfo
@@ -464,7 +465,7 @@ func (sim *Sim) Preview(id string, seed int64) (*ChallengeInfo, error) {
 		return nil, err
 	}
 	values := ResolveSeeds(challenge, sim.vocab, seed)
-	info := &ChallengeInfo{ID: challenge.ID, Title: values.Text(challenge.Title), Story: values.Text(challenge.Story), Track: challenge.Track, Points: challenge.Points}
+	info := &ChallengeInfo{ID: challenge.ID, Title: values.Text(challenge.Title), CardName: values.Text(challenge.CardName), Story: values.Text(challenge.Story), Track: challenge.Track, Points: challenge.Points}
 	for _, step := range challenge.Steps {
 		options := make([]string, 0, len(step.Options))
 		for _, option := range step.Options {

@@ -1383,5 +1383,6 @@ simulator, runner and 150-connection spikes).
 - All 75 multiple-choice questions replaced by typed facts found on the machine, or tasks. Step counts unchanged.
 - Points now follow difficulty (section 3). The public track list shows the ranges.
 - Simulator: process numbers differ per team, `stat -c` works, a finished pod logs what it echoed, `/etc/os-release` has the codename, the image build check finds the COPY line by name, and there is a `cert_expiry_date` answer template.
-- Open: short episode-style names for the challenge cards, to be approved by the owner. Some answers are still the same for every team, and small numbers can be guessed within the wrong-answer limit.
+- Challenge cards show a short name (`card_name` in the challenge file, approved by the owner); the long title stays as the heading inside. The reboot challenge title now says the market stays down.
+- Open: some answers are still the same for every team, and small numbers can be guessed within the wrong-answer limit.
 

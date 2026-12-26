@@ -14,6 +14,12 @@
       "maxLength": 64
     },
     "title": { "$ref": "#/$defs/text" },
+    "card_name": {
+      "description": "Short name shown on the challenge card. The title stays the heading inside.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
     "story": {
       "description": "Narrative skin shown above the first step. Placeholders allowed.",
       "$ref": "#/$defs/text"

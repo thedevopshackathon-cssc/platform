@@ -899,6 +899,8 @@ export interface components {
             id: string;
             /** @description Placeholders already filled. */
             title: string;
+            /** @description Short name for the challenge card. Empty when the file has none. */
+            cardName?: string;
             track: components["schemas"]["Track"];
             difficulty: components["schemas"]["Difficulty"];
             points: number;

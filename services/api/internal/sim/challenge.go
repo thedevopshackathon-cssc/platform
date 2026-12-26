@@ -19,6 +19,7 @@ import (
 type Challenge struct {
 	ID          string             `yaml:"id"`
 	Title       string             `yaml:"title"`
+	CardName    string             `yaml:"card_name"`
 	Story       string             `yaml:"story"`
 	Points      int                `yaml:"points"`
 	Track       string             `yaml:"track"`

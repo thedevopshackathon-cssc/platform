@@ -13,6 +13,7 @@ import (
 type ChallengeSummary struct {
 	ID          string
 	Title       string
+	CardName    string
 	Track       string
 	Difficulty  string
 	Points      int
@@ -108,6 +109,7 @@ func (service *Service) ListChallenges(ctx context.Context, teamID string) ([]Ch
 			return nil, err
 		}
 		list[index].Title = preview.Title
+		list[index].CardName = preview.CardName
 	}
 
 	return list, nil

@@ -1185,6 +1185,7 @@ components:
       properties:
         id: { type: string }
         title: { type: string, description: Placeholders already filled. }
+        cardName: { type: string, description: Short name for the challenge card. Empty when the file has none. }
         track: { $ref: '#/components/schemas/Track' }
         difficulty: { $ref: '#/components/schemas/Difficulty' }
         points: { type: integer }

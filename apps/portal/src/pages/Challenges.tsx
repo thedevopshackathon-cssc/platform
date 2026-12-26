@@ -56,7 +56,7 @@ export function Challenges()
   const challenges = [...(list.data ?? [])].sort((
     left,
     right,
-  ) => order[left.difficulty] - order[right.difficulty] || left.title.localeCompare(right.title));
+  ) => order[left.difficulty] - order[right.difficulty] || (left.cardName || left.title).localeCompare(right.cardName || right.title));
   const pages = Math.max(1, Math.ceil(challenges.length / perPage));
   const cooking = Boolean(round?.preparing);
   const page = Math.min(Math.max(Number(search.get('page')) || 1, 1), pages);
@@ -113,7 +113,7 @@ function ChallengeCard({ challenge }: { challenge: Summary })
         <span className="portal-card__track">{trackNames[challenge.track] ?? challenge.track}</span>
         <Badge tone={challenge.difficulty}>{challenge.difficulty}</Badge>
       </div>
-      <h2 className="portal-card__title">{challenge.title}</h2>
+      <h2 className="portal-card__title">{challenge.cardName || challenge.title}</h2>
       <div className="portal-card__foot">
         <div
           className="portal-segments"
