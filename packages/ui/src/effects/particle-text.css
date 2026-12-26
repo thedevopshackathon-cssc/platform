@@ -16,6 +16,20 @@
   color: var(--color-accent);
 }
 
+/* While the particles are still being built, keep the plain text out of sight so it does not flash.
+   If they never arrive, it appears after a few seconds. Without JavaScript there is no "js" class,
+   so the text shows at once. */
+.js .particle-text[data-ready='false'] .particle-text__fallback {
+  opacity: 0;
+  animation: particle-fallback 0s 4s forwards;
+}
+
+@keyframes particle-fallback {
+  to {
+    opacity: 1;
+  }
+}
+
 .particle-text__canvas {
   position: absolute;
   inset: 0;
