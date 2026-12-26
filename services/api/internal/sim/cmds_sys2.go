@@ -301,7 +301,16 @@ func cmdStat(c *cmd) result {
 	}
 	machine := c.machine()
 	out, status := strings.Builder{}, 0
-	for _, name := range c.args {
+
+	// -c FORMAT prints only the fields asked for.
+	names, format := c.args, ""
+	if len(names) > 1 && (names[0] == "-c" || names[0] == "--format") {
+		format, names = names[1], names[2:]
+	} else if len(names) > 0 && strings.HasPrefix(names[0], "--format=") {
+		format, names = strings.TrimPrefix(names[0], "--format="), names[1:]
+	}
+
+	for _, name := range names {
 		full := c.abs(name)
 		node := machine.FS.Lstat(full)
 		if node == nil {
@@ -318,6 +327,19 @@ func cmdStat(c *cmd) result {
 		size := len(node.Content) + node.ExtraKB*1024
 		if node.Dir {
 			size = 4096
+		}
+		if format != "" {
+			fields := strings.NewReplacer(
+				"%a", fmt.Sprintf("%o", node.Mode&0o7777),
+				"%A", modeString(node),
+				"%U", node.Owner,
+				"%G", node.Group,
+				"%s", strconv.Itoa(size),
+				"%n", name,
+				"%F", kind,
+			)
+			out.WriteString(fields.Replace(format) + "\n")
+			continue
 		}
 		stamp := node.MTime.Format("2006-01-02 15:04:05.000000000 -0700")
 		out.WriteString(fmt.Sprintf("  File: %s\n  Size: %-10d\tBlocks: 8          IO Block: 4096   %s\nDevice: 801h/2049d\tInode: 131074      Links: 1\nAccess: (%04o/%s)  Uid: (%5d/%8s)   Gid: (%5d/%8s)\nAccess: %s\nModify: %s\nChange: %s\n Birth: -\n", name, size, kind, node.Mode&0o7777, modeString(node), uidOf(machine, node.Owner), node.Owner, uidOf(machine, node.Group), node.Group, stamp, stamp, stamp))

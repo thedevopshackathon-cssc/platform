@@ -328,7 +328,7 @@ func (live *liveSession) sameAnswer(step Step, want string, given string) bool {
 	case "exact":
 		return given == want
 	case "case_insensitive":
-		return strings.EqualFold(strings.TrimSpace(given), strings.TrimSpace(want))
+		return strings.EqualFold(strings.Join(strings.Fields(given), " "), strings.Join(strings.Fields(want), " "))
 	case "number":
 		givenNumber, errGiven := strconv.Atoi(strings.TrimSpace(given))
 		wantNumber, errWant := strconv.Atoi(strings.TrimSpace(want))

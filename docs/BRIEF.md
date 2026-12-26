@@ -55,8 +55,9 @@ lazily, the first time the team opens that challenge, never all at release time.
   hours. If the finals are shorter, reduce the challenge count.
 
 ### Points
-- [DECIDED, 23 December 2026] Per challenge: Linux 25, Docker 50, Kubernetes 100, incident 50, CI/CD 25, networking and web
-  servers 25. Step weights add up to these.
+- [DECIDED, 26 December 2026, replaces 23 December] Points go by difficulty: easy 25, medium 50, hard 75 in every track,
+  except Kubernetes (50, 75, 100) and incident triage (100). Step weights add up to these.
+- [DECIDED, 26 December 2026] No multiple choice and no true or false questions. A player can click through every option.
 
 ### Effects on the phase plan
 - Phase 5 (simulator): see Amendment 3 for scope and build order. Any unsupported command must
@@ -287,8 +288,8 @@ All of these live in `config/event.yaml` so a future committee can change them.
   they have not faced. 15 challenges: 5 Linux, 3 Docker, 2 Kubernetes, 2 CI/CD,
   2 networking and web servers, 1 incident triage. No Terraform. Finals duration is [OPEN] (probably
   4 to 5 hours).
-- **Base points per challenge:** Linux 25. Docker 50 or 75. Kubernetes 100. CI/CD, networking and
-  web servers, and incident triage are [OPEN] (suggested 50, 50 or 75, and 75).
+- **Base points per challenge:** by difficulty. Easy 25, medium 50, hard 75. Kubernetes 50, 75, 100.
+  Incident triage 100.
 - **Steps per challenge:** 10 to 15, guided, like the KodeKloud question flow. Early easy Linux
   challenges may have 6 to 8.
 - **First-solver bonus (proposed default):** 20% of the challenge points, fading linearly to zero
@@ -921,7 +922,7 @@ Decided:
 - **[DECIDED, Amendment 1]** Round 1: waves of 4 (a grouping only), 24 challenges, 12/4/3/2/2/1 mix
   (Linux, Docker, Kubernetes, CI/CD, networking and web servers, incident triage). Finals: 15 challenges,
   5/3/2/2/2/1 mix, no Terraform. Both rounds cover the same six tracks (Amendment 3).
-- Points: Linux 25, Docker 50, Kubernetes 100, incident 50, CI/CD 25, networking 25 (owner, 23 December).
+- Points: by difficulty, 25, 50, 75; Kubernetes 50, 75, 100; incident 100 (owner, 26 December).
 - Theme packs and a story-versus-technical split for challenges.
 - Gotham theme with a signal-yellow accent on a dark base; original emblem only.
 - **[DECIDED, Phase 1]** Look: Gotham dark with the yellow accent. Bashaway supplies structure only (sticky nav,
@@ -1376,3 +1377,11 @@ simulator, runner and 150-connection spikes).
 ### 26 December 2026: no time limit on a round
 
 - A round runs until an organiser ends it (owner). The automatic end and the automatic leaderboard freeze are removed, for both rounds. Freeze and end are buttons in the admin. The leaderboard shows "is running" in place of a countdown.
+
+### 26 December 2026: questions reworked
+
+- All 75 multiple-choice questions replaced by typed facts found on the machine, or tasks. Step counts unchanged.
+- Points now follow difficulty (section 3). The public track list shows the ranges.
+- Simulator: process numbers differ per team, `stat -c` works, a finished pod logs what it echoed, `/etc/os-release` has the codename, the image build check finds the COPY line by name, and there is a `cert_expiry_date` answer template.
+- Open: short episode-style names for the challenge cards, to be approved by the owner. Some answers are still the same for every team, and small numbers can be guessed within the wrong-answer limit.
+

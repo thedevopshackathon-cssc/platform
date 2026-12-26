@@ -130,7 +130,7 @@ Docker (a name argument is the container name, or a map with `name`):
 | `container_user_not_root` | name | it does not run as root |
 | `container_logs_contain` | `{ name, pattern }` | its log matches |
 | `image_exists`, `image_has_file`, `image_lacks_file`, `image_size_below`, `image_cmd_contains` | ref and details | facts about a local image |
-| `image_builds_past_line` | `{ context, line }` | a dry build of the Dockerfile gets past that line |
+| `image_builds_past_line` | `{ context, copy }` or `{ context, line }` | a dry build gets past the COPY line that names `copy`, or past that line number |
 | `volume_exists`, `volume_has_data` | name, `{ name, file? }` | a named volume exists and holds data |
 
 Kubernetes (`ns` and `name` in every argument):
@@ -154,4 +154,4 @@ CI/CD (`branch` names a branch of origin):
 `k8s_revision_count`, `k8s_current_revision`, `k8s_last_reason`, `k8s_memory_limit`, `k8s_selector_value`, `k8s_label_value`,
 `k8s_target_port`, `k8s_listen_port`, `k8s_endpoints_text`, `k8s_configmap_key_with` (arguments `NAMESPACE|NAME|EXTRA`),
 `ci_run_count`, `ci_workflow_error_line`, `ci_latest_conclusion`, `ci_job_conclusion`, `ci_failed_job`, `ci_failed_step`, `ci_log_match`,
-`ci_secret_names`, `file_match` (`PATH|REGEX`, last matching line), `hosts_ip`, `cert_days_expired`, `biggest_file`.
+`ci_secret_names`, `file_match` (`PATH|REGEX`, last matching line), `hosts_ip`, `cert_days_expired`, `cert_expiry_date`, `biggest_file`.

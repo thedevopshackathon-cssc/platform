@@ -797,6 +797,11 @@ func (k *K8sState) podView(pod *K8sPod) PodView {
 		view.Phase, view.Status = "Succeeded", "Completed"
 		view.Logs = []string{"done"}
 
+		// An echo prints its words, so that is what its log shows.
+		if command[0] == "echo" {
+			view.Logs = []string{strings.Join(command[1:], " ")}
+		}
+
 		return view
 	}
 	if exit != 0 {

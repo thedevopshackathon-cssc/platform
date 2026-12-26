@@ -306,6 +306,16 @@ func (live *liveSession) answerValue(step Step) (string, error) {
 		}
 
 		return "none", nil
+	case "cert_expiry_date":
+		if address, found := machine.resolveName(argument); found {
+			if host := machine.World[address]; host != nil {
+				if remote := host.Ports[443]; remote != nil && remote.TLS != nil {
+					return remote.TLS.NotAfter.Format("Jan 2"), nil
+				}
+			}
+		}
+
+		return "none", nil
 	case "cert_days_expired":
 		address, found := machine.resolveName(argument)
 		if !found {

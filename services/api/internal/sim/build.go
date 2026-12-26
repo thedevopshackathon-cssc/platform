@@ -51,6 +51,9 @@ func NewMachine(challenge *Challenge, values Values, seed int64) (*Machine, erro
 	machine.ChallengeID = challenge.ID
 	machine.Values = values
 	machine.Seed = seed
+
+	// Process numbers start somewhere else for every team, so one team cannot read them out to another.
+	machine.nextPID += int(uint64(seed) % 1500)
 	machine.baseImage()
 
 	spec := challenge.Machine
@@ -207,7 +210,7 @@ func (machine *Machine) baseImage() {
 		"/etc/hosts":                         {"127.0.0.1 localhost\n", "root", "root", 0o644},
 		"/etc/resolv.conf":                   {"nameserver 127.0.0.53\n", "root", "root", 0o644},
 		"/etc/ssh/sshd_config":               {"Port 22\nPermitRootLogin prohibit-password\nPasswordAuthentication yes\nUsePAM yes\n", "root", "root", 0o644},
-		"/etc/os-release":                    {"PRETTY_NAME=\"Ubuntu 22.04.3 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"22.04\"\nVERSION=\"22.04.3 LTS (Jammy Jellyfish)\"\nID=ubuntu\n", "root", "root", 0o644},
+		"/etc/os-release":                    {"PRETTY_NAME=\"Ubuntu 22.04.3 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"22.04\"\nVERSION=\"22.04.3 LTS (Jammy Jellyfish)\"\nVERSION_CODENAME=jammy\nID=ubuntu\nUBUNTU_CODENAME=jammy\n", "root", "root", 0o644},
 		"/var/log/auth.log":                  {"", "root", "adm", 0o640},
 		"/var/log/syslog":                    {"", "root", "adm", 0o640},
 		"/var/log/nginx/access.log":          {"", "www-data", "adm", 0o640},

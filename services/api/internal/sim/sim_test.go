@@ -83,7 +83,7 @@ func playReference(t *testing.T, sim *Sim, session terminal.Session) {
 	if !verify(t, sim, session, 1, hostname) || !verify(t, sim, session, 2, count) {
 		t.Fatal("exploration answers should pass")
 	}
-	if !verify(t, sim, session, 3, values["devops_a"]) || !verify(t, sim, session, 4, "Ubuntu 22.04") {
+	if !verify(t, sim, session, 3, values["devops_a"]) || !verify(t, sim, session, 4, "jammy") {
 		t.Fatal("group and os answers should pass")
 	}
 

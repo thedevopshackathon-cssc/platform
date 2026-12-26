@@ -102,27 +102,27 @@ tracks:
   - id: linux
     name: Linux
     blurb: Fix everyday computers where a service will not start or a file cannot be opened.
-    points: 25 points per challenge
+    points: 25 to 75 points per challenge
   - id: docker
     name: Docker
     blurb: Fix apps packaged in containers that refuse to run or to talk to each other.
-    points: 50 points per challenge
+    points: 25 to 50 points per challenge
   - id: kubernetes
     name: Kubernetes
-    blurb: Fix many containers working together. The hardest challenges and the most points.
-    points: 100 points per challenge
+    blurb: Fix many containers working together. The hardest challenges.
+    points: 50 to 100 points per challenge
   - id: cicd
     name: CI/CD
     blurb: Fix automatic build and delivery pipelines that keep failing.
-    points: 25 points per challenge
+    points: 25 to 50 points per challenge
   - id: networking
     name: Networking and web servers
     blurb: Fix names, certificates and web servers that will not answer.
-    points: 25 points per challenge
+    points: 25 to 50 points per challenge
   - id: incident
     name: Incident triage
     blurb: Read alerts and logs, then decide what to do about a live problem.
-    points: 50 points per challenge
+    points: 100 points per challenge
 
 # TODO: confirm prizes with sponsors.
 prizes:

@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -158,7 +159,16 @@ func (live *liveSession) dockerLeaf(name string, argument any) (bool, bool) {
 		}
 		outcome := docker.buildFrom(context, content, nil, true, false)
 
-		return true, outcome.status == 0 || outcome.failLine > asInt(arguments["line"], live.values)
+		past := asInt(arguments["line"], live.values)
+		if wanted, given := arguments["copy"]; given {
+			// The COPY line is found by what it copies, so added or removed lines do not matter.
+			past = copyLine(fmt.Sprint(content), live.text(wanted))
+			if past == 0 {
+				return true, outcome.status == 0
+			}
+		}
+
+		return true, outcome.status == 0 || outcome.failLine > past
 	case "image_exists":
 		image := docker.image(live.text(argument))
 
@@ -315,4 +325,17 @@ func (live *liveSession) dockerAnswer(name string, argument string, step Step) (
 	}
 
 	return "none", true
+}
+
+// copyLine returns the number of the last COPY or ADD line that names wanted, or 0.
+func copyLine(dockerfile string, wanted string) int {
+	found := 0
+	for index, line := range strings.Split(dockerfile, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 1 && (strings.EqualFold(fields[0], "COPY") || strings.EqualFold(fields[0], "ADD")) && strings.Contains(line, wanted) {
+			found = index + 1
+		}
+	}
+
+	return found
 }

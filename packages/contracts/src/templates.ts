@@ -50,6 +50,7 @@ export const answerTemplates = [
   // Added with the Docker, Kubernetes, CI/CD, networking and incident tracks.
   'biggest_file',
   'cert_days_expired',
+  'cert_expiry_date',
   'ci_failed_job',
   'ci_failed_step',
   'ci_job_conclusion',
